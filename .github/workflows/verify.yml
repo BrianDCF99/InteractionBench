@@ -1,0 +1,42 @@
+name: Verify distribution
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    strategy:
+      matrix:
+        system: [macos-latest, ubuntu-latest]
+        python: ["3.12", "3.13"]
+    runs-on: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build and install
+        shell: bash
+        run: |
+          python -m pip wheel --no-deps . -w dist
+          wheel=$(find dist -name 'interactionbench-*.whl' -print -quit)
+          python -m pip install "${wheel}[simulation,live,test]"
+          python -m pip install ./examples/plugins
+      - name: Check and test
+        run: |
+          ruff check src tests examples integrations
+          ruff format --check src tests examples integrations
+          mypy
+          pytest -q
+      - name: Exercise CLI
+        run: |
+          interactionbench make-demo runs/quickstart
+          interactionbench run runs/quickstart/track.json --run-id tracked
+          interactionbench export runs/quickstart/runs/tracked runs/quickstart/replay.json
+          python examples/configure_plugins.py runs/extensions
+          interactionbench run runs/extensions/retarget.json --run-id tracking
+          interactionbench run runs/extensions/center.json --run-id centering

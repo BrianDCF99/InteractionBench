@@ -1,0 +1,2 @@
+[viewers.godot]
+argv = ["godot", "--path", "{registry_dir}/../integrations/godot", "--", "--source", "{source}"]

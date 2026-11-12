@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interactionbench"
+version = "0.1.0"
+description = "Run reproducible multi-actor motion experiments in MuJoCo"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["numpy>=2.3.5,<3"]
+
+[project.optional-dependencies]
+simulation = ["mujoco==3.17.0"]
+live = ["websockets==17.4"]
+test = ["pytest==9.2.0", "ruff==0.17.3", "mypy==2.4.1"]
+
+[project.scripts]
+interactionbench = "interactionbench.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+strict = true
+files = ["src/interactionbench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

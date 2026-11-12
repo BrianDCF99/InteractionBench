@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interactionbench-example-plugins"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["interactionbench>=0.1"]
+
+[project.entry-points."interactionbench.controllers"]
+centering = "interactionbench_example.adapters:Centering"
+
+[project.entry-points."interactionbench.retargeters"]
+named_angles = "interactionbench_example.adapters:named_angles"
+
+[tool.setuptools.packages.find]
+where = ["src"]

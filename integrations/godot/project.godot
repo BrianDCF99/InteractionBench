@@ -1,0 +1,13 @@
+; Godot desktop pose player
+config_version=5
+
+[application]
+config/name="InteractionBench"
+run/main_scene="res://viewer.tscn"
+
+[display]
+window/size/viewport_width=1152
+window/size/viewport_height=720
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
