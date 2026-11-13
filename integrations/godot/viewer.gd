@@ -238,10 +238,13 @@ func _make_actor(poses: Dictionary) -> Dictionary:
 func _collect_meshes(node: Node, poses: Dictionary, nodes: Dictionary) -> void:
 	var name_string := str(node.name)
 	var body := name_string.get_slice("__visual", 0)
-	if node is MeshInstance3D and name_string.contains("__visual") and poses.has(body):
-		if not nodes.has(body):
-			nodes[body] = []
-		nodes[body].append(node)
+	if node is MeshInstance3D:
+		if name_string.contains("__visual") and poses.has(body):
+			if not nodes.has(body):
+				nodes[body] = []
+			nodes[body].append(node)
+		else:
+			node.visible = false
 	for child: Node in node.get_children():
 		_collect_meshes(child, poses, nodes)
 

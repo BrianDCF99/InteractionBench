@@ -47,6 +47,7 @@ class Experiment:
     grouping: str
     runs: Path
     raw: dict[str, Any]
+    physics: Plugin | None = None
 
 
 def _plugin(data: Any, label: str) -> Plugin:
@@ -91,8 +92,9 @@ def load_experiment(path: Path) -> Experiment:
         spec["simulation"],
         "simulation",
         required=("timestep_ns", "ticks"),
-        optional=("sample_every",),
+        optional=("sample_every", "physics"),
     )
+    physics = _plugin(sim["physics"], "simulation.physics") if "physics" in sim else None
     inputs = {
         name: asset_path(root, spec[name], name) if name in spec else None
         for name in ("source", "reference")
@@ -121,4 +123,5 @@ def load_experiment(path: Path) -> Experiment:
         grouping,
         asset_path(root, spec.get("runs", "runs"), "runs"),
         spec,
+        physics,
     )

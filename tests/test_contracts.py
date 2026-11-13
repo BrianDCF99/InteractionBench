@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from interactionbench.api import ExperimentError, Model, Target
+from interactionbench.api import ExperimentError, Joint, Model, Target
 from interactionbench.config import Plugin
 from interactionbench.demo import make_demo
 from interactionbench.experiment import execute, prepare
@@ -72,6 +72,87 @@ def test_invalid_plugin_command_preserves_last_verified_interval(
     reader = RunReader(run)
     assert reader.metadata()[1] == result
     assert [row["tick"] for row in reader.intervals()] == [0, 1]
+
+
+def test_installed_physics_terminates_successfully_on_unsampled_tick(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from interactionbench.api import ActorState, Effort, SceneState, Step, Termination
+    from interactionbench.config import EXPERIMENT_SCHEMA
+
+    (tmp_path / "robot.xml").write_text("<fake/>")
+    path = tmp_path / "experiment.json"
+    write_json(
+        path,
+        {
+            "schema": EXPERIMENT_SCHEMA,
+            "actors": {"solo": {"model": "robot.xml"}},
+            "controller": {"name": "probe"},
+            "simulation": {
+                "timestep_ns": 1000,
+                "ticks": 10,
+                "sample_every": 2,
+                "physics": {"name": "fake", "settings": {"goal": 1}},
+            },
+        },
+    )
+    model = Model(
+        tmp_path / "robot.xml", "fake-model", 1, 1, (Joint("motor", 0, 0, None),), (), (0,)
+    )
+    events: list[str] = []
+    observed: list[int] = []
+
+    def scene(tick: int) -> SceneState:
+        return SceneState(tick, tick * 1000, {"solo": ActorState((tick,), (0,), {})}, ())
+
+    class FakePhysics:
+        models = {"solo": model}
+        metadata = {"engine": "fake", "version": "1.0"}
+
+        def __init__(self, goal: int) -> None:
+            self.goal = goal
+
+        def reset(self, targets):
+            return scene(0)
+
+        def advance(self, commands):
+            assert commands == {"solo": {"motor": Effort(0.0)}}
+            done = Termination(True, "goal reached") if self.goal == 1 else None
+            return Step(scene(1), {}, done)
+
+        def close(self) -> None:
+            events.append("closed")
+
+    def physics_factory(plugin: Plugin):
+        assert plugin.name == "fake"
+        return lambda actors, timestep_ns, seed, settings, directory: FakePhysics(settings["goal"])
+
+    def controller_factory(plugin: Plugin):
+        def step(observation):
+            observed.append(observation.state.tick)
+            return {"solo": {"motor": Effort(0.0)}}
+
+        return lambda context, settings: SimpleNamespace(
+            period_ticks=1, step=step, reset=lambda state: None
+        )
+
+    monkeypatch.setattr("interactionbench.experiment.physics_factory", physics_factory)
+    monkeypatch.setattr("interactionbench.experiment.controller_factory", controller_factory)
+    with prepare(path) as prepared:
+        run, result = execute(prepared, "early")
+        assert events == []
+    assert events == ["closed"]
+    assert observed == [0]
+    assert result["status"] == "terminated"
+    assert result["last_verified_tick"] == 1
+    assert result["termination"] == {"success": True, "reason": "goal reached"}
+    reader = RunReader(run)
+    manifest, stored = reader.metadata()
+    assert manifest["physics"] == {"engine": "fake", "version": "1.0"}
+    assert stored == result
+    intervals = list(reader.intervals())
+    assert [row["tick"] for row in intervals] == [0, 1]
+    assert intervals[1]["state"]["tick"] == 1
 
 
 def test_reject_nonfinite_json_number(tmp_path: Path) -> None:

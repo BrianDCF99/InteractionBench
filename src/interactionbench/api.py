@@ -1,9 +1,12 @@
 """Types for controller, retargeter, and simulator implementations."""
 
+import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from numbers import Real
 from pathlib import Path
-from typing import Protocol
+from types import MappingProxyType
+from typing import Any, Protocol
 
 
 class ExperimentError(Exception):
@@ -13,6 +16,7 @@ class ExperimentError(Exception):
 type Vector = tuple[float, ...]
 type Point = tuple[float, float, float]
 type Pose = tuple[float, float, float, float, float, float, float]
+type Quaternion = tuple[float, float, float, float]
 
 
 @dataclass(frozen=True)
@@ -40,6 +44,8 @@ class ActorState:
     qpos: Vector
     qvel: Vector
     poses: Mapping[str, Pose]
+    # Backend-provided readings derived from the current state, keyed by sensor name.
+    sensors: Mapping[str, Vector] = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True)
@@ -79,7 +85,28 @@ class Impedance:
     feedforward: float = 0.0
 
 
-type Commands = Mapping[str, Mapping[str, Effort | Impedance]]
+@dataclass(frozen=True)
+class JointOrientation:
+    """Unit WXYZ orientation target for a spherical joint. The backend owns its tuning."""
+
+    orientation: Quaternion
+
+    def __post_init__(self) -> None:
+        value = self.orientation
+        if (
+            not isinstance(value, (tuple, list))
+            or len(value) != 4
+            or any(not isinstance(item, Real) or isinstance(item, bool) for item in value)
+        ):
+            raise ExperimentError("A joint orientation needs four WXYZ numbers")
+        quaternion = tuple(float(item) for item in value)
+        if not all(map(math.isfinite, quaternion)) or abs(math.hypot(*quaternion) - 1) > 1e-6:
+            raise ExperimentError("A joint orientation must be a finite unit quaternion")
+        object.__setattr__(self, "orientation", quaternion)
+
+
+type Command = Effort | Impedance | JointOrientation
+type Commands = Mapping[str, Mapping[str, Command]]
 
 
 @dataclass(frozen=True)
@@ -90,9 +117,22 @@ class AppliedEffort:
 
 
 @dataclass(frozen=True)
+class Termination:
+    """A backend's request to end the episode after the step that carries it."""
+
+    success: bool
+    reason: str
+
+    def __post_init__(self) -> None:
+        if type(self.success) is not bool or not isinstance(self.reason, str):
+            raise ExperimentError("A termination needs a boolean success and a string reason")
+
+
+@dataclass(frozen=True)
 class Step:
     state: SceneState
     efforts: Mapping[str, Mapping[str, AppliedEffort]]
+    termination: Termination | None = None
 
 
 @dataclass(frozen=True)
@@ -128,9 +168,16 @@ class RetargetRequest:
 
 
 class Physics(Protocol):
-    """Advance all controlled actors together after validating a full command batch."""
+    """Advance all controlled actors together after validating a full command batch.
+
+    `metadata` is a JSON object with at least string `engine` and `version` entries.
+    `close` releases backend resources and is called once by the owner of the backend.
+    """
 
     models: Mapping[str, Model]
 
+    @property
+    def metadata(self) -> Mapping[str, Any]: ...
     def reset(self, targets: Mapping[str, Target]) -> SceneState: ...
     def advance(self, commands: Commands) -> Step: ...
+    def close(self) -> None: ...

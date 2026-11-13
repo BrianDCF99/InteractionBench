@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from .api import Commands, ExperimentError, SceneState, Step
+from .api import Commands, ExperimentError, SceneState, Step, Termination
 from .files import json_text
 
 RUN_SCHEMA = "interactionbench.run.sqlite.v1"
@@ -28,7 +28,11 @@ def frame(state: SceneState) -> dict[str, Any]:
 def _state_document(state: SceneState) -> dict[str, Any]:
     document = frame(state)
     for name, sample in state.actors.items():
-        document["actors"][name]["velocity"] = sample.qvel
+        actor = document["actors"][name]
+        actor["velocity"] = sample.qvel
+        # Sensors belong to stored state only; frame() keeps replay and live views free of them.
+        if sample.sensors:
+            actor["sensors"] = {key: tuple(values) for key, values in sample.sensors.items()}
     return document
 
 
@@ -110,13 +114,21 @@ class Recorder:
         if state.tick % 64 == 0:
             self._db.commit()
 
-    def finish(self, status: str, tick: int | None, reason: str | None = None) -> dict[str, Any]:
-        result = {
+    def finish(
+        self,
+        status: str,
+        tick: int | None,
+        reason: str | None = None,
+        termination: Termination | None = None,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = {
             "status": status,
             "last_verified_tick": tick,
             "task_result": "not_evaluated",
             "reason": reason,
         }
+        if termination is not None:
+            result["termination"] = asdict(termination)
         with self._db:
             self._db.execute("UPDATE run SET result = ? WHERE id = 1", (json_text(result),))
         return result

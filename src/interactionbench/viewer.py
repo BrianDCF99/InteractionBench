@@ -26,6 +26,7 @@ def export_replay(run: Path, destination: Path) -> None:
         if sample is not None:
             for actor in sample["actors"].values():
                 actor.pop("velocity")
+                actor.pop("sensors", None)
             frames.append(sample)
     write_json(
         destination,
@@ -64,7 +65,10 @@ def _source(value: str) -> str:
     return str(path)
 
 
-def launch(source: str, name: str, registry: Path) -> int:
+def start_viewer(
+    source: str, name: str, registry: Path, *, quiet: bool = False
+) -> subprocess.Popen[bytes]:
+    """Start a registered viewer without waiting. Quiet viewers get no terminal streams."""
     registry = registry.resolve()
     identifier(name, "viewer name")
     try:
@@ -87,4 +91,30 @@ def launch(source: str, name: str, registry: Path) -> int:
         resolved if arg == "{source}" else arg.replace("{registry_dir}", str(registry.parent))
         for arg in argv
     ]
-    return subprocess.run(command, cwd=registry.parent, check=False).returncode
+    terminal = subprocess.DEVNULL if quiet else None
+    return subprocess.Popen(
+        command,
+        cwd=registry.parent,
+        start_new_session=True,
+        stdin=terminal,
+        stdout=terminal,
+        stderr=terminal,
+    )
+
+
+def stop_viewer(process: subprocess.Popen[bytes]) -> None:
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def launch(source: str, name: str, registry: Path) -> int:
+    process = start_viewer(source, name, registry)
+    try:
+        return process.wait()
+    except KeyboardInterrupt:
+        stop_viewer(process)
+        return 130

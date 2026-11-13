@@ -1,7 +1,7 @@
 """Resolve built-ins and installed experiment plugins."""
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, cast
@@ -14,15 +14,18 @@ from .api import (
     ExperimentError,
     Impedance,
     Observation,
+    Physics,
     RetargetRequest,
     SceneState,
 )
-from .config import Plugin
+from .config import Actor, Plugin
 from .files import fields, integer
 from .reference import Reference
 
 type ControllerFactory = Callable[[ControllerContext, dict[str, Any]], Controller]
 type Retargeter = Callable[[RetargetRequest, dict[str, Any], Path], Reference]
+# (actors, timestep_ns, seed, settings, experiment directory) -> backend
+type PhysicsFactory = Callable[[Mapping[str, Actor], int, int, dict[str, Any], Path], Physics]
 
 
 def _positive_gain(value: Any, label: str) -> float:
@@ -101,3 +104,20 @@ def controller_factory(plugin: Plugin) -> ControllerFactory:
 
 def retargeter(plugin: Plugin) -> Retargeter:
     return cast(Retargeter, _entry_point("retargeters", plugin.name))
+
+
+def _mujoco(
+    actors: Mapping[str, Actor], timestep_ns: int, seed: int, settings: dict[str, Any], root: Path
+) -> Physics:
+    from .mujoco_backend import MujocoPhysics
+
+    fields(settings, "mujoco settings", required=())
+    return MujocoPhysics(actors, timestep_ns)
+
+
+def physics_factory(plugin: Plugin) -> PhysicsFactory:
+    match plugin.name:
+        case "mujoco":
+            return _mujoco
+        case name:
+            return cast(PhysicsFactory, _entry_point("physics", name))

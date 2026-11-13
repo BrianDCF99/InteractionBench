@@ -41,6 +41,51 @@ def test_stream_uses_latest_frame_and_keeps_terminal_message() -> None:
             assert terminal["last_verified_tick"] == 9
 
 
+def test_run_launches_registered_viewer_that_receives_terminal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import contextlib
+    import sys
+    import time
+
+    pytest.importorskip("websockets")
+    from interactionbench import cli
+
+    script = tmp_path / "receiver.py"
+    script.write_text(
+        "import json, pathlib, sys\n"
+        "from websockets.sync.client import connect\n"
+        "with connect(sys.argv[1]) as ws:\n"
+        "    messages = [json.loads(m) for m in ws]\n"
+        "pathlib.Path('partial').write_text(json.dumps(messages))\n"
+        "pathlib.Path('partial').rename('received')\n"
+    )
+    registry = tmp_path / "viewers.toml"
+    argv = json.dumps([sys.executable, "{registry_dir}/receiver.py", "{source}"])
+    registry.write_text("[viewers.test]\nargv = " + argv)
+
+    def fake_execute(prepared: object, run_id: str, publish) -> tuple[Path, dict]:
+        publish({"tick": 1})
+        return tmp_path, {"status": "completed", "last_verified_tick": 1}
+
+    monkeypatch.setattr(cli, "prepare", lambda path: contextlib.nullcontext())
+    monkeypatch.setattr(cli, "execute", fake_execute)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["interactionbench", "run", "x", "--viewer", "test", "--registry", str(registry)],
+    )
+    assert cli.main() == 0
+    assert json.loads(capsys.readouterr().out)["result"]["status"] == "completed"
+    received = tmp_path / "received"
+    deadline = time.monotonic() + 10
+    while not received.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    messages = json.loads(received.read_text())
+    assert [m["type"] for m in messages] == ["frame", "terminal"]
+    assert messages[-1]["execution_status"] == "completed"
+
+
 def test_godot_can_read_a_generated_replay(tmp_path: Path) -> None:
     pytest.importorskip("mujoco")
     godot = os.environ.get("GODOT") or shutil.which("godot")

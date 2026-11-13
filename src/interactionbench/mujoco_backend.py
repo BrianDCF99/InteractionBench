@@ -19,6 +19,7 @@ from .api import (
     ExperimentError,
     Impedance,
     Joint,
+    JointOrientation,
     Model,
     Point,
     Pose,
@@ -212,6 +213,9 @@ class MujocoPhysics:
             "body_gravity_compensation": False,
         }
 
+    def close(self) -> None:
+        """MuJoCo state is released with the Python objects."""
+
     def _bind(self, actor: str, native: Any, translation: tuple[float, float, float]) -> _Binding:
         model = self._model
         qpos: list[int] = []
@@ -327,6 +331,10 @@ class MujocoPhysics:
                         command.kp * (command.position - position)
                         + command.kd * (command.velocity - velocity)
                         + command.feedforward
+                    )
+                elif isinstance(command, JointOrientation):
+                    raise ExperimentError(
+                        f"MuJoCo hinge {actor}/{joint.name} accepts Effort or Impedance only"
                     )
                 else:
                     raise ExperimentError(f"Invalid command for {actor}/{joint.name}")

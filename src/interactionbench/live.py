@@ -73,6 +73,7 @@ class LiveStream:
     def _client(self, connection: Any) -> None:
         with self._condition:
             self._clients += 1
+            self._condition.notify_all()
         received = 0
         try:
             while True:
@@ -96,6 +97,11 @@ class LiveStream:
             with self._condition:
                 self._clients -= 1
                 self._condition.notify_all()
+
+    def wait_for_client(self, timeout: float) -> bool:
+        """Wait up to timeout seconds for any viewer to connect."""
+        with self._condition:
+            return self._condition.wait_for(lambda: self._clients > 0, timeout=timeout)
 
     def __enter__(self) -> "LiveStream":
         return self
