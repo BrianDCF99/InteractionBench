@@ -1,0 +1,19 @@
+{
+  "schema": "interactionbench.physical_scene.v1",
+  "coordinates": "right_handed_z_up_metres",
+  "materials": {
+    "ground": {"sliding_friction": 1.0, "torsional_friction": 0.0, "rolling_friction": 0.0},
+    "building": {"sliding_friction": 0.7, "torsional_friction": 0.0, "rolling_friction": 0.0}
+  },
+  "floor": {"material": "ground", "collision": true},
+  "objects": [
+    {
+      "id": "proxy_building_footprint",
+      "shape": {"kind": "box", "half_extents": [6.0, 4.0, 1.5]},
+      "material": "building",
+      "position": [-10.0, 0.0, 1.5],
+      "orientation": [1, 0, 0, 0],
+      "collision": true
+    }
+  ]
+}

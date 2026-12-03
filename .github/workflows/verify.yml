@@ -7,36 +7,210 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  wheel:
+  wheels:
     strategy:
+      fail-fast: false
       matrix:
-        system: [macos-latest, ubuntu-latest]
+        system: [macos-latest, ubuntu-latest, windows-latest]
         python: ["3.12", "3.13"]
     runs-on: ${{ matrix.system }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ matrix.python }}
-      - name: Build and install
+      - name: Build every wheel
         shell: bash
         run: |
+          python -m pip install --upgrade pip
           python -m pip wheel --no-deps . -w dist
-          wheel=$(find dist -name 'interactionbench-*.whl' -print -quit)
-          python -m pip install "${wheel}[simulation,live,test]"
-          python -m pip install ./examples/plugins
-      - name: Check and test
+          for plugin in codance interaction_graph omniretarget yahmp gmr; do
+            python -m pip wheel --no-deps "./integrations/${plugin}" -w dist
+          done
+          python -m pip wheel --no-deps ./examples/scene_plugin -w dist
+          ls dist
+      - name: Install from wheels only
+        shell: bash
         run: |
-          ruff check src tests examples integrations
-          ruff format --check src tests examples integrations
+          core=$(find dist -name 'interactionbench-0*.whl' -print -quit)
+          python -m pip install "${core}[simulation,live,visuals,test]"
+          python -m pip install dist/interactionbench_codance-*.whl dist/interactionbench_salsa-*.whl \
+            dist/interactionbench_omni-*.whl dist/interactionbench_yahmp-*.whl \
+            dist/interactionbench_example_scenes-*.whl
+          # The GMR adapter's solver dependencies are heavy; its kinematic checks need only mujoco.
+          python -m pip install --no-deps dist/interactionbench_gmr-*.whl
+      - name: Inspect packaged files
+        shell: bash
+        run: |
+          python - <<'EOF'
+          import zipfile, glob, subprocess
+          from pathlib import PurePosixPath
+
+          local_dirs = {".claude", ".codex", ".agents", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+          local_files = {"agents.md", "claude.md", "gemini.md", ".env", ".netrc", ".pypirc", ".ds_store"}
+
+          def check_public_paths(paths):
+              rejected = []
+              for name in paths:
+                  parts = PurePosixPath(name).parts
+                  leaf = PurePosixPath(name).name.lower()
+                  if any(part.lower() in local_dirs for part in parts) or leaf in local_files:
+                      rejected.append(name)
+                  elif leaf.startswith(".env.") and leaf != ".env.example":
+                      rejected.append(name)
+                  elif leaf.endswith((".log", ".pem", ".key", ".p12", ".pfx")):
+                      rejected.append(name)
+              assert not rejected, f"Local-only files must not be distributed: {rejected}"
+
+          tracked = subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")
+          check_public_paths(name for name in tracked if name)
+          required = {
+              "interactionbench_salsa": ["interactionbench_salsa/bullet_scene.py"],
+              "interactionbench_omni": [
+                  "interactionbench_omni/worker.py",
+                  "interactionbench_omni/holosoma-joint-type-compat.patch",
+              ],
+          }
+          for name, members in required.items():
+              (wheel,) = glob.glob(f"dist/{name}-*.whl")
+              names = zipfile.ZipFile(wheel).namelist()
+              for member in members:
+                  assert member in names, f"{wheel} lacks {member}"
+          for wheel in glob.glob("dist/*.whl"):
+              names = zipfile.ZipFile(wheel).namelist()
+              check_public_paths(names)
+              assert any(n.endswith("licenses/LICENSE") for n in names), f"{wheel} lacks LICENSE"
+              print(wheel, "ok")
+          EOF
+      - name: Static checks
+        run: |
+          ruff check src tests integrations examples conftest.py
+          ruff format --check src tests integrations examples conftest.py
           mypy
-          pytest -q
-      - name: Exercise CLI
+      - name: Asset-free regression suite (no skips allowed)
         run: |
-          interactionbench make-demo runs/quickstart
-          interactionbench run runs/quickstart/track.json --run-id tracked
-          interactionbench export runs/quickstart/runs/tracked runs/quickstart/replay.json
-          python examples/configure_plugins.py runs/extensions
-          interactionbench run runs/extensions/retarget.json --run-id tracking
-          interactionbench run runs/extensions/center.json --run-id centering
+          pytest -q -rs --no-skips -m "not external_assets and not godot and not docker"
+
+  reader-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Install the core distribution without simulation extras
+        run: |
+          python -m pip wheel --no-deps . -w dist
+          python -m pip install dist/interactionbench-*.whl pytest==9.2.0
+      - name: Outcome reader, scene, and Environment checks without a simulation engine
+        run: |
+          python -c "import mujoco" && exit 1 || echo "mujoco is absent as intended"
+          pytest -q -rs --no-skips tests/test_outcomes.py tests/test_docs.py \
+            tests/test_packaging.py::test_core_entry_point tests/test_scenes.py \
+            tests/test_scene_bundles.py tests/test_environment.py \
+            -m "not external_assets" -k "not mujoco"
+
+  humanoid-demo:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Install the humanoid and scene plugins from wheels
+        run: |
+          python -m pip wheel --no-deps . ./integrations/codance ./examples/scene_plugin -w dist
+          core=$(find dist -name 'interactionbench-0*.whl' -print -quit)
+          codance=$(find dist -name 'interactionbench_codance-*.whl' -print -quit)
+          python -m pip install "${core}[simulation,live,visuals,test]" "${codance}[demo]" dist/interactionbench_example_scenes-*.whl
+      - name: Install pinned Godot
+        run: python tests/install_godot.py
+      - name: Fresh humanoid live and relocated replay
+        run: pytest -q -rs --no-skips integrations/codance/tests/test_onboarding.py
+      - name: Run CoDance from outside the checkout
+        shell: bash
+        run: |
+          workdir=$(mktemp -d)
+          cp -R examples/scene_plugin/studio "$workdir/studio"
+          cd "$workdir"
+          python -m interactionbench_codance.demo --headless --run-id waltz
+          interactionbench inspect runs/codance-waltz/runs/waltz > result.json
+          python -c "import json; r=json.load(open('result.json')); assert r['classification']=='completed' and r['result']['last_verified_tick']==1940, r"
+          python -m interactionbench_codance.demo --headless --scene studio --run-id room
+          interactionbench inspect runs/codance-waltz/runs/room > result.json
+          python -c "import json; r=json.load(open('result.json')); assert r['classification']=='completed' and r['scene']['status']=='verified', r"
+          python -m interactionbench_codance.demo --headless --scene none --run-id bare
+          interactionbench inspect runs/codance-waltz/runs/bare > result.json
+          python -c "import json; r=json.load(open('result.json')); assert r['classification']=='completed' and 'scene' not in r['manifest'], r"
+          interactionbench export runs/codance-waltz/runs/room room-replay.json
+          python -c "import json; assert json.load(open('room-replay.json'))['schema']=='interactionbench.replay.v2'"
+
+  salsa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install '.[live]' ./integrations/interaction_graph
+      - name: Build the worker and run the released salsa
+        run: |
+          sh integrations/interaction_graph/setup_salsa.sh
+          # Record the run's exit status instead of stopping, so the saved run is still
+          # inspected and checked; a nonzero status fails the job before export.
+          run_status=0
+          interactionbench run runs/interaction-graph/salsa.json --run-id salsa || run_status=$?
+          interactionbench inspect runs/interaction-graph/runs/salsa > salsa-inspect.json
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+          from interactionbench.outcomes import OutcomeReader
+          report = json.loads(Path("salsa-inspect.json").read_text())
+          result = report["result"]
+          assert result["status"] == "terminated", result
+          assert result["termination"]["success"] is True, result
+          assert "end_of_motion" in result["reason"], result
+          assert result["last_verified_tick"] == 905, result
+          rows = list(OutcomeReader(Path("runs/interaction-graph/runs/salsa")).intervals())
+          assert len(rows) == 906
+          assert all(len(row["effects"]) == 7 for row in rows[1:]), "grasp receipts missing"
+          assert any(effect["active"] for row in rows for effect in row["effects"])
+          assert report["manifest"]["simulation"]["capabilities"]["effort_receipts"] == "none"
+          assert result["cleanup"] == {"status": "closed"}, result
+          print("salsa saved artifacts ok")
+          EOF
+          if [ "$run_status" -ne 0 ]; then
+            echo "interactionbench run exited with status $run_status despite valid saved artifacts" >&2
+            exit 1
+          fi
+          echo "salsa release gate ok"
+          interactionbench export runs/interaction-graph/runs/salsa runs/interaction-graph/salsa-replay.json
+
+  godot:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Install the core with viewer-test dependencies
+        run: python -m pip install '.[simulation,live,test]'
+      - name: Install pinned Godot
+        run: python tests/install_godot.py
+      - name: Run the viewer tests
+        run: pytest -q -rs --no-skips -m godot tests/test_viewers.py

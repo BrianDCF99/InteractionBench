@@ -4,18 +4,20 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "interactionbench-gmr"
-version = "0.1.0"
+version = "0.3.0"
 description = "Adapter for the upstream General Motion Retargeting solver"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
-  "interactionbench[simulation]>=0.1",
+  "interactionbench[simulation]>=0.3,<0.4",
   "mink==1.3.0",
   "daqp==0.10.3",
   "scipy==1.18.1",
   "rich==15.0.0",
-  "torch",
-  "imageio",
-  "loop-rate-limiters",
+  "torch<3",
+  "imageio<3",
+  "loop-rate-limiters<2",
 ]
 
 [project.entry-points."interactionbench.retargeters"]

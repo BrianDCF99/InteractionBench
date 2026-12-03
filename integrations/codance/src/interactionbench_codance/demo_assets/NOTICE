@@ -1,0 +1,19 @@
+CoDance forward-waltz demonstration
+
+CoDance source: https://github.com/generalroboticslab/codance
+Commit: 77877549204b9199824978f89e9d10bf30aedc22
+CoDance and mjlab code/model conversion: Apache-2.0; see CODANCE_LICENSE.
+Original Unitree G1 robot models: Unitree Robotics; see UNITREE_LICENSE (BSD-3-Clause).
+The bundled MJCFs are exported CoDance scene models; their original link meshes are
+included unchanged.
+
+Policy and motion inputs are downloaded directly from the authors at the immutable
+revisions and SHA-256 identities in manifest.json. They are not in models.zip.
+CoDance asset release: https://huggingface.co/datasets/GeneralRoboticsLab/CoDance
+Revision: a888a04f63170168198e294d147add85e05d19d0
+
+The original model export was generated with MuJoCo 3.8.1. Its v2 export manifest is
+preserved verbatim. The original exporter code identity was not recorded at that time;
+no historical identity or new upstream parity measurement is inferred. Every bundled
+and downloaded input is verified against manifest.json before setup conversion. The
+current converter identity and consumed byte hashes are recorded in reference.json.

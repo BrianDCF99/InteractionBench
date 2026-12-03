@@ -1,0 +1,11 @@
+diff --git a/src/holosoma_retargeting/holosoma_retargeting/src/interaction_mesh_retargeter.py b/src/holosoma_retargeting/holosoma_retargeting/src/interaction_mesh_retargeter.py
+--- a/src/holosoma_retargeting/holosoma_retargeting/src/interaction_mesh_retargeter.py
++++ b/src/holosoma_retargeting/holosoma_retargeting/src/interaction_mesh_retargeter.py
+@@ -1248,6 +1248,6 @@ class InteractionMeshRetargeter:
+         # ---- remaining hinge/slide joints: v = qdot ----
+         for j in range(1, self.robot_model.njnt):
+-            jt = self.robot_model.jnt_type[j]
++            jt = int(self.robot_model.jnt_type[j])
+             if jt in (mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE):
+                 qa = self.robot_model.jnt_qposadr[j]
+                 da = self.robot_model.jnt_dofadr[j]

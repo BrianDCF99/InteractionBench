@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interactionbench-salsa"
+version = "0.3.0"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "interactionbench[onnx]>=0.3,<0.4",
+    "onnxruntime>=1.24.3,<2",
+]
+
+[project.entry-points."interactionbench.simulations"]
+interaction-graph-salsa = "interactionbench_salsa.simulation:NativeSalsaSimulation"
+
+[project.entry-points."interactionbench.controllers"]
+interaction-graph-salsa = "interactionbench_salsa.controller:NativeSalsaController"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+interactionbench_salsa = ["bullet_scene.py"]

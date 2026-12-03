@@ -1,0 +1,7 @@
+{
+  "schema": "interactionbench.scene_bundle.v1",
+  "name": "walled_studio",
+  "description": "A 3 m by 3 m walled room from the example walled-room provider, drawn by the example dance-studio provider. Needs the interactionbench-example-scenes distribution.",
+  "physical": {"name": "walled-room", "settings": {"width_m": 3, "depth_m": 3}},
+  "visual": {"name": "dance-studio", "settings": {"width_m": 3, "depth_m": 3}}
+}

@@ -1,0 +1,6 @@
+{
+  "schema": "interactionbench.scene_bundle.v1",
+  "name": "industrial_outpost_visual",
+  "description": "ModKit Industrial Outpost (CC0-1.0) drawn only; the simulation keeps its own floor and every simulated number is unchanged.",
+  "visual": {"name": "file", "settings": {"file": "visual.json"}}
+}

@@ -1,0 +1,7 @@
+{
+  "schema": "interactionbench.scene_bundle.v1",
+  "name": "industrial_outpost_proxies_shown",
+  "description": "The same physical scene as bundle.json, drawn with its collision proxy visible for comparison with the mesh.",
+  "physical": {"name": "file", "settings": {"file": "building-proxy.json"}},
+  "visual": {"name": "file", "settings": {"file": "visual-proxies-shown.json"}}
+}

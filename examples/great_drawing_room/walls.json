@@ -1,0 +1,43 @@
+{
+  "schema": "interactionbench.physical_scene.v1",
+  "coordinates": "right_handed_z_up_metres",
+  "materials": {
+    "parquet": {"sliding_friction": 1.0, "torsional_friction": 0.0, "rolling_friction": 0.0},
+    "wall": {"sliding_friction": 0.6, "torsional_friction": 0.0, "rolling_friction": 0.0}
+  },
+  "floor": {"material": "parquet", "collision": true},
+  "objects": [
+    {
+      "id": "proxy_wall_west",
+      "shape": {"kind": "box", "half_extents": [0.1, 5.79, 1.5]},
+      "material": "wall",
+      "position": [-5.52, -0.42, 1.5],
+      "orientation": [1, 0, 0, 0],
+      "collision": true
+    },
+    {
+      "id": "proxy_wall_east",
+      "shape": {"kind": "box", "half_extents": [0.1, 5.79, 1.5]},
+      "material": "wall",
+      "position": [6.28, -0.42, 1.5],
+      "orientation": [1, 0, 0, 0],
+      "collision": true
+    },
+    {
+      "id": "proxy_wall_south",
+      "shape": {"kind": "box", "half_extents": [6.0, 0.1, 1.5]},
+      "material": "wall",
+      "position": [0.38, -6.11, 1.5],
+      "orientation": [1, 0, 0, 0],
+      "collision": true
+    },
+    {
+      "id": "proxy_wall_north",
+      "shape": {"kind": "box", "half_extents": [6.0, 0.1, 1.5]},
+      "material": "wall",
+      "position": [0.38, 5.27, 1.5],
+      "orientation": [1, 0, 0, 0],
+      "collision": true
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "schema": "interactionbench.scene_bundle.v1",
+  "name": "great_drawing_room",
+  "description": "The Great Drawing Room by The Hallwyl Museum (CC-BY-4.0) with a parquet floor and four conservative box wall proxies. See README.md and ATTRIBUTION.md.",
+  "physical": {"name": "file", "settings": {"file": "walls.json"}},
+  "visual": {"name": "file", "settings": {"file": "visual.json"}}
+}

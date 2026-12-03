@@ -1,0 +1,27 @@
+{
+  "schema": "interactionbench.visual_scene.v1",
+  "coordinates": "right_handed_z_up_metres",
+  "background": {"color": "#2e3b4a"},
+  "ambient_light": {"color": "#d9e2ec", "energy": 0.2},
+  "lights": [
+    {"id": "sun", "kind": "directional", "direction": [-0.5, 0.3, -0.8], "color": "#fff1dc", "energy": 0.25, "shadows": true},
+    {"id": "sky_fill", "kind": "directional", "direction": [0.6, -0.4, -0.5], "color": "#cfdcff", "energy": 0.07, "shadows": false}
+  ],
+  "floor": {"visible": false},
+  "physical_proxies": "shown",
+  "assets": [
+    {
+      "id": "modkit_industrial_outpost",
+      "file": "ModKit_Industrial_Outpost.glb",
+      "format": "glb",
+      "sha256": "5fc8168d4d06453ae1923a2edc5d5e04e95b91079a356ae05d5478d3542e9d9c",
+      "up_axis": "y",
+      "position": [-16, -4, 0],
+      "orientation": [1, 0, 0, 0],
+      "scale": [1, 1, 1],
+      "license": "CC0-1.0",
+      "attribution": "\"ModKit Industrial Outpost\" by JaronKBragg7337, dedicated to the public domain under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://github.com/JaronKBragg7337/asset-pack-ue-threejs-blender-unity/tree/f5a53eaadbb46fac8e29faabb6c0ac1b6c6d2311/examples/industrial_outpost. The file is used unmodified; InteractionBench only places it in the scene with a translation.",
+      "source_url": "https://raw.githubusercontent.com/JaronKBragg7337/asset-pack-ue-threejs-blender-unity/f5a53eaadbb46fac8e29faabb6c0ac1b6c6d2311/examples/industrial_outpost/ModKit_Industrial_Outpost.glb"
+    }
+  ]
+}

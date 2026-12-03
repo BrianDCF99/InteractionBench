@@ -1,0 +1,7 @@
+{
+  "schema": "interactionbench.scene_bundle.v1",
+  "name": "industrial_outpost",
+  "description": "ModKit Industrial Outpost (CC0-1.0) with a ground floor and one conservative building-footprint box proxy. See README.md and ATTRIBUTION.md.",
+  "physical": {"name": "file", "settings": {"file": "building-proxy.json"}},
+  "visual": {"name": "file", "settings": {"file": "visual.json"}}
+}

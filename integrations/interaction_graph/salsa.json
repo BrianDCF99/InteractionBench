@@ -1,0 +1,24 @@
+{
+  "schema": "interactionbench.setup.v1",
+  "actors": {
+    "player1": { "model": "upstream/data/character/cmu_salsa_male_box.urdf" },
+    "player2": { "model": "upstream/data/character/cmu_salsa_female_box.urdf" }
+  },
+  "controller": {
+    "name": "interaction-graph-salsa",
+    "settings": {
+      "policies": {
+        "player1": "policies/policy_1.onnx",
+        "player2": "policies/policy_2.onnx"
+      }
+    }
+  },
+  "simulation": {
+    "timestep_ns": 33333333,
+    "ticks": 930,
+    "sample_every": 1,
+    "name": "interaction-graph-salsa",
+    "settings": { "upstream": "upstream" }
+  },
+  "runs": "runs"
+}

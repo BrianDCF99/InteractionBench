@@ -1,1 +1,1 @@
-"""Multi-actor experiment preparation, simulation, and recording."""
+"""Multi-actor interaction trials: setups, simulations, environments, and saved outcomes."""

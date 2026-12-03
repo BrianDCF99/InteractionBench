@@ -10,3 +10,36 @@ build/
 dist/
 runs/
 .DS_Store
+
+# Third-party scene assets placed next to their documents by hand or by
+# `interactionbench fetch-scene-assets`; `run --scene` caches downloads under runs/ instead.
+examples/great_drawing_room/*.glb
+examples/great_drawing_room/.fetch-*/
+examples/industrial_outpost/*.glb
+examples/industrial_outpost/.fetch-*/
+
+.mypy_cache/
+MUJOCO_LOG.TXT
+
+# Local assistant configuration and instructions
+.claude/
+.codex/
+.agents/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+
+# Local credentials and diagnostic output
+.env
+.env.*
+!.env.example
+.netrc
+.pypirc
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+.coverage
+.coverage.*
+htmlcov/

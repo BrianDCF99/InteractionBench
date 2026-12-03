@@ -4,21 +4,33 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "interactionbench"
-version = "0.1.0"
-description = "Run reproducible multi-actor motion experiments in MuJoCo"
+version = "0.3.0"
+description = "Run reproducible multi-actor interaction trials with pluggable simulations"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["numpy>=2.3.5,<3"]
+# truststore verifies scene-asset downloads with the operating system's certificate store.
+dependencies = ["numpy>=2.3.5,<3", "truststore>=0.10,<1"]
 
 [project.optional-dependencies]
 simulation = ["mujoco==3.17.0"]
 live = ["websockets==17.4"]
-test = ["pytest==9.2.0", "ruff==0.17.3", "mypy==2.4.1"]
+visuals = ["trimesh>=4.8.3,<5"]
+# Structural ONNX model capture (interactionbench.onnx_capture) for plugins running ONNX policies.
+onnx = ["onnx>=1.17,<2"]
+test = ["pytest==9.2.0", "ruff==0.17.3", "mypy==2.4.1", "onnx>=1.17,<2", "onnxruntime>=1.24.3,<2"]
 
 [project.scripts]
 interactionbench = "interactionbench.cli:main"
+
+# Built-in static scene providers use the same discovery as third-party scene plugins.
+[project.entry-points."interactionbench.physical_scenes"]
+flat-floor = "interactionbench.scenes:flat_floor"
+file = "interactionbench.scenes:physical_file"
+
+[project.entry-points."interactionbench.visual_scenes"]
+file = "interactionbench.scenes:visual_file"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -26,13 +38,54 @@ where = ["src"]
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+extend-exclude = ["integrations/interaction_graph/src/interactionbench_salsa/bullet_scene.py"]
+
+# The exporter runs in the pinned Python 3.7 container, independently of the host.
+[tool.ruff.per-file-target-version]
+"integrations/interaction_graph/src/interactionbench_salsa/export_policies.py" = "py37"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.mypy]
 strict = true
-files = ["src/interactionbench"]
+files = [
+    "src/interactionbench",
+    "integrations/codance/src",
+    "integrations/gmr/src",
+    "integrations/omniretarget/src",
+    "integrations/yahmp/src",
+    "integrations/interaction_graph/src/interactionbench_salsa/contract.py",
+    "integrations/interaction_graph/src/interactionbench_salsa/controller.py",
+    "integrations/interaction_graph/src/interactionbench_salsa/simulation.py",
+    "examples/scene_plugin/src",
+]
+explicit_package_bases = true
+mypy_path = "src:integrations/codance/src:integrations/gmr/src:integrations/omniretarget/src:integrations/yahmp/src:integrations/interaction_graph/src:examples/scene_plugin/src"
+
+[[tool.mypy.overrides]]
+module = [
+    "addon_utils",
+    "bpy",
+    "mujoco",
+    "onnx",
+    "onnx.*",
+    "onnxruntime",
+    "onnxruntime.*",
+    "scipy.*",
+    "trimesh.*",
+    "truststore",
+    "general_motion_retargeting",
+    "holosoma_retargeting.*",
+]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = [
+    "tests",
+    "integrations/codance/tests",
+    "integrations/gmr/tests",
+    "integrations/omniretarget/tests",
+    "integrations/yahmp/tests",
+    "integrations/interaction_graph/tests",
+]

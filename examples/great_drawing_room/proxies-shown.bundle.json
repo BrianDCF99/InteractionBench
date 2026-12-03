@@ -1,0 +1,7 @@
+{
+  "schema": "interactionbench.scene_bundle.v1",
+  "name": "great_drawing_room_proxies_shown",
+  "description": "The same physical scene as bundle.json, drawn with its wall proxies visible for comparison with the room.",
+  "physical": {"name": "file", "settings": {"file": "walls.json"}},
+  "visual": {"name": "file", "settings": {"file": "visual-proxies-shown.json"}}
+}

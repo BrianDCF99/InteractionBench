@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interactionbench-example-scenes"
+version = "0.3.0"
+description = "Example InteractionBench static scene plugins: a walled room and a studio look"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["interactionbench>=0.3,<0.4"]
+
+# Two independent providers. Either can be combined with any other installed provider.
+[project.entry-points."interactionbench.physical_scenes"]
+walled-room = "interactionbench_example_scenes:walled_room"
+
+[project.entry-points."interactionbench.visual_scenes"]
+dance-studio = "interactionbench_example_scenes:dance_studio"
+
+[tool.setuptools.packages.find]
+where = ["src"]

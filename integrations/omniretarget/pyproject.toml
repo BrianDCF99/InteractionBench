@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interactionbench-omni"
+version = "0.3.0"
+description = "OmniRetarget adapter: holosoma InteractionMeshRetargeter (G1, robot_only/ground) via isolated subprocess"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "interactionbench[simulation]>=0.3,<0.4",
+]
+
+[project.entry-points."interactionbench.retargeters"]
+omni = "interactionbench_omni.adapter:prepare"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+interactionbench_omni = ["holosoma-joint-type-compat.patch"]

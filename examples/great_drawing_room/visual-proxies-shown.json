@@ -1,0 +1,21 @@
+{
+  "schema": "interactionbench.visual_scene.v1",
+  "coordinates": "right_handed_z_up_metres",
+  "floor": {"visible": false},
+  "physical_proxies": "shown",
+  "assets": [
+    {
+      "id": "great_drawing_room",
+      "file": "the_great_drawing_room.glb",
+      "format": "glb",
+      "sha256": "a4d10c661c0694e969eb8638e1313b240cff448f758b5e2cfd86b37005b09beb",
+      "up_axis": "y",
+      "position": [0.95, -1.01, -0.475],
+      "orientation": [1, 0, 0, 0],
+      "scale": [1, 1, 1],
+      "license": "CC-BY-4.0",
+      "attribution": "\"The Great Drawing Room\" (https://skfb.ly/6ypJL) by The Hallwyl Museum (Hallwylska museet), licensed under Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/the-great-drawing-room-feb9ad17e042418c8e759b81e3b2e5d7. The file is used unmodified; InteractionBench only places it in the scene with a translation.",
+      "source_url": "https://raw.githubusercontent.com/kevin22539/3d-violin-rhythm-game/78ac21b17ae43d8db2d6a0dfdfe6dc692fdf6c4a/assets/models/the_great_drawing_room.glb"
+    }
+  ]
+}

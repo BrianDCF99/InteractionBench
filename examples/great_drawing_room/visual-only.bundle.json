@@ -1,0 +1,6 @@
+{
+  "schema": "interactionbench.scene_bundle.v1",
+  "name": "great_drawing_room_visual",
+  "description": "The Great Drawing Room (CC-BY-4.0) drawn only; the simulation keeps its own floor and every simulated number is unchanged.",
+  "visual": {"name": "file", "settings": {"file": "visual.json"}}
+}

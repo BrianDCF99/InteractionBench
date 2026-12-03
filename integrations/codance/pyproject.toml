@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interactionbench-codance"
+version = "0.3.0"
+requires-python = ">=3.12"
+license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+license-files = ["LICENSE"]
+dependencies = [
+    "interactionbench[simulation,onnx]>=0.3,<0.4",
+    "onnxruntime>=1.24.3,<2",
+    "scipy>=1.15,<2",
+]
+
+[project.entry-points."interactionbench.controllers"]
+codance = "interactionbench_codance.policy:CoDance"
+
+[project.entry-points."interactionbench.simulations"]
+codance-mujoco = "interactionbench_codance.simulation:CoDanceSimulation"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.optional-dependencies]
+demo = ["interactionbench[live,visuals]>=0.3,<0.4"]
+
+[tool.setuptools.package-data]
+interactionbench_codance = ["demo_assets/*"]
