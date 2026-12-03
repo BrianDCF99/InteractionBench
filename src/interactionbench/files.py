@@ -130,6 +130,12 @@ _AT_FDCWD = -100  # Linux
 
 def _native_rename_noreplace() -> Callable[[bytes, bytes], int]:
     """The C call that renames without replacing, for this platform."""
+    if not sys.platform.startswith("linux") and sys.platform != "darwin":
+        raise OSError(
+            errno.ENOSYS,
+            f"atomic no-replace rename is not supported on {sys.platform}; refusing to publish a "
+            "directory that could overwrite an existing one",
+        )
     libc = ctypes.CDLL(None, use_errno=True)
     if sys.platform.startswith("linux"):
         function = getattr(libc, "renameat2", None)
@@ -148,16 +154,10 @@ def _native_rename_noreplace() -> Callable[[bytes, bytes], int]:
         ]
         function.restype = ctypes.c_int
         return lambda old, new: function(_AT_FDCWD, old, _AT_FDCWD, new, _RENAME_NOREPLACE)
-    if sys.platform == "darwin":
-        function = libc.renamex_np
-        function.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
-        function.restype = ctypes.c_int
-        return lambda old, new: function(old, new, _RENAME_EXCL)
-    raise OSError(
-        errno.ENOSYS,
-        f"atomic no-replace rename is not supported on {sys.platform}; refusing to publish a "
-        "directory that could overwrite an existing one",
-    )
+    function = libc.renamex_np
+    function.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+    function.restype = ctypes.c_int
+    return lambda old, new: function(old, new, _RENAME_EXCL)
 
 
 def publish_directory(staging: Path, destination: Path) -> None:

@@ -36,7 +36,9 @@ def test_markdown_links_and_anchors_resolve() -> None:
                 problems.append(f"{document.relative_to(ROOT)}: missing {target}")
                 continue
             if fragment and resolved.suffix == ".md":
-                headings = {_anchor(h) for h in HEADING.findall(resolved.read_text())}
+                headings = {
+                    _anchor(h) for h in HEADING.findall(resolved.read_text(encoding="utf-8"))
+                }
                 if fragment not in headings:
                     problems.append(f"{document.relative_to(ROOT)}: no anchor {target}")
     assert not problems, "\n".join(problems)
