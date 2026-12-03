@@ -138,26 +138,26 @@ def _native_rename_noreplace() -> Callable[[bytes, bytes], int]:
         )
     libc = ctypes.CDLL(None, use_errno=True)
     if sys.platform.startswith("linux"):
-        function = getattr(libc, "renameat2", None)
-        if function is None:
+        renameat2 = getattr(libc, "renameat2", None)
+        if renameat2 is None:
             raise OSError(
                 errno.ENOSYS,
                 "this C library has no renameat2, so a directory cannot be published "
                 "without risking an overwrite",
             )
-        function.argtypes = [
+        renameat2.argtypes = [
             ctypes.c_int,
             ctypes.c_char_p,
             ctypes.c_int,
             ctypes.c_char_p,
             ctypes.c_uint,
         ]
-        function.restype = ctypes.c_int
-        return lambda old, new: function(_AT_FDCWD, old, _AT_FDCWD, new, _RENAME_NOREPLACE)
-    function = libc.renamex_np
-    function.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
-    function.restype = ctypes.c_int
-    return lambda old, new: function(old, new, _RENAME_EXCL)
+        renameat2.restype = ctypes.c_int
+        return lambda old, new: renameat2(_AT_FDCWD, old, _AT_FDCWD, new, _RENAME_NOREPLACE)
+    renamex_np = libc.renamex_np
+    renamex_np.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+    renamex_np.restype = ctypes.c_int
+    return lambda old, new: renamex_np(old, new, _RENAME_EXCL)
 
 
 def publish_directory(staging: Path, destination: Path) -> None:
