@@ -33,16 +33,34 @@ If PowerShell blocks activation, use `.\.venv\Scripts\python.exe` instead of `py
 in the commands below. Activation is optional; it only selects the environment's tools. For CLI commands without
 activation, use `.\.venv\Scripts\interactionbench.exe` instead of `interactionbench`.
 
-For live visualization, install [Godot 4](https://godotengine.org/download/). The demo
-and replay commands find `godot` or `godot4` on `PATH`, or the macOS app in `/Applications`
-or `~/Applications`. For an installation elsewhere, set `GODOT` to its executable:
+### Install Godot for live viewing
+
+Download the **Standard** build of [Godot 4.4.1](https://godotengine.org/download/archive/4.4.1-stable/),
+the version tested by CI, for your operating system and CPU architecture. Extract the
+ZIP before running the demo:
+
+| OS | After downloading |
+| --- | --- |
+| macOS | Move the extracted `Godot.app` into `/Applications` or `~/Applications`; it is detected automatically. |
+| Windows | Extract the ZIP into a stable folder such as `C:\Tools\Godot`; set `GODOT` to the extracted console executable as below. |
+| Linux | Extract the archive, make the executable runnable with `chmod +x`, and set `GODOT` to its full path. |
+
+Windows PowerShell example:
 
 ```powershell
 $env:GODOT = "C:\Tools\Godot\Godot_v4.4.1-stable_win64_console.exe"
 ```
 
-On macOS/Linux, use `export GODOT="/path/to/godot"`. Paths containing spaces are supported.
-See [platform requirements](docs/platforms.md) for optional integrations and dependencies.
+On macOS/Linux, an installation elsewhere can be selected with
+`export GODOT="/path/to/godot"`. `godot` or `godot4` on `PATH` is also detected.
+Paths containing spaces are supported. The [platform guide](docs/platforms.md#install-godot)
+has exact commands to check each installation.
+
+Continue with **Run CoDance** below in the same terminal. The command starts the
+simulation and opens its Godot viewer automatically. You do not need to open the
+Godot editor, import a project, or press Play. Godot is the viewer; MuJoCo runs the
+physics simulation through Python. Godot is currently a separate download, not bundled
+or automatically installed by the demo. Use `--headless` to run without a viewer.
 
 ## Run CoDance
 
@@ -65,6 +83,7 @@ and opens Godot. No upstream checkout, training environment, manual asset extrac
 GPU or Docker is needed. Godot 4 must be installed; the command finds `godot` on `PATH`,
 `GODOT`, or the macOS app in `/Applications` or `~/Applications`.
 
+You should see two G1 humanoids performing the released waltz in a viewer window.
 The trial completes 1,940 ticks (9.7 seconds). It saves its Outcome under
 `runs/codance-waltz/runs/waltz`. To run without a viewer, add `--headless`. Omit
 `--run-id` on later runs to create a new ID automatically. Verified cached inputs and

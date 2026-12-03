@@ -4,7 +4,8 @@ The released forward waltz `ml_human_fwd_s3` uses the `decoupled` policy to driv
 
 ## Quick start
 
-From the InteractionBench repository root, with Python 3.12 or 3.13 and the virtual
+First follow the [Godot download and setup steps](../../docs/platforms.md#install-godot).
+Then, from the InteractionBench repository root with Python 3.12 or 3.13 and the virtual
 environment active:
 
 ```sh
@@ -13,7 +14,8 @@ python -m interactionbench_codance.demo --run-id waltz
 ```
 
 This runs the real released policy and humanoid models in MuJoCo, with both G1s drawn
-live in Godot. Models and meshes are bundled in the installed package; five public
+live in Godot. The command opens the viewer automatically; no editor project import
+or Play button is needed. Models and meshes are bundled in the installed package; five public
 policy/motion inputs (6.3 MB total) download automatically at pinned revisions and hashes.
 There is no manual upstream export, training environment, GPU or Docker requirement.
 Godot 4 must be installed; `GODOT`, `godot`/`godot4` on `PATH`, and the standard macOS
