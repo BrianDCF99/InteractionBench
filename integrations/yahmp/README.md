@@ -4,7 +4,7 @@ This plugin runs the released nominal YAHMP motion-tracking policy on a floating
 
 ## Run the released walk-and-turn and dance turns motions
 
-Use Git and Python 3.12 or 3.13 in your InteractionBench virtual environment. Live viewing also requires Godot 4 with `godot` on your `PATH`. From the repository root, install the plugin, obtain the pinned mjlab G1 model, and download the nominal policy:
+Use Git and Python 3.12 or 3.13 in your InteractionBench virtual environment. For live viewing, follow the [Godot setup guide](../../docs/platforms.md#install-godot); `GODOT`, `godot`/`godot4` on `PATH` and standard macOS app locations are supported. From the repository root, install the plugin, obtain the pinned mjlab G1 model, and download the nominal policy:
 
 ```sh
 python -m pip install '.[simulation,live,visuals]' ./integrations/yahmp

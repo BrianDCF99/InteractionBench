@@ -69,7 +69,7 @@ python -m interactionbench_codance.demo --run-id waltz
 The command prepares the real humanoid inputs and opens the Godot viewer automatically.
 The window shows two G1s performing the released waltz; the terminal prints a completed
 Outcome after 1,940 ticks. MuJoCo runs the physics through Python, and Godot displays its
-poses. Leave the Godot editor closed: no project import or editor Play button is needed.
+poses. The Godot editor can stay closed: no project import or editor Play button is needed.
 For later trials, omit `--run-id` to generate a new ID. See the
 [CoDance guide](../integrations/codance/README.md#quick-start) for inspect/replay commands.
 
@@ -89,6 +89,10 @@ point directly to the extracted console executable, including a path with spaces
 The operating system must support the Python dependencies' published binary wheels.
 
 ## Other integrations
+
+Code blocks labelled `sh` or `bash` use POSIX shell syntax. On Windows, use Git Bash
+for those shell commands or adapt them to PowerShell. Linux-only upstream environments
+require their own supported host or WSL setup; the core's Windows CI does not certify them.
 
 | Integration | Additional requirements |
 | --- | --- |

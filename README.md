@@ -80,7 +80,7 @@ The G1 models and their visual meshes are bundled in the CoDance package. On fir
 the command downloads **6.3 MB** of pinned policy and motion inputs directly from the
 authors, verifies their sizes and SHA-256 hashes, prepares the setup and viewer mesh,
 and opens Godot. No upstream checkout, training environment, manual asset extraction,
-GPU or Docker is needed. Godot 4 must be installed; the command finds `godot` on `PATH`,
+dedicated GPU or Docker is needed. Godot 4 must be installed; the command finds `godot` on `PATH`,
 `GODOT`, or the macOS app in `/Applications` or `~/Applications`.
 
 You should see two G1 humanoids performing the released waltz in a viewer window.

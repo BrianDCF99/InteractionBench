@@ -61,7 +61,7 @@ The core registers its own scene providers (`flat-floor`, `file`) in the root [`
 
 ## Development and verification
 
-Install everything editable from the repository root. GMR is installed without its solver dependencies; the asset-free tests use only its kinematic checks.
+Install the repository packages editable from the root for the asset-free checks. This development recipe installs GMR without its heavy upstream solver dependencies; use the [GMR guide](../integrations/gmr/README.md) for a real solver environment.
 
 ```sh
 python -m pip install -e '.[simulation,live,visuals,test]' -e ./integrations/codance \
@@ -80,10 +80,10 @@ Other tests are marked and need resources outside the repository:
 
 | Marker | Needs | Run |
 | --- | --- | --- |
-| `godot` | A Godot 4 executable in `GODOT` or as `godot` on `PATH` | `python -m pytest -m godot` |
+| `godot` | Godot 4 via `GODOT` or `PATH`; the CoDance onboarding test also uses the installed CoDance plugin and downloads its pinned public inputs on first use | `python -m pytest -m "godot and not external_assets"` |
 | `external_assets` | `CODANCE_DEMO_DIR` (a staged waltz), `YAHMP_ASSET_DIR` (a folder with a staged G1 under `models/a`, the policy under `policies`, and the released motions under `source-npz`), `OMNI_FIXTURE_DIR` (an archived OmniRetarget reference), `SCENE_ROOM_ASSET` (the Great Drawing Room GLB), `INTERHUMAN_PKL` with the SMPL add-on installed (optionally `BLENDER`), `AVATAR_GLB` (a Biped-rigged avatar, together with Godot and `CODANCE_DEMO_DIR`) | `python -m pytest -m external_assets` |
 | `docker` | A running Docker engine and `SALSA_UPSTREAM_DIR` | `python -m pytest -m docker` |
 
-A marked test whose variable or executable is missing is skipped. Add `--no-skips` only when every resource the selected tests need is present.
+Tests carrying both `godot` and `external_assets` also need their documented research fixtures. A marked test whose required variable or executable is missing is skipped. Add `--no-skips` only when every resource the selected tests need is present. CI runs wheel checks on Python 3.12/3.13 for Windows, Linux and macOS, headless Godot and cold-cache humanoid onboarding on all three, plus a Linux reader-only job and the real Docker Salsa workflow.
 
 For an end-to-end humanoid check, run the [CoDance demo](../integrations/codance/README.md#quick-start). Its models are bundled; pinned policy and motion downloads happen automatically on first use. With the [scene plugin](../examples/scene_plugin/README.md) installed, add `--scene examples/scene_plugin/studio` to the same demo command.

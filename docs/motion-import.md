@@ -10,7 +10,7 @@ The workflow has three independent stages:
 
 `retarget-setup` is a convenience that writes the setups for stages 2 and 3 in one step. Its GMR and OmniRetarget recipes below are examples of supported combinations, not the only ones.
 
-The repository ships no dataset files, SMPL or SMPL-X model files, meshes or example clips. You supply them, and you follow their licenses.
+For this InterHuman workflow, supply your own paired PKL and licensed SMPL/SMPL-X Blender model data. Follow their licenses. The separate [CoDance demo](../integrations/codance/README.md#quick-start) bundles G1 models/meshes and automatically downloads its released policy and motion inputs; those are specific to that demo.
 
 ## Requirements
 

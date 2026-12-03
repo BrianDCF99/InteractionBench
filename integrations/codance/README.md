@@ -17,7 +17,7 @@ This runs the real released policy and humanoid models in MuJoCo, with both G1s 
 live in Godot. The command opens the viewer automatically; no editor project import
 or Play button is needed. Models and meshes are bundled in the installed package; five public
 policy/motion inputs (6.3 MB total) download automatically at pinned revisions and hashes.
-There is no manual upstream export, training environment, GPU or Docker requirement.
+There is no manual upstream export, training environment, dedicated GPU or Docker requirement.
 Godot 4 must be installed; `GODOT`, `godot`/`godot4` on `PATH`, and the standard macOS
 application locations are detected. `--headless` runs the same simulation without Godot.
 
@@ -51,7 +51,7 @@ lineage. A new full upstream export is available through the advanced workflow b
 
 ## Advanced: export from upstream
 
-Use Git, Python 3.12 or 3.13, and [uv](https://docs.astral.sh/uv/getting-started/installation/). Live visualization also needs Godot 4 with `godot` on your `PATH`. Start in the InteractionBench repository root with its Python environment active.
+Use Git, Python 3.12 or 3.13, and [uv](https://docs.astral.sh/uv/getting-started/installation/). Live visualization uses the same [Godot discovery](../../docs/platforms.md#install-godot) as the quick start. Start in the InteractionBench repository root with its Python environment active.
 
 This block fetches the pinned upstream checkout, downloads the four release files needed for the waltz, and builds an export. Allow a few gigabytes of disk space for the separate upstream Python environment. [CoDance source and asset release](https://github.com/generalroboticslab/codance/tree/77877549204b9199824978f89e9d10bf30aedc22)
 

@@ -4,7 +4,7 @@ Run the released salsa pair from [Simulation and Retargeting of Complex Multi-Ch
 
 ## Install and run
 
-Use Git, Python 3.12 or 3.13, and a running Docker engine that can run Linux amd64 containers. Install Godot 4 and put the `godot` executable on your `PATH` to view the trial live. From the InteractionBench repo root in your activated environment, run:
+Use Git, Python 3.12 or 3.13, and a running Docker engine that can run Linux amd64 containers. For live viewing, follow the [Godot setup guide](../../docs/platforms.md#install-godot); `GODOT`, `godot`/`godot4` on `PATH` and standard macOS app locations are supported. On Windows, run the shell setup recipe in Git Bash or WSL2, as described in [platform requirements](../../docs/platforms.md#other-integrations). From the InteractionBench repo root in your activated environment, run:
 
 ```sh
 python -m pip install '.[live]' ./integrations/interaction_graph

@@ -142,7 +142,7 @@ ffmpeg -framerate 20 -i "$R/frames/f%08d.png" -vf "scale=720:-1:flags=lanczos,sp
   -loop 0 "$R/waltz-human-partner.gif"
 ```
 
-The movie writer needs a desktop session; it does not run with `--headless`.
+This movie/GIF recipe uses a POSIX shell with `godot` and `ffmpeg` on `PATH`. If you selected the engine with `GODOT`, replace the direct `godot` command above with `"$GODOT"`; the shell command does not go through InteractionBench's executable discovery. The movie writer needs a desktop session; it does not run with `--headless`.
 
 ## 4. What a real human skeleton would require
 

@@ -35,7 +35,7 @@ See [setups](setups.md) for every field.
 - `scene/` is present when the setup selected a [static scene](scenes.md): the resolved `scene.json` and verified copies of its visual assets.
 - `diagnostics.log` holds tracebacks of failures.
 
-Carry the finalized `run.sqlite3`, `attempt.json`, and the optional `reference.json` and `scene/`. Raw source files and model bundles are supplied separately as needed. Their setup paths are relative to the setup root and their hashes are recorded. Receipts and plugin diagnostics also contain local process and installation information; see [local execution metadata](outcomes.md#local-execution-metadata). Use `interactionbench inspect` or `inspect_outcome()` to classify a directory before evaluating it; only `completed` and `terminated` outcomes are finalized episodes, and neither status means the interaction succeeded.
+Carry the finalized `run.sqlite3`, `attempt.json`, and the optional `reference.json` and `scene/`. Raw source files and model bundles are supplied separately as needed. Their setup paths are relative to the setup root and their hashes are recorded. Receipts and plugin diagnostics also contain local process and installation information; see [local execution metadata](outcomes.md#local-execution-metadata). Use `interactionbench inspect` or `inspect_outcome()` before evaluating a directory. Finalized execution results may be `completed`, `terminated`, `failed` or `cancelled`; `unfinished` identifies a non-finalized execution, and initialization failures have a receipt but no finalized execution result. Choose the statuses appropriate to your evaluator. Execution completion does not establish interaction success.
 
 ## Stable formats
 
