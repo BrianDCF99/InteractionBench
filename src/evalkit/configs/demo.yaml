@@ -1,0 +1,26 @@
+# The menu of the demo build (tools/build_demo.py). Edit an option here, not in the page code.
+# Everything the user picks still builds the scenario and rules files through the v1 code; nothing here is a result.
+clips:                                   # type id -> its one clip in this demo
+  handshake: {clip: "377", report: results/377/report.json}
+  hug:       {clip: "1137", report: results/1137/report.json}
+source: InterHuman
+viewer:
+  methods: [gmr, omni]
+  modes: [kinematic]                     # Physics (PD) hidden: PD output exists (pd_scored/) but is not in report.json; see scratch_notes/demo_inventory.md
+  defaults: [human, gmr, omni]           # Viewer 1, 2, 3
+  colors: {gmr: "#D85A30", omni: "#378ADD"}
+hold_frames: [3, 8, 15, 30]              # "frames in a row" choices (step 3)
+success_cm: [10, 20, 30, 40]             # "how close must the hands stay" choices (step 3)
+# Pass/fail lines to switch on. The three levels are GUESS values: medium is the shipped preset (web/presets/*.json), strict is half of it, lenient is double.
+# limit_cm: ready choices for the optional hard limit (automatic fail), GUESS values; nothing is chosen by default. The page disables a choice that is not past the chosen target.
+# observed: true adds a line whose value the page reads from the human clip (largest wrist gap inside the window), source "observed".
+lines:
+  handshake:
+    - {metric: hand_gap_wrist_rr_handshake, must_be: at_most, unit: cm, strict: 12.5, medium: 25, lenient: 50, source: guess, observed: true, limit_cm: [40, 60]}
+    - {metric: sphere_inter_robot_penetration, must_be: at_most, unit: cm, strict: 2.5, medium: 5, lenient: 10, source: guess, limit_cm: [10, 15]}
+    - {metric: foot_penetration_max_depth, must_be: at_most, unit: cm, strict: 1, medium: 2, lenient: 4, source: guess, limit_cm: [5, 8]}
+  hug:
+    - {metric: hand_gap_wrist_min4_hug, must_be: at_most, unit: cm, strict: 10, medium: 20, lenient: 40, source: guess, limit_cm: [30, 50]}
+    - {metric: sphere_inter_robot_penetration, must_be: at_most, unit: cm, strict: 2.5, medium: 5, lenient: 10, source: guess, limit_cm: [10, 15]}
+    - {metric: foot_penetration_max_depth, must_be: at_most, unit: cm, strict: 1, medium: 2, lenient: 4, source: guess, limit_cm: [5, 8]}
+not_in_demo: [Add interaction type, Add your own clip, Your own metrics, Policy names, Physics (PD)]

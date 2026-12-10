@@ -19,11 +19,24 @@ jobs:
         system: [macos-latest, ubuntu-latest, windows-latest]
         python: ["3.12", "3.13"]
     runs-on: ${{ matrix.system }}
+    env:
+      PYTHONUTF8: "1"
+      MPLBACKEND: Agg
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ matrix.python }}
+      # The evaluator's page tests run its JavaScript under the Node.js preinstalled on the runners.
+      - name: Node.js for the page tests
+        run: node --version
+      - name: Off-screen OpenGL for the evaluator's rendered frames (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libosmesa6
+          echo "MUJOCO_GL=osmesa" >> "$GITHUB_ENV"
+          echo "PYOPENGL_PLATFORM=osmesa" >> "$GITHUB_ENV"
       - name: Build every wheel
         shell: bash
         run: |
@@ -38,7 +51,8 @@ jobs:
         shell: bash
         run: |
           core=$(find dist -name 'interactionbench-0*.whl' -print -quit)
-          python -m pip install "${core}[simulation,live,visuals,test]"
+          python -m pip install "${core}[simulation,live,visuals,evaluation,evaluation-web,evaluation-video,test]"
+          if [ "$RUNNER_OS" = "Linux" ]; then python -m pip install "PyOpenGL>=3.1"; fi
           python -m pip install dist/interactionbench_codance-*.whl dist/interactionbench_salsa-*.whl \
             dist/interactionbench_omni-*.whl dist/interactionbench_yahmp-*.whl \
             dist/interactionbench_example_scenes-*.whl
@@ -70,6 +84,28 @@ jobs:
           tracked = subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")
           check_public_paths(name for name in tracked if name)
           required = {
+              # The evaluator and the viewers read every resource from the installed package.
+              "interactionbench-0": [
+                  "evalkit/configs/robots/g1_mjlab.yaml",
+                  "evalkit/configs/metric_registry.yaml",
+                  "evalkit/scenarios/builder_spec.json",
+                  "evalkit/web/index.html",
+                  "evalkit/web/demo_page.js",
+                  "evalkit/web/builder.html",
+                  "evalkit/web/overview.html",
+                  "evalkit/web/metrics_prototype/index.html",
+                  "evalkit/web/metrics_prototype/js/47_results_page.js",
+                  "evalkit/web/presets/hug.json",
+                  "evalkit/tools/build_ib_demo.sh",
+                  "evalkit/third_party/ib_viewer/viewer.patch",
+                  "evalkit/third_party/ib_viewer/NOTICE.md",
+                  "evalkit/third_party/ib_viewer/LICENSE",
+                  "interactionbench/godot/viewer.gd",
+                  "interactionbench/godot/project.godot",
+                  "interactionbench/evaluation/web_runtime/runtime.patch",
+                  "interactionbench/evaluation/web/results.js",
+                  "interactionbench/evaluation/examples/g1-handshake.yaml",
+              ],
               "interactionbench_salsa": ["interactionbench_salsa/bullet_scene.py"],
               "interactionbench_omni": [
                   "interactionbench_omni/worker.py",
@@ -107,6 +143,19 @@ jobs:
         run: |
           python -m pip wheel --no-deps . -w dist
           python -m pip install dist/interactionbench-*.whl pytest==9.2.0
+      - name: The evaluator says what to install when its extra is missing
+        run: |
+          set +e
+          evalkit list-metrics 2> evalkit.err; rc=$?
+          set -e
+          test "$rc" -eq 2 && grep -q "interactionbench\[evaluation-core\]" evalkit.err && ! grep -q Traceback evalkit.err
+          echo '{"schema": "interactionbench.evaluation-config.v1", "robot": "g1_mjlab"}' > config.json
+          mkdir outcome
+          set +e
+          interactionbench evaluate outcome --config config.json 2> evaluate.err; rc=$?
+          set -e
+          test "$rc" -eq 2 && grep -q "interactionbench\[evaluation\]" evaluate.err && ! grep -q Traceback evaluate.err
+          python -c "import interactionbench.evaluation, sys; assert 'yaml' not in sys.modules and 'evalkit.cli' not in sys.modules"
       - name: Outcome reader, scene, and Environment checks without a simulation engine
         run: |
           python -c "import mujoco" && exit 1 || echo "mujoco is absent as intended"
@@ -131,7 +180,9 @@ jobs:
           python -m pip wheel --no-deps . ./integrations/codance ./examples/scene_plugin -w dist
           core=$(find dist -name 'interactionbench-0*.whl' -print -quit)
           codance=$(find dist -name 'interactionbench_codance-*.whl' -print -quit)
-          python -m pip install "${core}[simulation,live,visuals,test]" "${codance}[demo]" dist/interactionbench_example_scenes-*.whl
+          python -m pip install "${core}[simulation,live,visuals,evaluation,evaluation-web,evaluation-video,test]"
+          if [ "$RUNNER_OS" = "Linux" ]; then python -m pip install "PyOpenGL>=3.1"; fi
+          python -m pip install "${codance}[demo]" dist/interactionbench_example_scenes-*.whl
       - name: Install pinned Godot
         run: python tests/install_godot.py
       - name: Fresh humanoid live and relocated replay
@@ -208,9 +259,195 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
-      - name: Install the core with viewer-test dependencies
-        run: python -m pip install '.[simulation,live,test]'
+      - name: Off-screen OpenGL for the evaluator's rendered frames (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libosmesa6
+          echo "MUJOCO_GL=osmesa" >> "$GITHUB_ENV"
+          echo "PYOPENGL_PLATFORM=osmesa" >> "$GITHUB_ENV"
+      - name: Install the core with viewer-test and evaluation dependencies
+        run: |
+          python -m pip install '.[simulation,live,evaluation,test]'
+          if [ "$RUNNER_OS" = "Linux" ]; then python -m pip install "PyOpenGL>=3.1"; fi
       - name: Install pinned Godot
         run: python tests/install_godot.py
-      - name: Run the viewer tests
-        run: pytest -q -rs --no-skips -m godot tests/test_viewers.py
+      # Every native-Godot test: the viewers, the live-to-replay hand-off and an evaluated
+      # replay opened in its saved scene (tests/test_evaluation_scenes.py).
+      - name: Run the viewer, hand-off and evaluated-scene tests
+        run: |
+          pytest -q -rs --no-skips -m godot tests/test_viewers.py tests/test_replay_handoff.py \
+            tests/test_evaluation_scenes.py
+
+  evaluator-installed:
+    # The evaluator from the built wheel only, run from a folder outside the checkout whose path
+    # has spaces: run --evaluate, a reused evaluate, the evaluator's commands and tools, the
+    # launcher's check-only mode and the results server (the former portable-checks workflow).
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.system }}
+    env:
+      PYTHONUTF8: "1"
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Off-screen OpenGL for rendered frames (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libosmesa6
+          echo "MUJOCO_GL=osmesa" >> "$GITHUB_ENV"
+          echo "PYOPENGL_PLATFORM=osmesa" >> "$GITHUB_ENV"
+      - name: Build the wheel and the source distribution, install the wheel only
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --outdir dist .
+          core=$(find dist -name 'interactionbench-0*.whl' -print -quit)
+          python -m pip install "${core}[simulation,live,visuals,evaluation,evaluation-web,evaluation-video,test]"
+          if [ "$RUNNER_OS" = "Linux" ]; then python -m pip install "PyOpenGL>=3.1"; fi
+      - name: End to end from outside the checkout
+        run: |
+          work="${RUNNER_TEMP}/evaluator work dir"
+          mkdir -p "$work"
+          cd "$work"
+          python "${GITHUB_WORKSPACE}/tests/installed_smoke.py" "$work/smoke"
+      - name: Install pinned Godot
+        run: python tests/install_godot.py
+      # The source archive built above is verified, not only built: extracted outside the
+      # checkout (a path with spaces), its shipped native-Godot tests run against the installed
+      # wheel on every platform (no checkout, no PYTHONPATH).
+      - name: The extracted source archive's Godot tests against the installed wheel
+        run: |
+          tree="${RUNNER_TEMP}/source archive tree"
+          mkdir -p "$tree"
+          tar xzf dist/interactionbench-*.tar.gz -C "$tree"
+          cd "$tree"/interactionbench-*
+          test -f tests/test_evaluation_scenes.py && test -f tests/test_replay_handoff.py
+          python -m pytest -q -rs --no-skips -p no:cacheprovider -m godot \
+            tests/test_evaluation_scenes.py tests/test_replay_handoff.py
+
+  minimal-extras:
+    # One small extra each, from the built wheel only and outside the checkout: video composites
+    # with Pillow and imageio-ffmpeg alone; serving built pages and saved evaluations without
+    # MuJoCo, trimesh or SciPy. Help, --print-path and the patch dry run need no extra.
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [video, pages]
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: "1"
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Build the wheel and install it with one extra
+        run: |
+          python -m pip wheel --no-deps . -w dist
+          core=$(find dist -name 'interactionbench-0*.whl' -print -quit)
+          if [ "${{ matrix.mode }}" = video ]; then extra=evaluation-video; else extra=evaluation-core; fi
+          python -m pip install "${core}[${extra}]"
+      - name: The installed commands with that extra only
+        run: |
+          work="${RUNNER_TEMP}/minimal extras"
+          mkdir -p "$work"
+          cp tests/minimal_extras.py "${RUNNER_TEMP}/"
+          cd "$work"
+          python "${RUNNER_TEMP}/minimal_extras.py" "${{ matrix.mode }}" "$work"
+
+  source-distribution:
+    # The source archive carries its regression suite: extracted outside the checkout (a path with
+    # spaces), its own wheel built and installed, and the shipped tests run from the extracted
+    # tree against that installation (no checkout, no PYTHONPATH). The integration plugins are
+    # separate distributions: their own wheels are installed beside it, as a user installs them.
+    # The extracted tree is made a git repository only for the test of its ignore rules, which
+    # asks `git check-ignore`.
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: "1"
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Off-screen OpenGL for rendered frames
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libosmesa6
+          echo "MUJOCO_GL=osmesa" >> "$GITHUB_ENV"
+          echo "PYOPENGL_PLATFORM=osmesa" >> "$GITHUB_ENV"
+      - name: Build the source archive, extract it and install its own wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --sdist --outdir dist .
+          tree="${RUNNER_TEMP}/source tree"
+          mkdir -p "$tree"
+          tar xzf dist/interactionbench-*.tar.gz -C "$tree"
+          cd "$tree"/interactionbench-*
+          python -m build --wheel --outdir "${RUNNER_TEMP}/source wheel" .
+          wheel=$(find "${RUNNER_TEMP}/source wheel" -name 'interactionbench-0*.whl' -print -quit)
+          python -m pip install "${wheel}[simulation,live,visuals,evaluation,evaluation-web,evaluation-video,test]" "PyOpenGL>=3.1"
+          cd "${GITHUB_WORKSPACE}"
+          for plugin in codance interaction_graph omniretarget yahmp gmr; do
+            python -m pip wheel --no-deps "./integrations/${plugin}" -w "${RUNNER_TEMP}/plugins"
+          done
+          python -m pip wheel --no-deps ./examples/scene_plugin -w "${RUNNER_TEMP}/plugins"
+          plugins="${RUNNER_TEMP}/plugins"
+          python -m pip install "$plugins"/interactionbench_codance-*.whl "$plugins"/interactionbench_salsa-*.whl \
+            "$plugins"/interactionbench_omni-*.whl "$plugins"/interactionbench_yahmp-*.whl \
+            "$plugins"/interactionbench_example_scenes-*.whl
+          python -m pip install --no-deps "$plugins"/interactionbench_gmr-*.whl
+      - name: The shipped regression suite from the extracted archive
+        run: |
+          cd "${RUNNER_TEMP}/source tree"/interactionbench-*
+          git init -q .
+          pytest -q -rs --no-skips tests -m "not external_assets and not godot and not docker"
+      - name: Install pinned Godot and its web template
+        run: python tests/install_godot.py --web-template
+      - name: Chrome for the browser tests
+        run: |
+          echo "CHROME=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      # Every native-Godot and browser test the archive ships (viewers, hand-off, evaluated
+      # scenes, the browser 3D viewer, the results page's shared timeline and its Rules Apply),
+      # run from the extracted tree against the wheel built from it.
+      - name: The shipped Godot and browser tests from the extracted archive
+        run: |
+          cd "${RUNNER_TEMP}/source tree"/interactionbench-*
+          pytest -q -rs --no-skips tests -m "godot and not external_assets and not docker"
+
+  browser-viewer:
+    # The generic browser 3D viewer: built with the official Godot 4.4.1 and its verified web
+    # template, then played in headless Chrome against the results server.
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: "1"
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Off-screen OpenGL for rendered frames
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libosmesa6
+          echo "MUJOCO_GL=osmesa" >> "$GITHUB_ENV"
+          echo "PYOPENGL_PLATFORM=osmesa" >> "$GITHUB_ENV"
+      - name: Install the core with the evaluation extras
+        run: |
+          python -m pip install '.[simulation,live,evaluation,evaluation-web,test]' "PyOpenGL>=3.1"
+      - name: Install pinned Godot and its web template
+        run: python tests/install_godot.py --web-template
+      - name: Build and play the browser viewer
+        run: |
+          echo "CHROME=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      # The results page in Chrome (its downloads, PNG charts and shared timeline) runs here too.
+      - run: pytest -q -rs --no-skips -m godot tests/test_web_runtime.py tests/test_browser_results.py

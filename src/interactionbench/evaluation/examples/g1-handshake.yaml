@@ -1,0 +1,21 @@
+# An evaluation config (interactionbench.evaluation-config.v1) for G1 trials of a handshake.
+# Use it with:   interactionbench evaluate runs/<setup>/runs/<run-id> --config g1-handshake.yaml
+# or:            interactionbench run SETUP --evaluate --evaluation-config g1-handshake.yaml
+# Relative paths below are relative to this file. Bare names (g1_mjlab, handshake) are the
+# profiles and scenarios packaged with the evaluator.
+schema: interactionbench.evaluation-config.v1
+name: g1-handshake            # names the result folders and the evaluation set in `results`
+robot: g1_mjlab               # robot profile: keypoints, foot links, radii
+scenario: handshake           # handshake | hug | dance | reach, or a scenario YAML file
+metrics: quick                # a preset (quick, full, ...) or a list of metric keys
+statuses: [completed, terminated]   # finalized execution statuses that are evaluated
+human:
+  # The human motion import the reference was retargeted from. Leave `import` out when the
+  # setup's `source` is that import's joint-motion.json: it is then found from the setup.
+  fps: 30                     # frame rate of the evaluated clip (the reference is strided to it)
+options:
+  plots: true                 # report figures
+  frames: true                # rendered human and kinematic frames for the results page
+  theta_m_s: 0.2              # foot skating speed threshold (m/s)
+  contact_tolerance_cm: 2.0   # inter-robot contact tolerance (cm)
+  floor_height_m: 0.0

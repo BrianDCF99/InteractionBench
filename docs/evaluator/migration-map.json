@@ -1,0 +1,3482 @@
+{
+ "schema": "interactionbench.evaluator-migration-map.v1",
+ "repository": "https://github.com/papaya830/evaluation-metrics",
+ "commit": "e7c8c2c63f65c5235831c17cc8cbf770af298421",
+ "note": "One record per file tracked by the evaluator repository at this commit. `integrated` names where it lives now, `status` is transferred (the file moved; Python sources were reformatted to the repository's style and edited where packaging, portability or a reviewed defect required it) or consolidated (its content merged into a repository-wide file, with the reason). `installed` says whether the file is package data of the interactionbench wheel. Every Python definition recorded for a source file is checked to still exist (tests/test_migration.py).",
+ "commands": [
+  "run",
+  "convert",
+  "convert-ib",
+  "verify-adapter",
+  "report",
+  "compare-models",
+  "verify-all",
+  "crosscheck",
+  "export-long",
+  "export-summary",
+  "check-scenarios",
+  "summary",
+  "new-scenario",
+  "serve",
+  "export-site",
+  "list-metrics",
+  "cite",
+  "metrics-table",
+  "synth"
+ ],
+ "files": [
+  {
+   "source": ".github/workflows/portable-checks.yml",
+   "source_sha256": "af9f500b133af4329c3db46c5375bbe364169e1f61eba3822796fafa5cd5782c",
+   "source_bytes": 2666,
+   "integrated": [
+    ".github/workflows/verify.yml"
+   ],
+   "status": "consolidated",
+   "kind": "ci",
+   "installed": false,
+   "reason": "the evaluator jobs (launcher check-only mode, portable build/patch/path tests, full suite on Linux/macOS/Windows) run in the repository's verify workflow against the built wheel"
+  },
+  {
+   "source": ".gitignore",
+   "source_sha256": "de27c807c4325142bb1e7319ef61936813746d7be0d46197440dd0d15f50ec19",
+   "source_bytes": 778,
+   "integrated": [
+    ".gitignore"
+   ],
+   "status": "consolidated",
+   "kind": "repository metadata",
+   "installed": false,
+   "reason": "its rules for licensed or derived data and local outputs are merged into the repository .gitignore"
+  },
+  {
+   "source": "README.md",
+   "source_sha256": "a63b6de4425f2092b1ab65ae862b742a4f79b6060f7f8a9c9c8ced34eda9be67",
+   "source_bytes": 76428,
+   "integrated": [
+    "docs/evaluator/README.md"
+   ],
+   "status": "transferred",
+   "kind": "documentation",
+   "installed": false
+  },
+  {
+   "source": "configs/clips.yaml",
+   "source_sha256": "986a90e9c0e91e65e3a6a52dd8596400f3a8eae3eced5e18340a780d71707f2e",
+   "source_bytes": 770,
+   "integrated": [
+    "src/evalkit/configs/clips.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/data_sources.yaml",
+   "source_sha256": "06e2b2707060ffc4ea6e37b68936f7a7af18771666759ed7698501e6a1efb581",
+   "source_bytes": 424,
+   "integrated": [
+    "src/evalkit/configs/data_sources.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/demo.yaml",
+   "source_sha256": "3e90c3cb68b4068db192f107901c40e0dc285b073ab11c72dfde03048479be7a",
+   "source_bytes": 2365,
+   "integrated": [
+    "src/evalkit/configs/demo.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/interaction_types.yaml",
+   "source_sha256": "7e05902cef1f22ad42e4e2281bbe376c5d7f75f3e81d0a1174615002a68b80de",
+   "source_bytes": 937,
+   "integrated": [
+    "src/evalkit/configs/interaction_types.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/metric_groups.yaml",
+   "source_sha256": "ca0aa590f83fa7fe39ae65b6dac4a5abb6f738a8341fc9ed545fc3d3f03156cd",
+   "source_bytes": 3353,
+   "integrated": [
+    "src/evalkit/configs/metric_groups.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/metric_registry.yaml",
+   "source_sha256": "614e34530e9790d2fb3d67516eddd5a64e9cbfc89d16e0e6bfea947c45d1203d",
+   "source_bytes": 18877,
+   "integrated": [
+    "src/evalkit/configs/metric_registry.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/metric_sets.yaml",
+   "source_sha256": "6e8d58b6a6c71299950a47997e743f5371c30acd0c0343e77c274e9a194af8b3",
+   "source_bytes": 1092,
+   "integrated": [
+    "src/evalkit/configs/metric_sets.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/paths.example.yaml",
+   "source_sha256": "c938f7a704a19a9270b44d68bf658dfed2010f01d271e619478141cdd89a9104",
+   "source_bytes": 959,
+   "integrated": [
+    "src/evalkit/configs/paths.example.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/robots/g1.yaml",
+   "source_sha256": "e69dbc6baa4fa182583ec793b0bca38d82a140ca895511ba7767066d8f79a037",
+   "source_bytes": 7826,
+   "integrated": [
+    "src/evalkit/configs/robots/g1.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/robots/g1_mjlab.yaml",
+   "source_sha256": "bb5d0d221aaaaf54120845ce46dfd048f3b9958d493908c8c59292cd46116b47",
+   "source_bytes": 8100,
+   "integrated": [
+    "src/evalkit/configs/robots/g1_mjlab.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/robots/synthetic.yaml",
+   "source_sha256": "c91206eae088c5952a94ef8fd45191659791f8a1f03c50f062bbf9a2bdf1dad3",
+   "source_bytes": 526,
+   "integrated": [
+    "src/evalkit/configs/robots/synthetic.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/videos.yaml",
+   "source_sha256": "f9728d98a4c934c4639632ebd2f4a2a2cb227ff8c0388da3f0140ce06371cfbc",
+   "source_bytes": 397,
+   "integrated": [
+    "src/evalkit/configs/videos.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "configs/viewer_options.yaml",
+   "source_sha256": "b62d774eee6bc494eafd3ead16d9a04a96d5913a379fb2f499bd4f0737a0b0bc",
+   "source_bytes": 608,
+   "integrated": [
+    "src/evalkit/configs/viewer_options.yaml"
+   ],
+   "status": "transferred",
+   "kind": "configuration",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_registry.py",
+    "tests/evaluator/test_library.py",
+    "tests/test_migration.py"
+   ]
+  },
+  {
+   "source": "docs/frame_counts.md",
+   "source_sha256": "2450966eadbfe8d6ff3ac3a06700e4cd288a6bef71f005e34717ee13ef9c1371",
+   "source_bytes": 1982,
+   "integrated": [
+    "docs/evaluator/frame_counts.md"
+   ],
+   "status": "transferred",
+   "kind": "documentation",
+   "installed": false
+  },
+  {
+   "source": "docs/live_view_contract.md",
+   "source_sha256": "934de57171092457ce057fb8abdb7fcffbd50a7afb5fcac931ba32cd5d56e2f1",
+   "source_bytes": 2351,
+   "integrated": [
+    "docs/evaluator/live_view_contract.md"
+   ],
+   "status": "transferred",
+   "kind": "documentation",
+   "installed": false
+  },
+  {
+   "source": "docs/metrics.pdf",
+   "source_sha256": "8895b725797292b0eb7be4e475ac87bf5f2944a42bd6300537e11599e7d4f31f",
+   "source_bytes": 241300,
+   "integrated": [
+    "docs/evaluator/metrics.pdf"
+   ],
+   "status": "transferred",
+   "kind": "documentation",
+   "installed": false
+  },
+  {
+   "source": "evalkit/__init__.py",
+   "source_sha256": "a90157d16b108cba93a9c5f0ed855b76f559c7e9cd27123615aa6f95410bf81c",
+   "source_bytes": 81,
+   "integrated": [
+    "src/evalkit/__init__.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true
+  },
+  {
+   "source": "evalkit/__main__.py",
+   "source_sha256": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+   "source_bytes": 48,
+   "integrated": [
+    "src/evalkit/__main__.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true
+  },
+  {
+   "source": "evalkit/adapters/__init__.py",
+   "source_sha256": "50ab8f93642ce7bca30b17cb1ecca6df13f0084f7a3b455e4d74bf34ac8bbdc0",
+   "source_bytes": 599,
+   "integrated": [
+    "src/evalkit/adapters/__init__.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "convert_for_method"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/common.py",
+   "source_sha256": "ada1cbd0dc27726537a5934f9c1da6edd24670c3c981e7b3a10d6372447a01dc",
+   "source_bytes": 4214,
+   "integrated": [
+    "src/evalkit/adapters/common.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "AdapterError",
+    "_NumpyOnlyUnpickler",
+    "build_qpos",
+    "find_class",
+    "load_motion_pkl",
+    "stride_for",
+    "stride_indices",
+    "xyzw_to_wxyz"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/crosscheck.py",
+   "source_sha256": "f7693111fbe102fca5277e6b39a1c909080d88c1480b0fb2752940c1e81fb4c8",
+   "source_bytes": 4254,
+   "integrated": [
+    "src/evalkit/adapters/crosscheck.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "flatten_scalars",
+    "format_crosscheck",
+    "our_rows"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/diagnostics.py",
+   "source_sha256": "7273f0ea5fd90b19b5f6372fb24455e64bc10bf0b80f2b61f33587111344a0f0",
+   "source_bytes": 5392,
+   "integrated": [
+    "src/evalkit/adapters/diagnostics.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "compare_qpos",
+    "joint_limit_report",
+    "lag_alignment",
+    "near_constant_joints"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/fk.py",
+   "source_sha256": "b09a5a43c2eb3f8011feff787509c29bbcb6206655a44a2b9b3311a160f80234",
+   "source_bytes": 5623,
+   "integrated": [
+    "src/evalkit/adapters/fk.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_check_qpos",
+    "_descendants",
+    "_mj",
+    "body_names",
+    "fk_links",
+    "fk_positions",
+    "foot_sole_z",
+    "joint_info",
+    "load_model",
+    "resolve_body"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/gmr.py",
+   "source_sha256": "52429a020a27571463bc0e9c941b607f9afa63825d7a00b93e068d923f75e762",
+   "source_bytes": 272,
+   "integrated": [
+    "src/evalkit/adapters/gmr.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "convert"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/human.py",
+   "source_sha256": "ae28b83e457267785af7a895e501d3fc980d8f550c20b3a6d003ea118d265ec6",
+   "source_bytes": 1233,
+   "integrated": [
+    "src/evalkit/adapters/human.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "load_human_npz"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/ib.py",
+   "source_sha256": "2e5f5a1ebf3fc289df592b74013a9b6668fce03eb5630697e3f699d029da6afc",
+   "source_bytes": 20035,
+   "integrated": [
+    "src/evalkit/adapters/ib.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_is_digest",
+    "_link_positions",
+    "_read_json",
+    "convert_reference",
+    "human_import",
+    "model_bundle_sha256",
+    "read_human",
+    "read_receipt",
+    "read_reference",
+    "reference_lineage",
+    "report_lines",
+    "sha256_file"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/ib_outcome.py",
+   "source_sha256": "02e64bb571126eaaffdc26e73a831580712040befed12b861eb41e46c841381d",
+   "source_bytes": 15263,
+   "integrated": [
+    "src/evalkit/adapters/ib_outcome.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_connect",
+    "_effort",
+    "_sha",
+    "check_identity",
+    "read_identity",
+    "read_outcome",
+    "sqlite_ro_uri"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/modelcheck.py",
+   "source_sha256": "efda904e1431571f913fa22f44eab2fdc6863191e4a4667064fb6db47b50a3a5",
+   "source_bytes": 4996,
+   "integrated": [
+    "src/evalkit/adapters/modelcheck.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_joints",
+    "compare_models",
+    "format_compare",
+    "pose"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/omniretarget.py",
+   "source_sha256": "106e4347b10724cca04f295db24faa9c3e6a58fb3a30efd5c13d60d347301e32",
+   "source_bytes": 560,
+   "integrated": [
+    "src/evalkit/adapters/omniretarget.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "convert"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/runs.py",
+   "source_sha256": "44782265cd4c37c7532c64232dce98a2ac95a5915cbda91467984637c0968281",
+   "source_bytes": 9847,
+   "integrated": [
+    "src/evalkit/adapters/runs.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_find_key",
+    "_observations",
+    "_steps",
+    "convert_run",
+    "read_run_meta",
+    "run_dir"
+   ]
+  },
+  {
+   "source": "evalkit/adapters/verify.py",
+   "source_sha256": "d2205c2fa942b1dc59fe0f960c4843df42b60e20c2318a7e066e9ca7355a8fe5",
+   "source_bytes": 13414,
+   "integrated": [
+    "src/evalkit/adapters/verify.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_fmt_lags",
+    "_native_context",
+    "_segments",
+    "_stats",
+    "format_verify",
+    "verify_clip"
+   ]
+  },
+  {
+   "source": "evalkit/builder_site.py",
+   "source_sha256": "b23377078db673cb0ab4dccc5476c376c8e36b421a7585b1f411487e67f4a97f",
+   "source_bytes": 2411,
+   "integrated": [
+    "src/evalkit/builder_site.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "preset_results",
+    "write_builder_files"
+   ]
+  },
+  {
+   "source": "evalkit/cli.py",
+   "source_sha256": "a9959fdf94a8027e024a3635b7be16fabe56505437c541647585bd052c954dd5",
+   "source_bytes": 32858,
+   "integrated": [
+    "src/evalkit/cli.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_cmd_check_scenarios",
+    "_cmd_cite",
+    "_cmd_compare_models",
+    "_cmd_convert",
+    "_cmd_convert_ib",
+    "_cmd_crosscheck",
+    "_cmd_export_long",
+    "_cmd_export_site",
+    "_cmd_export_summary",
+    "_cmd_list_metrics",
+    "_cmd_metrics_table",
+    "_cmd_new_scenario",
+    "_cmd_report",
+    "_cmd_run",
+    "_cmd_serve",
+    "_cmd_summary",
+    "_cmd_synth",
+    "_cmd_verify",
+    "_cmd_verify_all",
+    "_limits_by_model",
+    "_paths",
+    "_print_frame_check",
+    "format_table",
+    "main",
+    "outcome_pair",
+    "table_rows",
+    "walk"
+   ]
+  },
+  {
+   "source": "evalkit/cli_util.py",
+   "source_sha256": "29d9f4a4c2975d64ea5a82d273b0013397e758ef19691e7a01c3e995f31439e7",
+   "source_bytes": 646,
+   "integrated": [
+    "src/evalkit/cli_util.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "to_jsonable"
+   ]
+  },
+  {
+   "source": "evalkit/data_sources.py",
+   "source_sha256": "e4ac6eff052df72c85dbdb771968d8768f543e140b84fbafadb67544e7500fc8",
+   "source_bytes": 892,
+   "integrated": [
+    "src/evalkit/data_sources.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "data_sources"
+   ]
+  },
+  {
+   "source": "evalkit/export_long.py",
+   "source_sha256": "0353b9f64e203792046499055520226cbe09de2fe1030069d10df2e2943d1b13",
+   "source_bytes": 3114,
+   "integrated": [
+    "src/evalkit/export_long.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "export_long",
+    "long_rows",
+    "not_run_lines"
+   ]
+  },
+  {
+   "source": "evalkit/export_summary.py",
+   "source_sha256": "d218428d05bd6959e0c7ff4a986cd158f8d7edc582d20fb1199dfb8b8115118f",
+   "source_bytes": 2067,
+   "integrated": [
+    "src/evalkit/export_summary.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "export_summary",
+    "summary_rows"
+   ]
+  },
+  {
+   "source": "evalkit/geometry.py",
+   "source_sha256": "29fa6a50bed16abe84ecc98ec3e8608262a048ca0b6a624de5740553af67c8a4",
+   "source_bytes": 2425,
+   "integrated": [
+    "src/evalkit/geometry.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_unit",
+    "estimate_height",
+    "height_ratio",
+    "point_to_box",
+    "torso_box"
+   ]
+  },
+  {
+   "source": "evalkit/hugdiag.py",
+   "source_sha256": "a603628b03f9d9e5f8f994ac7b20f2cce1eafe9aae5d59493408eea06ede55d8",
+   "source_bytes": 19351,
+   "integrated": [
+    "src/evalkit/hugdiag.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_gap_vs_human",
+    "_links",
+    "_win_info",
+    "block",
+    "closest_info",
+    "counted_class_depths",
+    "exclusion_sets",
+    "hand_gap_block",
+    "hand_gap_definitions",
+    "hand_to_hand_min",
+    "hug_diagnostics",
+    "penetration_detail",
+    "propose_tau",
+    "row",
+    "series_stats",
+    "timeline",
+    "torso_center_distance",
+    "trigger_sweep",
+    "worst",
+    "wrist_pair_distances"
+   ]
+  },
+  {
+   "source": "evalkit/ib_physics.py",
+   "source_sha256": "5eecce68c01363b6b58a935084097e3ef3f52d8a21684dac21db773236a2c940",
+   "source_bytes": 38344,
+   "integrated": [
+    "src/evalkit/ib_physics.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_f",
+    "_head",
+    "_mean",
+    "_pelvis_at",
+    "_physics_one",
+    "align_samples",
+    "attach_outcomes",
+    "check_lineage",
+    "contact_block",
+    "coverage_record",
+    "fall_rule_a",
+    "falls",
+    "headline_gap_cm",
+    "interaction_block",
+    "over",
+    "physics_block",
+    "physics_clip",
+    "physics_text",
+    "retargeter_id",
+    "tracking_block"
+   ]
+  },
+  {
+   "source": "evalkit/io.py",
+   "source_sha256": "5d1c37b66a889e1023641c25af82feedc3b1eb0890fd32cd290416699529cbc2",
+   "source_bytes": 1755,
+   "integrated": [
+    "src/evalkit/io.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "load_npz",
+    "save_npz"
+   ]
+  },
+  {
+   "source": "evalkit/keypoints.py",
+   "source_sha256": "cfbe05987ca42a475e86bcb2c87692e345b441ae686b918800209e3a4718b21d",
+   "source_bytes": 5183,
+   "integrated": [
+    "src/evalkit/keypoints.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "check_human_keypoints",
+    "check_keypoint_dict",
+    "human_keypoints",
+    "robot_keypoints",
+    "rotate_by_quat"
+   ]
+  },
+  {
+   "source": "evalkit/library.py",
+   "source_sha256": "5a8326c86ff50b003be3a541d3506e8196f096f728212e0dd6e2d904248998b2",
+   "source_bytes": 6068,
+   "integrated": [
+    "src/evalkit/library.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_user_types",
+    "add_user_type",
+    "copy_scenario",
+    "library_data",
+    "type_id",
+    "user_file_text"
+   ]
+  },
+  {
+   "source": "evalkit/metric_tags.py",
+   "source_sha256": "5eabe829c46b329ee382515c5a3dfc6b469c77cb62dcf67d2810f90e027f9ff8",
+   "source_bytes": 15612,
+   "integrated": [
+    "src/evalkit/metric_tags.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "Metric",
+    "_cell",
+    "_k",
+    "_p",
+    "_record",
+    "metrics_markdown",
+    "metrics_text",
+    "origin_for_key",
+    "result_origins",
+    "result_tags",
+    "tag_for_key",
+    "tags_for",
+    "tags_str"
+   ]
+  },
+  {
+   "source": "evalkit/metrics/__init__.py",
+   "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "source_bytes": 0,
+   "integrated": [
+    "src/evalkit/metrics/__init__.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true
+  },
+  {
+   "source": "evalkit/metrics/counts.py",
+   "source_sha256": "b243ec50e17f921b11bddac3237a1178a61a5ed8c3d959859aaedae6d85217a0",
+   "source_bytes": 2211,
+   "integrated": [
+    "src/evalkit/metrics/counts.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "confusion_counts",
+    "prf"
+   ]
+  },
+  {
+   "source": "evalkit/metrics/interaction.py",
+   "source_sha256": "3863deb8541aa1a72b649b8d639bd4144e676a1d9d8cd27c5492a322edc7db56",
+   "source_bytes": 7231,
+   "integrated": [
+    "src/evalkit/metrics/interaction.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_gap_stats",
+    "_pairwise",
+    "awd",
+    "contact_f1_by_tau",
+    "hand_gap",
+    "jpe",
+    "wrist_in_torso_share"
+   ]
+  },
+  {
+   "source": "evalkit/metrics/kinematic.py",
+   "source_sha256": "ec440fd6b39f11884ddf125696dbf79d9790b00c54dddb26b04049965c1d803f",
+   "source_bytes": 19860,
+   "integrated": [
+    "src/evalkit/metrics/kinematic.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_depth_summary",
+    "_feet",
+    "_heights",
+    "contact_preservation",
+    "foot_floor_penetration",
+    "foot_floor_penetration_tol",
+    "foot_floor_penetration_variants",
+    "foot_skating",
+    "foot_skating_theta_sweep",
+    "foot_sliding_holosoma_style",
+    "inter_robot_penetration",
+    "jerk_stats",
+    "jerk_vs_human",
+    "order",
+    "skating_peak",
+    "skating_ranking_across_theta"
+   ]
+  },
+  {
+   "source": "evalkit/metrics/physics.py",
+   "source_sha256": "69689fe2d8c3691ed2f4c83fd6a6437b830ed5c48e6527f597093cd83a2fbcbc",
+   "source_bytes": 7806,
+   "integrated": [
+    "src/evalkit/metrics/physics.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_pair",
+    "_rotmat_wxyz",
+    "_yaw",
+    "fall_check",
+    "global_tracking_error",
+    "large_angle_ratio",
+    "large_angle_stats",
+    "local_tracking_error",
+    "mpjpe",
+    "mutual_fall",
+    "mutual_fall_check"
+   ]
+  },
+  {
+   "source": "evalkit/observations.py",
+   "source_sha256": "7ce0e9614e8d21e3ec137472839a2bad6e4396d86a746b213439e57a1a7938b1",
+   "source_bytes": 5243,
+   "integrated": [
+    "src/evalkit/observations.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_isnan",
+    "observation_lines"
+   ]
+  },
+  {
+   "source": "evalkit/overview_site.py",
+   "source_sha256": "7edf4c016da460d32165ce5ea734ab2501e928fb7897211993e5379434b55e9e",
+   "source_bytes": 6269,
+   "integrated": [
+    "src/evalkit/overview_site.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_check",
+    "_composites",
+    "_files",
+    "_grouped",
+    "build_overview"
+   ]
+  },
+  {
+   "source": "evalkit/page_data.py",
+   "source_sha256": "d8f0e7b750fb6fb16223b9c21466191fd2378659cba193a11d4f69cbc3e5a8ee",
+   "source_bytes": 3098,
+   "integrated": [
+    "src/evalkit/page_data.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "page_data",
+    "report_fields",
+    "web_labels"
+   ]
+  },
+  {
+   "source": "evalkit/plots.py",
+   "source_sha256": "497c24a5f0e1148ddfd0f020910c077f2e36507639714fcdb6ed04114019c754",
+   "source_bytes": 20478,
+   "integrated": [
+    "src/evalkit/plots.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_Rec",
+    "__init__",
+    "_cm_get",
+    "_footer",
+    "_get",
+    "_make_all_plots",
+    "_n_label",
+    "_runs",
+    "_save",
+    "_style",
+    "_t",
+    "_with_arrays",
+    "_worst",
+    "bar_metrics",
+    "bar_tick_label",
+    "confusion_codes",
+    "make_all_plots",
+    "method_colors",
+    "plot_awd_heatmaps",
+    "plot_distance",
+    "plot_grouped_bars",
+    "plot_timeline",
+    "records_from_json"
+   ]
+  },
+  {
+   "source": "evalkit/registry.py",
+   "source_sha256": "a5410fc52684b1666ad59f0feffcb40fbfc50632a36c5e951e55b4c189f2c1be",
+   "source_bytes": 7833,
+   "integrated": [
+    "src/evalkit/registry.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "RegistryError",
+    "_load",
+    "_load_sets",
+    "cite_text",
+    "effective_key",
+    "expand_keys",
+    "flags",
+    "list_text",
+    "load_presets",
+    "load_registry",
+    "record_for_result_key",
+    "references_markdown",
+    "resolve",
+    "source_text",
+    "validate"
+   ]
+  },
+  {
+   "source": "evalkit/report.py",
+   "source_sha256": "4ff36151ea8d950333d539ec75c966f320da1452298cc5dd869401183a75ac7c",
+   "source_bytes": 43185,
+   "integrated": [
+    "src/evalkit/report.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "VariantRun",
+    "_cm",
+    "_f1_cell",
+    "_hg",
+    "_hh",
+    "_pdf_f1_cell",
+    "_primary_runs",
+    "_success_cell",
+    "_table",
+    "_worse",
+    "comparison_tables",
+    "csv_rows",
+    "f1_baselines",
+    "f1_cell_text",
+    "flat_scalars",
+    "fmt",
+    "get",
+    "hand_gap_text",
+    "hug_diagnostics_text",
+    "json_records",
+    "observations_text",
+    "pdf_wrist_text",
+    "penetration_text",
+    "reproduction_text",
+    "run_report",
+    "source_label",
+    "summary_table",
+    "unit_of",
+    "variant_display",
+    "variant_note",
+    "warnings_text",
+    "write_csv",
+    "write_hug_human_csv",
+    "write_json"
+   ]
+  },
+  {
+   "source": "evalkit/robot_config.py",
+   "source_sha256": "dd5c903c7bcbb95db30c1afbba474537c64ee66c3f5df5fdf0fbae22661245a8",
+   "source_bytes": 5044,
+   "integrated": [
+    "src/evalkit/robot_config.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "RobotConfig",
+    "find_robot_config",
+    "foot_indices",
+    "load_robot_config",
+    "profile_names",
+    "radii_for",
+    "radius_labels",
+    "with_profile"
+   ]
+  },
+  {
+   "source": "evalkit/rules.py",
+   "source_sha256": "bfcd4f99f353e1904109d4aa527a47c04ca3573b2dedda2ce3764becab81a1e3",
+   "source_bytes": 12505,
+   "integrated": [
+    "src/evalkit/rules.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "RulesError",
+    "__init__",
+    "_num",
+    "_num_text",
+    "_value_block",
+    "_vtext",
+    "count_text",
+    "dump",
+    "evaluate",
+    "evaluate_all",
+    "load_text",
+    "metric_rows",
+    "render",
+    "rule_text",
+    "validate"
+   ]
+  },
+  {
+   "source": "evalkit/runner.py",
+   "source_sha256": "576268f8fd4d7f5876a6fe733618faf475ba3992cb6193b386393d862497a769",
+   "source_bytes": 26562,
+   "integrated": [
+    "src/evalkit/runner.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_exclusion_set_block",
+    "_penetration_block",
+    "_skating_block",
+    "_success_variants",
+    "degenerate_f1_warnings",
+    "estimate_clip_height_ratio",
+    "g",
+    "run_clip",
+    "variant_label",
+    "walk"
+   ]
+  },
+  {
+   "source": "evalkit/scenario_check.py",
+   "source_sha256": "8dfc20b8c7eb2af104ce4d36a002b71ea8f1bef14e56ecd4eddd0d81b921f1cf",
+   "source_bytes": 5974,
+   "integrated": [
+    "src/evalkit/scenario_check.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "check_clip",
+    "check_scenarios",
+    "format_check"
+   ]
+  },
+  {
+   "source": "evalkit/scenarios/__init__.py",
+   "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "source_bytes": 0,
+   "integrated": [
+    "src/evalkit/scenarios/__init__.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true
+  },
+  {
+   "source": "evalkit/scenarios/builder.py",
+   "source_sha256": "9500cbe7c1a92708e61101e690e81c1c4b421a31c718188649701be4627a9a9a",
+   "source_bytes": 8221,
+   "integrated": [
+    "src/evalkit/scenarios/builder.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_need",
+    "_num_in",
+    "fmt_num",
+    "load_spec",
+    "render",
+    "scenario_yaml",
+    "sentence",
+    "tokens",
+    "validate_choices",
+    "write_scenario"
+   ]
+  },
+  {
+   "source": "evalkit/scenarios/builder_spec.json",
+   "source_sha256": "403317720ec2573b436a41f7451321f5c2441a66300d7140d7d166cfebbbd520",
+   "source_bytes": 5841,
+   "integrated": [
+    "src/evalkit/scenarios/builder_spec.json"
+   ],
+   "status": "transferred",
+   "kind": "scenario",
+   "installed": true
+  },
+  {
+   "source": "evalkit/scenarios/dance.yaml",
+   "source_sha256": "21895d1250e1ca4a104f6acc0ee82c00e60d7386996d62257c0fd624159fd532",
+   "source_bytes": 628,
+   "integrated": [
+    "src/evalkit/scenarios/dance.yaml"
+   ],
+   "status": "transferred",
+   "kind": "scenario",
+   "installed": true
+  },
+  {
+   "source": "evalkit/scenarios/handshake.yaml",
+   "source_sha256": "a1173b744b013cdcfec202e792055b5451d3afcb20026a5d54cc9031e6df3130",
+   "source_bytes": 1043,
+   "integrated": [
+    "src/evalkit/scenarios/handshake.yaml"
+   ],
+   "status": "transferred",
+   "kind": "scenario",
+   "installed": true
+  },
+  {
+   "source": "evalkit/scenarios/hug.yaml",
+   "source_sha256": "e31123c6a5d7e8c83b998e8e8bb1fbcd47eefb4a68295c101487865181849cd1",
+   "source_bytes": 1165,
+   "integrated": [
+    "src/evalkit/scenarios/hug.yaml"
+   ],
+   "status": "transferred",
+   "kind": "scenario",
+   "installed": true
+  },
+  {
+   "source": "evalkit/scenarios/reach.yaml",
+   "source_sha256": "4455c266cc04cab1278a33823c9687189e0747766e6ef97d5eb34a7c4cbbe327",
+   "source_bytes": 856,
+   "integrated": [
+    "src/evalkit/scenarios/reach.yaml"
+   ],
+   "status": "transferred",
+   "kind": "scenario",
+   "installed": true
+  },
+  {
+   "source": "evalkit/scenarios/scenario.py",
+   "source_sha256": "e737e9bc9e88da501442b2bd756a1f72378291e5bc45b586772f7a63105e9a97",
+   "source_bytes": 17049,
+   "integrated": [
+    "src/evalkit/scenarios/scenario.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "HumanAnalysis",
+    "PairSeries",
+    "PairSpec",
+    "Scenario",
+    "_check_distance_duration",
+    "_pairs",
+    "analyze_human",
+    "box",
+    "contact_link_pairs",
+    "evaluate_reach",
+    "evaluate_success",
+    "load_clip_defaults",
+    "load_scenario",
+    "mask",
+    "metrics_in_scope",
+    "min_distance",
+    "pair_distance_series",
+    "params",
+    "run",
+    "scenario_for_clip",
+    "scenario_from_dict",
+    "to_dict",
+    "window_sensitivity"
+   ]
+  },
+  {
+   "source": "evalkit/scenarios/windows.py",
+   "source_sha256": "83725981a0a86482ba21e049cbbb9fe8263ef9d0fa553f0111f1910a7f135668",
+   "source_bytes": 7516,
+   "integrated": [
+    "src/evalkit/scenarios/windows.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_pos_std",
+    "distance_duration_success",
+    "find_contact_windows",
+    "handshake_success",
+    "hug_success",
+    "phase_labels",
+    "phase_ranges",
+    "runs",
+    "window_mask"
+   ]
+  },
+  {
+   "source": "evalkit/schema.py",
+   "source_sha256": "18288565da4f58705e29c4fa7b56351ec8dd5513eda64b0768bd8d7039b66549",
+   "source_bytes": 6516,
+   "integrated": [
+    "src/evalkit/schema.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "ClipData",
+    "PinnedRootError",
+    "SchemaError",
+    "SourceError",
+    "__post_init__",
+    "_check",
+    "joint_angles",
+    "link_index",
+    "n_frames",
+    "n_links",
+    "validate"
+   ]
+  },
+  {
+   "source": "evalkit/selection.py",
+   "source_sha256": "96b65dc428baec5dac767e80696a8e571c4f045e5f417d2b2697a675561363f4",
+   "source_bytes": 12369,
+   "integrated": [
+    "src/evalkit/selection.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_at",
+    "_both",
+    "_num",
+    "_present",
+    "_status",
+    "_status_record",
+    "_worse",
+    "applies",
+    "footer_one_line",
+    "headline",
+    "metric_status",
+    "not_run_reasons",
+    "references_footer",
+    "selected_table"
+   ]
+  },
+  {
+   "source": "evalkit/serve.py",
+   "source_sha256": "bff9be98bacaf9820553152d5384ec8622162a50a79209aff4914c2afcb2c7b8",
+   "source_bytes": 10700,
+   "integrated": [
+    "src/evalkit/serve.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "ApplyError",
+    "Handler",
+    "_add_type",
+    "_check_applied_root",
+    "_host_ok",
+    "_json",
+    "_report_command",
+    "_types",
+    "apply_request",
+    "do_GET",
+    "do_POST",
+    "log_message",
+    "make_server",
+    "serve",
+    "validate_request",
+    "work"
+   ]
+  },
+  {
+   "source": "evalkit/site.py",
+   "source_sha256": "52ae646344a22365a3701c57c6531c21db79fbb08357329bbcb359400bb85c15",
+   "source_bytes": 10810,
+   "integrated": [
+    "src/evalkit/site.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_category",
+    "_gap_series",
+    "_num",
+    "export_site",
+    "load_video_map",
+    "run_arrays",
+    "run_id",
+    "scenario_from_result"
+   ]
+  },
+  {
+   "source": "evalkit/summary.py",
+   "source_sha256": "e15c2290119a3de012f5a0f358e99bd4d185accd6ea3602d30be912d92224149",
+   "source_bytes": 17251,
+   "integrated": [
+    "src/evalkit/summary.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "Style",
+    "_bar",
+    "_cell",
+    "_fmt",
+    "_header",
+    "_num",
+    "_warn_kind",
+    "_warning_lines",
+    "_wrap",
+    "build",
+    "format_pretty",
+    "full",
+    "load_groups",
+    "make_style",
+    "mid",
+    "paint",
+    "read_records",
+    "render",
+    "summary_json",
+    "summary_text",
+    "timeline",
+    "who",
+    "zero"
+   ]
+  },
+  {
+   "source": "evalkit/synthetic.py",
+   "source_sha256": "02dc418079a01fcc7ace99938009624b700576873c1c86f9532581afe12c29bb",
+   "source_bytes": 4148,
+   "integrated": [
+    "src/evalkit/synthetic.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "_agent",
+    "human",
+    "make_clip",
+    "wrist_gap"
+   ]
+  },
+  {
+   "source": "evalkit/viewer_options.py",
+   "source_sha256": "5aa334d5a0673a55d5a89ef048369f747ed861a5c72c4c42434203caa31cf143",
+   "source_bytes": 528,
+   "integrated": [
+    "src/evalkit/viewer_options.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "definitions": [
+    "viewer_options"
+   ]
+  },
+  {
+   "source": "evalkit/web/__init__.py",
+   "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "source_bytes": 0,
+   "integrated": [
+    "src/evalkit/web/__init__.py"
+   ],
+   "status": "transferred",
+   "kind": "code",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_builder_js.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "evalkit/web/builder.html",
+   "source_sha256": "c5b9103fcb75abcbb4b42fc6502acf2f8d1b13bf5144d69ffe965f75ad5178e5",
+   "source_bytes": 15464,
+   "integrated": [
+    "src/evalkit/web/builder.html"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_builder_js.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "evalkit/web/builder_core.js",
+   "source_sha256": "d7f41d9573882d2d1c7c5be76b8046a963d63aec6040e771b0de305a3ccad67f",
+   "source_bytes": 6814,
+   "integrated": [
+    "src/evalkit/web/builder_core.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_builder_js.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "evalkit/web/overview.html",
+   "source_sha256": "7192d44c90f0a18a528ee16bac850ab14cb3883a353db7a2607c1b9fdb5de5fb",
+   "source_bytes": 16479,
+   "integrated": [
+    "src/evalkit/web/overview.html"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_builder_js.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "evalkit/web/rules_core.js",
+   "source_sha256": "2c9c88b0e00ae364fef0bcb1023bcba1aa63e14ac2969e3711724114f1ea7972",
+   "source_bytes": 14300,
+   "integrated": [
+    "src/evalkit/web/rules_core.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_builder_js.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "index.html",
+   "source_sha256": "477e795afd6e2b00292671b5578c5c8d0732e68305f1d615d040902d779df6af",
+   "source_bytes": 25166,
+   "integrated": [
+    "src/evalkit/web/index.html"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "entry_point": "evalkit export-site --index (default the packaged copy); interactionbench results: /sets/NAME/site/"
+  },
+  {
+   "source": "make_composites2.py",
+   "source_sha256": "c3660957ff886b023d5d298f5870a2f56bb4c7457993d08d29c1b114567fbf81",
+   "source_bytes": 4835,
+   "integrated": [
+    "src/evalkit/tools/make_composites2.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool make-composites (python -m evalkit.tools.make_composites2)",
+   "definitions": [
+    "composite",
+    "label_png",
+    "load_font",
+    "main",
+    "write_sidecar"
+   ]
+  },
+  {
+   "source": "plot_metrics.py",
+   "source_sha256": "2109f50d5de4f417ac9065ca5b961f9caa3557a9f5c8ca2e9c06351c97beba31",
+   "source_bytes": 35442,
+   "integrated": [
+    "src/evalkit/tools/plot_metrics.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool plot-metrics (python -m evalkit.tools.plot_metrics)",
+   "definitions": [
+    "_csv_row",
+    "_empty_slot",
+    "_grouped_row",
+    "_style_axes",
+    "demo_rows",
+    "disp",
+    "draw_clip",
+    "draw_grouped",
+    "draw_panels",
+    "is_pd",
+    "load",
+    "main",
+    "pd_footer",
+    "read_npz_provenance",
+    "read_physics",
+    "save_figure",
+    "scenario_header",
+    "warn_pd_equals_kinematic"
+   ]
+  },
+  {
+   "source": "pyproject.toml",
+   "source_sha256": "58fb3833c362c3539d0073c26978acf40e985fdac5d5ca2cb80137f31bc7fd48",
+   "source_bytes": 1136,
+   "integrated": [
+    "pyproject.toml"
+   ],
+   "status": "consolidated",
+   "kind": "packaging",
+   "installed": false,
+   "reason": "the evalkit packages, package data, console scripts (evalkit, evalkit-tool) and extras (evaluation, evaluation-web, evaluation-video) are part of the interactionbench distribution"
+  },
+  {
+   "source": "tests/test_adapters.py",
+   "source_sha256": "6e714049ddeea661a1607debb1a3e2639537dda6d3e4f907e46ed3dff7bba1df",
+   "source_bytes": 28891,
+   "integrated": [
+    "tests/evaluator/test_adapters.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "arm",
+    "convert",
+    "leg",
+    "make_human",
+    "make_run",
+    "make_run_dof",
+    "mini_yaml",
+    "mjcf",
+    "test_body_aliases_and_foot_spheres_on_child_bodies",
+    "test_build_qpos_layout_and_checks",
+    "test_cli_convert_verify_and_crosscheck",
+    "test_cli_verify_all_one_command",
+    "test_compare_models_flags_range_and_origin_differences",
+    "test_compare_qpos_is_sign_insensitive_for_quaternions",
+    "test_convert_applies_quaternion_order_and_no_smoothing",
+    "test_convert_refuses_silent_mismatches",
+    "test_converted_clip_runs_through_the_metrics",
+    "test_crosscheck_names_definitions_and_claims_nothing",
+    "test_derived_head_point_is_parent_origin_plus_rotated_offset",
+    "test_fk_matches_hand_computed_positions",
+    "test_g1_keypoint_profiles_and_verified_targets",
+    "test_gmr_convert_stride2_records_everything",
+    "test_joint_limit_report_observes_without_fixing",
+    "test_lag_alignment_finds_a_known_shift",
+    "test_lag_alignment_range_edge_and_clarity",
+    "test_load_human_npz",
+    "test_load_motion_pkl_ok_and_refusals",
+    "test_load_motion_pkl_refuses_arbitrary_classes",
+    "test_near_constant_joint_reports_when_it_sits_at_a_limit",
+    "test_near_constant_joints_flags_a_pinned_joint",
+    "test_omni_stride1_and_family_dispatch",
+    "test_provenance_roundtrips_through_npz_and_is_validated",
+    "test_quaternion_order_xyzw_to_wxyz",
+    "test_sole_z_uses_real_geometry_not_an_upright_assumption",
+    "test_stride_for_is_explicit_and_bounded",
+    "test_stride_indices_frame_mapping",
+    "test_verify_reports_raw_foot_heights_and_sole_offset",
+    "test_verify_reports_the_skating_peak_with_native_context",
+    "write_pkl"
+   ]
+  },
+  {
+   "source": "tests/test_apply.py",
+   "source_sha256": "f3c73f505b2003f2354cad2f547f6139d9487237b7324614bd958767938f5010",
+   "source_bytes": 15468,
+   "integrated": [
+    "tests/evaluator/test_apply.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "_page_run",
+    "_snapshot",
+    "_with_trigger",
+    "env",
+    "page_report",
+    "post",
+    "serve",
+    "test_apply_deletes_its_folder_when_the_report_fails_or_times_out",
+    "test_apply_error_reaches_the_client_and_the_server_keeps_serving",
+    "test_apply_refuses_a_non_localhost_host_and_a_bad_request",
+    "test_apply_refuses_to_write_outside_site_applied",
+    "test_apply_runs_the_report_into_a_new_folder_and_returns_the_page_data",
+    "test_file_mode_downloads_scenario_yaml_and_makes_no_request",
+    "test_page_apply_shows_the_running_state_banner_and_reset",
+    "test_page_keeps_the_exported_curves_when_only_the_success_rule_changes",
+    "test_page_sends_only_the_live_fields"
+   ]
+  },
+  {
+   "source": "tests/test_builder.py",
+   "source_sha256": "142320f8d354a59c717ee858848e3a72e2eb46e224acbb6c543617f656678c09",
+   "source_bytes": 9854,
+   "integrated": [
+    "tests/evaluator/test_builder.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "choices",
+    "mask",
+    "scn",
+    "test_agents_all_with_a_single_agent_pair_is_a_clean_error_from_the_loader",
+    "test_any_all_pairs_and_agents",
+    "test_bad_choices_are_refused",
+    "test_check_scenarios_accepts_a_generated_yaml",
+    "test_cli_new_scenario_writes_validates_and_does_not_overwrite",
+    "test_evaluate_success_groups_series_by_agent",
+    "test_every_template_combination_loads_as_a_scenario",
+    "test_hug_rule_unchanged_by_the_new_function",
+    "test_needs_consecutive_frames_not_total_frames",
+    "test_reach_and_no_success_variants",
+    "test_runner_reports_distance_duration_and_leaves_builtin_types_alone",
+    "test_scenario_validation_of_distance_duration",
+    "test_sentence_states_the_numbers_and_the_window",
+    "test_window_mask_cuts_runs_and_threshold_is_strict"
+   ]
+  },
+  {
+   "source": "tests/test_builder_js.py",
+   "source_sha256": "2b38225a403f5347a4a7dbab6addea8de5bd6bb22c90b04f2d962833ff473893",
+   "source_bytes": 3197,
+   "integrated": [
+    "tests/evaluator/test_builder_js.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "cases",
+    "run_js",
+    "test_js_and_python_produce_identical_yaml_and_sentence",
+    "test_js_refuses_what_python_refuses"
+   ]
+  },
+  {
+   "source": "tests/test_builder_site.py",
+   "source_sha256": "f48ef4f115386bbcc2c2134f2c9bc7b7fc34fd324d58e84ca36e2727b42ad529",
+   "source_bytes": 1621,
+   "integrated": [
+    "tests/evaluator/test_builder_site.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "test_builder_files_are_written_with_spec_and_human_presets",
+    "test_page_reads_only_the_shared_files"
+   ]
+  },
+  {
+   "source": "tests/test_cli.py",
+   "source_sha256": "ef934299a9555ae854a88e34847897e07034af3f79466560283a64c72d0d7a09",
+   "source_bytes": 8076,
+   "integrated": [
+    "tests/evaluator/test_cli.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "hug_clip",
+    "no_nan",
+    "strict_load",
+    "test_cli_cli_flags_are_recorded",
+    "test_cli_run_prints_table_and_writes_valid_json",
+    "test_every_builtin_scenario_runs_on_a_synthetic_clip",
+    "test_find_robot_config_by_robot_name_and_missing",
+    "test_hug_center_distance_can_disagree_with_surface",
+    "test_hug_reports_both_torso_distance_definitions_side_by_side",
+    "test_nan_becomes_null_and_numpy_is_serialised",
+    "test_python_dash_m_entry_point_runs",
+    "test_scope_follows_the_scenario_metric_list",
+    "test_table_rows_are_labelled_by_scope"
+   ]
+  },
+  {
+   "source": "tests/test_data_sources.py",
+   "source_sha256": "e6c5f684fab0f927fe22abd0dccfc33d591e7f61d1968fbe136af474188adb2f",
+   "source_bytes": 2594,
+   "integrated": [
+    "tests/evaluator/test_data_sources.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "test_add_your_own_clip_is_a_disabled_placeholder",
+    "test_sources_view_lists_clips_filters_them_and_says_other_saves_nothing",
+    "test_the_repo_lists_interhuman_with_its_frame_rate_and_refuses_a_bad_entry"
+   ]
+  },
+  {
+   "source": "tests/test_demo_workflow.py",
+   "source_sha256": "da5410f6b46d23bfd843cfd241e972e5126c723671bdc661bbdb6cd922299c96",
+   "source_bytes": 2993,
+   "integrated": [
+    "tests/evaluator/test_demo_workflow.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "test_a_metric_without_per_frame_values_gets_no_curve_and_no_jump_buttons",
+    "test_ready_targets_in_the_manifest_are_possible_values",
+    "test_show_me_where_lists_the_chosen_metrics_and_says_when_there_are_no_per_frame_values",
+    "test_your_metrics_sits_below_the_metric_bank_and_its_step_is_skipped"
+   ]
+  },
+  {
+   "source": "tests/test_geometry.py",
+   "source_sha256": "b9a2f67dae2e82514728545d8e59c03110d93820677330c29d3c07f9b5f29348",
+   "source_bytes": 2236,
+   "integrated": [
+    "tests/evaluator/test_geometry.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "test_box_follows_a_rotated_torso",
+    "test_degenerate_torso_raises",
+    "test_height_and_ratio",
+    "test_margin_inflates_and_depth_scales",
+    "test_torso_box_dimensions_and_distances"
+   ]
+  },
+  {
+   "source": "tests/test_hard_limit.py",
+   "source_sha256": "5536e80fe87a54ad21d484b12968a40fbb3c8ca8fd2db3aa6c40b1cdec84b67c",
+   "source_bytes": 10812,
+   "integrated": [
+    "tests/evaluator/test_hard_limit.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "doc",
+    "js",
+    "py",
+    "rule",
+    "test_a_failing_per_frame_metric_reports_its_worst_frame_and_value",
+    "test_a_scenario_file_with_hard_limits_still_loads_in_evalkit",
+    "test_demo_hard_limit_choices_are_possible_values_for_their_line",
+    "test_hard_limit_is_written_to_the_rules_file_and_read_back",
+    "test_limit_must_be_past_the_target_and_both_engines_agree",
+    "test_report_json_gains_only_the_new_key_passing_targets",
+    "test_results_lists_each_target_with_state_value_limit_and_a_worst_frame_link",
+    "test_the_viewer_says_which_metric_fails_where_and_by_how_much",
+    "test_three_states_for_per_frame_and_whole_clip_metrics"
+   ]
+  },
+  {
+   "source": "tests/test_holosoma_style.py",
+   "source_sha256": "b624de3daaf2279e1cae69fa82c5d2dad4bc060131e8ec49aecfd5c9d54ec712",
+   "source_bytes": 5216,
+   "integrated": [
+    "tests/evaluator/test_holosoma_style.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "_feet",
+    "_sliding_case",
+    "test_headlines_take_the_worse_robot",
+    "test_penetration_tol_any_foot_and_floor_height",
+    "test_penetration_tol_counts_only_dips_deeper_than_the_tolerance",
+    "test_sliding_fraction_denominator_and_max_speed",
+    "test_sliding_nan_when_no_foot_is_planted_and_errors",
+    "test_sliding_threshold_is_inclusive_for_the_human_and_strict_for_the_robot"
+   ]
+  },
+  {
+   "source": "tests/test_hug_gap_curve.py",
+   "source_sha256": "fa34bdc7b520d0b9bf685049abaf5041d4a6d499a0f9fc79cb12dc679ccb2d3b",
+   "source_bytes": 5490,
+   "integrated": [
+    "tests/evaluator/test_hug_gap_curve.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "_hug_clip",
+    "_hug_report",
+    "test_handshake_curve_gains_pair_keys_and_keeps_the_old_ones",
+    "test_hug_curve_is_the_closest_wrist_pair_and_reproduces_the_stored_mean",
+    "test_hug_curve_on_clip_1137_equals_the_stored_hand_gap",
+    "test_hug_curve_refuses_a_series_that_does_not_reproduce_the_report"
+   ]
+  },
+  {
+   "source": "tests/test_hugdiag.py",
+   "source_sha256": "f85139980a785ac962b699da5acbe1821f4ea9f91e0651ba7b39efccf525fded",
+   "source_bytes": 10989,
+   "integrated": [
+    "tests/evaluator/test_hugdiag.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "swap_agent2_wrists",
+    "test_any_pair_equals_min_of_the_four_pairs_and_matches_independent_f1",
+    "test_crossed_pair_carries_the_contact_and_any_pair_finds_it",
+    "test_hand_gap_block_in_window_and_at_human_closest",
+    "test_hug_diagnostics_whole_clip_trigger_is_flagged_and_tight_trigger_is_not",
+    "test_hug_text_has_the_hand_to_hand_columns_and_the_labelled_wrist_to_box_gap",
+    "test_no_contact_frames_is_also_degenerate",
+    "test_pdf_text_reports_each_pair_choice_and_the_reproduction_verdict",
+    "test_penetration_detail_names_the_worst_pair_radii_and_exclusion",
+    "test_penetration_text_puts_the_json_values_beside_ours",
+    "test_prf_flags_degenerate_when_no_or_all_frames_are_contact_frames",
+    "test_report_prints_degenerate_instead_of_a_number_and_warns",
+    "test_table_cells_are_separated_in_every_table",
+    "test_trigger_sweep_counts_window_frames",
+    "test_whole_clip_current_trigger_adds_a_warning",
+    "test_window_sensitivity_flags_a_sweep_that_is_the_whole_clip_everywhere"
+   ]
+  },
+  {
+   "source": "tests/test_ib_adapter.py",
+   "source_sha256": "9acd363d4839c969143daac45d89b7176df3e7f836fc6ce5f622ae70c8baad4b",
+   "source_bytes": 18148,
+   "integrated": [
+    "tests/evaluator/test_ib_adapter.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "_convert",
+    "bundle",
+    "make_qpos",
+    "no_source",
+    "resync",
+    "sha",
+    "test_a_moved_body_in_the_model_is_refused",
+    "test_a_receipt_of_another_import_is_refused",
+    "test_a_shifted_human_with_the_same_times_is_refused",
+    "test_a_symlink_in_the_model_bundle_is_refused",
+    "test_blender_import_is_not_flagged_as_stand_in",
+    "test_bundle_digest_is_interactionbenchs_definition_and_covers_the_assets",
+    "test_cli_convert_ib_writes_a_loadable_npz",
+    "test_convert_stride_frames_and_fk",
+    "test_human_import_is_what_the_receipt_records_stand_in_named_or_unknown",
+    "test_provenance_records_hashes_actor_map_and_stand_in",
+    "test_read_reference_checks",
+    "test_refuses_mismatched_inputs",
+    "test_sole_z_counts_capsules_with_their_axis",
+    "test_stand_in_module_is_not_hidden_by_a_display_name",
+    "test_uneven_time_steps_are_refused",
+    "test_unverified_lineage_is_refused",
+    "write_fixture"
+   ]
+  },
+  {
+   "source": "tests/test_ib_page.py",
+   "source_sha256": "076de6c94f1531aa3fbe313becfdd329e1b57e74be64144617aa9ea9596bd5c0",
+   "source_bytes": 7541,
+   "integrated": [
+    "tests/evaluator/test_ib_page.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "curves",
+    "import_folder",
+    "make_outcome",
+    "physics",
+    "test_an_outcome_that_ended_before_the_clip_is_refused_with_its_coverage",
+    "test_compact_drops_the_series_only",
+    "test_human_provenance_is_read_per_run_from_its_receipt",
+    "test_manifest_reads_names_from_the_runs_metadata",
+    "test_manifest_refuses_a_name_that_differs_from_the_metadata",
+    "test_manifest_refuses_outcomes_of_different_references",
+    "test_manifest_refuses_two_outcomes_with_one_controller",
+    "test_physics_candidates_are_keyed_by_method_and_controller",
+    "test_refuses_a_series_that_is_not_the_exported_curve",
+    "write_manifest"
+   ]
+  },
+  {
+   "source": "tests/test_ib_physics.py",
+   "source_sha256": "75bf59ebbe2745f20abc669b50ca45896fd0e45d1737fbcc6b35f780ad9ad120",
+   "source_bytes": 25934,
+   "integrated": [
+    "tests/evaluator/test_ib_physics.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "extra",
+    "identities",
+    "kin_result",
+    "setup",
+    "test_a_clip_converted_without_the_bundle_digest_must_be_converted_again",
+    "test_a_fall_after_the_last_observed_frame_marks_no_frame",
+    "test_a_gap_in_the_sampled_states_is_refused",
+    "test_a_measured_zero_effort_stays_a_measured_zero",
+    "test_a_terminated_outcome_is_measured_on_its_observed_frames_only",
+    "test_align_samples_rules",
+    "test_an_outcome_of_another_human_source_is_refused",
+    "test_an_outcome_of_another_reference_is_refused",
+    "test_an_outcome_simulated_with_another_model_is_refused",
+    "test_an_outcome_that_recorded_another_reference_is_refused",
+    "test_attach_outcomes_keys_by_controller_and_matches_by_reference",
+    "test_block_fall_time_marks_and_values",
+    "test_cancelling_contacts_still_count_and_self_contacts_do_not",
+    "test_effort_receipts_none_is_reported_as_not_available",
+    "test_fall_rule_a_needs_the_stretch_to_last",
+    "test_floor_contact_is_counted_even_when_the_net_floor_force_is_zero",
+    "test_inconsistent_effort_receipts_are_refused",
+    "test_interval_endpoint_contacts_are_declared_lower_bounds",
+    "test_no_fall_means_nothing_is_marked",
+    "test_physics_clip_and_checks",
+    "test_read_outcome_force_bookkeeping",
+    "test_read_outcome_refusals",
+    "test_sampling_coarser_than_the_frames_is_refused",
+    "test_text_shows_fall_time_beside_interaction_metrics_and_marks",
+    "write_outcome"
+   ]
+  },
+  {
+   "source": "tests/test_interaction.py",
+   "source_sha256": "6f033ec0a822ed813afcbb05b5e6e525dd5c458aca527a1f382d453d908c32c9",
+   "source_bytes": 10374,
+   "integrated": [
+    "tests/evaluator/test_interaction.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "block",
+    "hs_series",
+    "test_awd_identical_scaled_pair_is_zero_cross_not_full",
+    "test_awd_known_cross_agent_offset_and_full_is_half_of_cross",
+    "test_awd_labels_matrices_and_shape_errors",
+    "test_awd_on_synthetic_clip_with_role_keypoints",
+    "test_contact_preservation_reuses_shared_counts_and_equals_recall",
+    "test_f1_nan_when_no_should_contact_frames",
+    "test_hand_gap_empty_window_is_nan",
+    "test_hand_gap_exact_inside_window_and_hold_ignores_outside",
+    "test_jpe_requires_rescaled_human_and_known_values",
+    "test_known_counts_exact_at_each_tau",
+    "test_pdf_wrist_f1_is_micro_averaged_over_pairs",
+    "test_sensitivity_reports_when_success_flips_with_tau",
+    "test_sensitivity_reports_when_windows_flip_with_k",
+    "test_sensitivity_stable_when_contact_is_clear",
+    "test_whole_clip_f1_penalises_always_touching_in_window_f1_does_not",
+    "test_wrist_in_torso_margin_and_depth_scale",
+    "test_wrist_in_torso_share_exact",
+    "torso_kps"
+   ]
+  },
+  {
+   "source": "tests/test_keypoints.py",
+   "source_sha256": "0766cc93fd18f5a884eda07eedd4b670659151d8946d99fa423e92d4fed6ec40",
+   "source_bytes": 3022,
+   "integrated": [
+    "tests/evaluator/test_keypoints.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "test_hand_offset_applies_in_the_link_frame_and_needs_orientation",
+    "test_hand_offset_default_zero_is_the_link_origin",
+    "test_human_joint_order_check_fails_on_swapped_indices",
+    "test_human_joint_order_check_passes_on_a_standing_pose",
+    "test_human_keypoints_index_out_of_range_raises",
+    "test_rotate_by_quat_yaw_90",
+    "test_wrist_is_farther_from_shoulder_than_elbow_in_the_standing_pose"
+   ]
+  },
+  {
+   "source": "tests/test_kinematic.py",
+   "source_sha256": "b194b82961225444cd19a4aed896b5e4b3f6178921b28736d59a25c760312e02",
+   "source_bytes": 13693,
+   "integrated": [
+    "tests/evaluator/test_kinematic.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "sliding_foot",
+    "test_airborne_foot_is_not_skating_and_has_no_max_velocity",
+    "test_constant_jerk_trajectory",
+    "test_contact_preservation_known_tp_fn",
+    "test_contact_preservation_no_contact_is_nan_not_0_or_1",
+    "test_contact_preservation_threshold_is_strict",
+    "test_foot_floor_no_penetration_and_offsets",
+    "test_foot_floor_penetration_exact",
+    "test_g1_config_loads_and_looks_up_radii",
+    "test_inter_robot_contact_pair_tolerance_and_unexcluded",
+    "test_inter_robot_default_tolerance_is_2cm_guess",
+    "test_inter_robot_known_depth",
+    "test_inter_robot_radii_sum_matters_and_touching_is_not_penetration",
+    "test_inter_robot_shape_errors",
+    "test_jerk_requires_four_frames_and_reports_human_baseline",
+    "test_penetration_variants_true_sole_is_primary_and_fixed_offset_is_secondary",
+    "test_ranking_holds_and_flips",
+    "test_skating_any_foot_and_floor_height",
+    "test_skating_exact_duration_and_max_velocity",
+    "test_skating_peak_finds_a_one_frame_spike_and_changes_nothing",
+    "test_skating_stance_denominator",
+    "test_skating_uses_horizontal_speed_only",
+    "test_skating_uses_true_sole_height_for_near_ground_when_given",
+    "test_synthetic_config_matches_synthetic_links",
+    "test_theta_sweep_flips_at_the_right_theta",
+    "two_spheres"
+   ]
+  },
+  {
+   "source": "tests/test_library.py",
+   "source_sha256": "20dcf026fafd753ceb1f7601666ee86675881efe58478d2f510151e63a6bb0a1",
+   "source_bytes": 11327,
+   "integrated": [
+    "tests/evaluator/test_library.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "_by_id",
+    "_call",
+    "_serve",
+    "_shipped_hash",
+    "test_a_type_without_a_scenario_file_or_a_clip_of_an_unknown_type_is_refused",
+    "test_a_user_entry_without_its_scenario_file_is_refused",
+    "test_add_cannot_copy_from_your_own_type_or_overwrite_a_file",
+    "test_add_copies_the_scenario_lists_the_type_with_no_clips_and_leaves_the_shipped_files_alone",
+    "test_add_refuses_bad_input_and_writes_nothing",
+    "test_default_types_have_their_clips_and_high_five_is_the_only_stub",
+    "test_library_is_the_landing_tab_and_lists_types_metrics_and_clips",
+    "test_library_selection_changes_the_summary_and_edit_opens_rules",
+    "test_page_checks_the_name_before_saving_and_from_file_it_downloads_the_same_two_files",
+    "test_page_form_saves_through_the_server_and_lists_the_new_type",
+    "test_page_refreshes_the_types_from_the_server_on_load_and_shows_its_errors",
+    "test_server_lists_and_adds_types_and_refuses_bad_requests",
+    "test_type_id_is_lowercase_with_underscores",
+    "user_dir"
+   ]
+  },
+  {
+   "source": "tests/test_metrics_page.py",
+   "source_sha256": "c8137c46eb5cbfc0a02101cd0ce249af6fa36310ae15b72da9096aed3eb315f7",
+   "source_bytes": 25860,
+   "integrated": [
+    "tests/evaluator/test_metrics_page.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "_all",
+    "_data",
+    "_fake_clip",
+    "_loader",
+    "_run_page",
+    "_scan",
+    "_syn_report",
+    "_two_length_runs",
+    "page_js",
+    "report",
+    "test_builder_leaves_the_input_byte_identical_and_writes_a_new_folder",
+    "test_charts_tab_one_panel_per_headline_row_dot_for_zero_and_na_for_not_run",
+    "test_default_out_is_inside_the_gitignored_site_folder",
+    "test_define_success_tab_has_a_continue_button",
+    "test_define_success_tab_is_a_preview_with_no_hand_width_no_cm_tolerance_and_four_share_steps",
+    "test_each_built_file_has_no_modules_storage_innerhtml_or_stray_requests_and_the_rules_engine_has_no_dom",
+    "test_each_source_file_has_no_modules_storage_innerhtml_or_stray_requests",
+    "test_each_viewers_flags_and_worst_frame_use_that_runs_own_window",
+    "test_embedded_data_has_every_cell_status_shape_and_no_raw_markup",
+    "test_exporter_is_read_only_and_checks_the_series_against_the_report",
+    "test_exporter_refuses_to_write_outside_site_or_next_to_the_report",
+    "test_exporter_writes_nothing_and_prints_both_numbers_on_a_mismatch",
+    "test_headline_keys_per_scenario_are_registry_keys",
+    "test_page_data_keeps_each_runs_own_frame_count_rate_and_window",
+    "test_refuses_to_overwrite_and_to_write_next_to_the_report",
+    "test_replay_uses_the_exported_gap_curve_for_flags_and_the_worst_frame",
+    "test_share_rounding_is_up_and_the_share_steps_are_fixed",
+    "test_template_has_no_network_storage_or_html_injection_paths",
+    "test_viewer_tab_starts_with_a_human_and_two_robot_viewers_and_a_collapsed_summary",
+    "to_not_run"
+   ]
+  },
+  {
+   "source": "tests/test_overview.py",
+   "source_sha256": "8d162b404706ab6d056018621e691625dde7d269c09f16d4bc7c86b6b9daf65b",
+   "source_bytes": 1738,
+   "integrated": [
+    "tests/evaluator/test_overview.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "test_overview_data_reports_presence_and_missing_series"
+   ]
+  },
+  {
+   "source": "tests/test_physics_export_page.py",
+   "source_sha256": "20ebff0db83c16fddb56a4cce1b66a71ec79a99f8e30a3bcd89718fb41e248c3",
+   "source_bytes": 10146,
+   "integrated": [
+    "tests/evaluator/test_physics_export_page.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "blocks",
+    "demo",
+    "rows_of",
+    "run",
+    "test_a_mixed_export_keeps_kinematic_and_physics_numbers_in_separate_files",
+    "test_a_physics_viewer_can_be_left_out_of_the_export",
+    "test_each_physics_card_and_results_column_names_its_own_runs_human_source",
+    "test_only_physics_viewers_open_export_and_download_their_physics_results",
+    "test_the_viewer_tab_cards_show_unavailable_effort_and_counted_contacts"
+   ]
+  },
+  {
+   "source": "tests/test_portable_build.py",
+   "source_sha256": "b9d6737dffe1c5c6acfa00adbb6275ab3ca4de350ddf0b7657159bb96272cef8",
+   "source_bytes": 27965,
+   "integrated": [
+    "tests/evaluator/test_portable_build.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "_can_bind_loopback",
+    "fake",
+    "fake_run",
+    "launcher_args",
+    "leb",
+    "runs_folder",
+    "section",
+    "small_patch",
+    "snapshot",
+    "template",
+    "test_a_built_page_is_served_on_loopback_without_godot_mujoco_or_interactionbench",
+    "test_an_unsupported_outcome_schema_is_refused_before_anything_is_written",
+    "test_check_mode_lists_every_failure",
+    "test_check_mode_passes_on_good_inputs_and_writes_nothing",
+    "test_crlf_sources_and_a_crlf_patch_file",
+    "test_export_web_runs_godot_with_argument_lists_and_checks_the_output",
+    "test_godot_is_resolved_once_from_the_callers_folder_for_every_step",
+    "test_godot_version_must_be_4_4_1",
+    "test_ib_outcome_argument_with_commas_and_spaces_in_paths",
+    "test_manifest_paths_are_relative_to_the_manifest_and_the_lineage_verifies",
+    "test_no_newline_at_end_of_file",
+    "test_preset_paths_are_absolute_forward_slash_and_escaped",
+    "test_serve_refuses_a_folder_that_is_not_a_built_page",
+    "test_strict_matching_offsets_ambiguity_and_paths",
+    "test_the_checked_in_patch_parses_and_applies_to_a_copy_only",
+    "test_the_viewer_build_glue_with_a_stand_in_godot",
+    "test_the_web_template_must_be_single_threaded_4_4_1",
+    "test_viewer_replays_refuse_an_outcome_that_ended_early_and_keep_its_status",
+    "test_wasm_memory_reader",
+    "unescape",
+    "viewer_from_patch",
+    "wasm"
+   ]
+  },
+  {
+   "source": "tests/test_registry.py",
+   "source_sha256": "0c7b61c88ebf78d9691698c9943c295bb3196d36dbd3e4862fad984eaa48fd45",
+   "source_bytes": 12298,
+   "integrated": [
+    "tests/evaluator/test_registry.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "run",
+    "test_cite_prints_source_and_deviation_and_lists_show_status",
+    "test_cli_cite_list_metrics_and_report_selection",
+    "test_every_implemented_result_key_has_a_registry_record",
+    "test_hand_gap_alias_resolves_per_scenario_and_only_applicable_keys_print_not_run",
+    "test_physics_metric_on_reference_data_is_not_run_with_one_reason",
+    "test_presets_resolve_and_unknown_keys_error",
+    "test_readme_metric_references_are_generated_from_the_registry",
+    "test_records_carry_every_field_and_all_start_unverified",
+    "test_selected_table_footer_and_not_run_text",
+    "test_validation_rejects_bad_records"
+   ]
+  },
+  {
+   "source": "tests/test_report.py",
+   "source_sha256": "8606a739cf2d80ee60c890a684b1b2b60f3e8fda9eee992dde3e3656d1c17159",
+   "source_bytes": 30998,
+   "integrated": [
+    "tests/evaluator/test_report.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "block",
+    "fake_result",
+    "five_variants",
+    "pair",
+    "sliding",
+    "test_alignment_recorded_in_meta_and_data_untouched",
+    "test_bars_are_drawn_from_the_run_json_only",
+    "test_changing_the_robot_changes_the_f1_so_nothing_is_hard_coded",
+    "test_cli_report_prints_the_summary_and_the_default_reproduction_check",
+    "test_cli_report_writes_tables_json_csv_and_plots",
+    "test_confusion_codes_and_colours",
+    "test_constant_floor_offset_variant_recovers_skating_when_feet_sit_off_the_floor",
+    "test_csv_columns_units_and_labels",
+    "test_every_figure_is_written_for_light_and_dark",
+    "test_f1_in_tables_and_csv_equals_an_independent_recomputation",
+    "test_fall_check_detects_a_known_fall_and_large_angle_names_its_limits",
+    "test_figures_skip_cleanly_without_windows_or_pairs",
+    "test_gitignore_covers_result_dumps_and_licensed_data",
+    "test_grouped_bars_have_one_panel_per_clip_and_n_next_to_f1",
+    "test_joint_limit_report_names_the_share_of_joint_frames",
+    "test_observation_lines_joint_limits_pinned_and_soles",
+    "test_observation_lines_sustained_vs_spike_and_zero_peak_is_silent",
+    "test_omni_targets_profile_resolves_on_holosoma_rubber_hand_link",
+    "test_one_fixed_height_ratio_for_all_variants_and_it_is_recorded",
+    "test_one_summary_table_labelled_by_variant_and_source_with_partner_flagged",
+    "test_penetration_statistics_headline_secondary_and_flags",
+    "test_per_pair_pdf_wrist_f1_and_micro_average",
+    "test_physics_metrics_refuse_pinned_root_and_wrong_source",
+    "test_profiles_are_run_and_labelled",
+    "test_reproduction_check_is_not_evaluable_without_human_contact",
+    "test_reproduction_check_says_yes_or_no_and_why",
+    "test_root_pinned_roundtrips_and_labels_every_output",
+    "test_skating_secondary_diagnostics_are_labelled_and_the_pdf_definition_is_primary",
+    "test_strict_variant_and_speed_distribution",
+    "test_summary_f1_values_come_from_the_data_for_every_variant",
+    "test_tables_name_profile_scope_and_the_fixed_ratio",
+    "three_variants"
+   ]
+  },
+  {
+   "source": "tests/test_results_page.py",
+   "source_sha256": "be333bb161a792f4e0ff93710ca87a4b482b940eacc3c7308db375f6ab34142d",
+   "source_bytes": 6137,
+   "integrated": [
+    "tests/evaluator/test_results_page.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "test_export_core_writes_csv_with_run_lines_and_a_zip_python_can_open",
+    "test_export_panel_downloads_one_file_with_the_runs_recorded_or_several_as_one_zip",
+    "test_results_checklist_follows_the_ticks",
+    "test_results_shows_viewer_cards_ticked_charts_and_a_dashed_line_for_your_line"
+   ]
+  },
+  {
+   "source": "tests/test_rules.py",
+   "source_sha256": "445d8c7914051985d4c90c90ee21b50ea09c70e712b0e3edd211eaa8a7d6bc15",
+   "source_bytes": 9851,
+   "integrated": [
+    "tests/evaluator/test_rules.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "V",
+    "bad",
+    "doc",
+    "report",
+    "rule",
+    "run_js",
+    "tables",
+    "test_counts_per_candidate_and_not_run_is_never_counted",
+    "test_export_then_import_gives_identical_rules",
+    "test_js_core_matches_python_on_errors_dump_parse_and_counts",
+    "test_na_and_a_cell_turned_not_run_are_not_evaluated",
+    "test_presets_are_valid_all_guess_and_cover_the_handshake_failure_cases",
+    "test_rules_tab_renders_the_steps_and_the_define_tab_keeps_its_note",
+    "test_share_of_window_has_no_curve_in_report_json_so_it_is_not_evaluated",
+    "test_summary_rules_bad_file_exits_naming_the_key_path",
+    "test_summary_rules_leaves_report_json_byte_identical_and_prints_no_verdict",
+    "test_unknown_metric_wrong_unit_unknown_keys_are_rejected_with_the_key_path"
+   ]
+  },
+  {
+   "source": "tests/test_rules_page.py",
+   "source_sha256": "6d42166bfb35c5ff07f088886ec9183f3ebd1f3e60046a8dcc9d2328084d927f",
+   "source_bytes": 9539,
+   "integrated": [
+    "tests/evaluator/test_rules_page.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "_logic",
+    "_scenario_blob",
+    "test_metric_scope_follows_the_ticks_and_keeps_what_the_bank_does_not_cover",
+    "test_own_metrics_are_matched_by_name_and_the_file_format_is_checked",
+    "test_page_checks_agree_with_evalkit_loader_for_what_the_page_can_write",
+    "test_page_lines_are_added_checked_and_shown_in_the_preview",
+    "test_page_metric_bank_pills_decide_the_scope_and_pairs_can_be_added",
+    "test_page_walks_the_steps_and_the_exported_file_carries_the_choices_and_loads_in_evalkit",
+    "test_scenario_file_loads_in_evalkit_and_reads_back_to_the_same_values_for_every_type"
+   ]
+  },
+  {
+   "source": "tests/test_scenario.py",
+   "source_sha256": "e6929ff6860ffd121dc274aaa558c2c30d8837ce0b0990546442ca1decfee939",
+   "source_bytes": 9280,
+   "integrated": [
+    "tests/evaluator/test_scenario.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "hug_keypoints",
+    "kps",
+    "test_all_builtin_scenarios_load_with_consistent_scope",
+    "test_contact_link_pairs_and_tolerance_wiring",
+    "test_dance_is_flagged_untuned",
+    "test_handshake_robot_success_true_and_false",
+    "test_handshake_windows_and_phases_from_human_data",
+    "test_hug_success_any_vs_both_end_to_end",
+    "test_hug_windows_from_wrist_to_torso_box",
+    "test_no_contact_clip_fires_no_trigger",
+    "test_params_are_recorded_in_the_output",
+    "test_reach_pass_fail_and_f1_is_nan",
+    "test_scenario_validation_errors",
+    "test_torso_depth_scale_changes_distance",
+    "test_two_touches_give_two_windows_end_to_end"
+   ]
+  },
+  {
+   "source": "tests/test_schema_io.py",
+   "source_sha256": "58f08f6e8ca2ad2d57fa606a23c496b6eb44d7d5381ba7d282376f6852feed7e",
+   "source_bytes": 2546,
+   "integrated": [
+    "tests/evaluator/test_schema_io.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "test_bad_meta",
+    "test_bad_shapes_and_values",
+    "test_joint_angles_drops_floating_base",
+    "test_load_rejects_missing_keys",
+    "test_roundtrip",
+    "test_synthetic_clip_is_valid_and_wrist_distance_equals_gap"
+   ]
+  },
+  {
+   "source": "tests/test_serve.py",
+   "source_sha256": "4e5b62d2046f6079ec6109f564fbb6c2ca74aab479f957bd343cf6fa21de2f08",
+   "source_bytes": 2842,
+   "integrated": [
+    "tests/evaluator/test_serve.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "env",
+    "post",
+    "test_binds_to_loopback_only",
+    "test_static_files_are_served",
+    "test_validate_rejects_bad_requests",
+    "test_validate_request_is_pure_and_writes_nothing",
+    "test_validate_runs_the_human_check"
+   ]
+  },
+  {
+   "source": "tests/test_site.py",
+   "source_sha256": "9506347c794d50d67d6635fdeee9a1fe3da11bf2a4bdc01d2ad9ad9c2ac0c3b7",
+   "source_bytes": 5755,
+   "integrated": [
+    "tests/evaluator/test_site.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "built",
+    "export",
+    "test_array_lengths_equal_frames_and_definitions_are_stated",
+    "test_index_html_is_copied_and_site_is_gitignored",
+    "test_manifest_values_equal_report_json_and_not_run_metrics_are_absent",
+    "test_videos_only_via_config_and_nothing_raw_is_copied"
+   ]
+  },
+  {
+   "source": "tests/test_step6b.py",
+   "source_sha256": "bec0f60a1e95682aac2cb611c64ffdd17025836528673e3472cc10c2ce81552d",
+   "source_bytes": 14984,
+   "integrated": [
+    "tests/evaluator/test_step6b.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "clip_with_rubber_hands",
+    "loose",
+    "runs3",
+    "test_chart_footer_names_the_hand_gap_definition",
+    "test_cli_run_picks_the_scenario_from_clips_yaml",
+    "test_clips_yaml_defaults_and_overrides",
+    "test_every_result_key_has_a_tag_and_report_json_keeps_every_key_and_adds_tags",
+    "test_export_long_values_equal_report_json",
+    "test_f1_baselines_and_cell_text",
+    "test_hand_body_not_run_without_the_link_and_export_names_each_definition",
+    "test_hand_gap_definitions_wrist_vs_hand_body_and_pdf_secondary",
+    "test_hand_to_hand_candidate_sweep_and_window_times",
+    "test_registry_tags_are_complete_and_the_readme_table_is_generated_from_it",
+    "test_trim_human_tail_fails_loudly_beyond_n_and_prints_the_check",
+    "test_trim_human_tail_is_opt_in_and_recorded",
+    "test_two_exclusion_sets_and_hand_head_hand_hand_stay_counted"
+   ]
+  },
+  {
+   "source": "tests/test_summary.py",
+   "source_sha256": "00d634f46a727a73f74f3093fee8210f933e8b76b01c4f32d522b29ccac079c9",
+   "source_bytes": 6553,
+   "integrated": [
+    "tests/evaluator/test_summary.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "Ascii",
+    "Tty",
+    "_run",
+    "isatty",
+    "report",
+    "test_ascii_fallback",
+    "test_bar_scaling_is_within_a_row_and_zero_is_a_dot",
+    "test_check_pretty_timeline_and_checks",
+    "test_colour_only_when_enabled",
+    "test_header_and_success_rows",
+    "test_make_style_no_color_and_encoding",
+    "test_na_is_never_zero_and_physical_rows_still_appear",
+    "test_summary_command_leaves_the_file_byte_identical_and_json_parses",
+    "test_summary_rejects_a_non_report",
+    "test_unknown_key_lands_in_other",
+    "text"
+   ]
+  },
+  {
+   "source": "tests/test_viewer_page.py",
+   "source_sha256": "870c7471ddb90d36173c9ff174d639738b5ce460d800cb43a9db5b71158fd7c8",
+   "source_bytes": 5218,
+   "integrated": [
+    "tests/evaluator/test_viewer_page.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "test_a_robot_viewer_asks_for_method_mode_and_policy_and_a_physics_run_has_no_data",
+    "test_full_results_exports_the_embedded_report_records_of_the_chosen_runs",
+    "test_method_choice_lists_only_gmr_and_omni_and_viewers_2_and_3_start_as_gmr_and_omni",
+    "test_metrics_summary_is_collapsed_by_default_then_shows_values_lines_and_tallies",
+    "test_the_viewer_offers_only_gmr_and_omni_and_their_colours_stay_orange_and_blue",
+    "test_viewer_type_choice_done_change_type_and_count"
+   ]
+  },
+  {
+   "source": "tests/test_windows.py",
+   "source_sha256": "5e8c4af801cfd64b3251aee6562ac1c3cee9a747ebe35e54a74aac5240387abd",
+   "source_bytes": 8336,
+   "integrated": [
+    "tests/evaluator/test_windows.py"
+   ],
+   "status": "transferred",
+   "kind": "test",
+   "installed": false,
+   "definitions": [
+    "hs",
+    "hug_d",
+    "series",
+    "test_flicker_hysteresis_prevents_multiple_windows",
+    "test_handshake_default_std_criterion_cannot_fail",
+    "test_handshake_position_std",
+    "test_handshake_std_criterion_known_values",
+    "test_handshake_success_at_known_run_lengths",
+    "test_handshake_threshold_is_strict_and_window_restricts",
+    "test_hug_any_vs_both_agents",
+    "test_hug_any_vs_both_wrists",
+    "test_hug_min_frames_threshold_and_window",
+    "test_no_contact_no_trigger",
+    "test_phase_fraction_is_configurable_and_floors",
+    "test_phase_ranges_and_labels",
+    "test_prf_known_values_and_never_touches",
+    "test_prf_no_contact_is_nan_with_counts",
+    "test_release_needs_k_frames_beyond_margin",
+    "test_runs_and_window_mask",
+    "test_second_window_approach_starts_at_previous_end",
+    "test_separate_k_end_and_bad_k",
+    "test_trigger_and_release_at_known_frames",
+    "test_trigger_needs_k_consecutive_frames",
+    "test_two_separate_touches_give_two_windows",
+    "test_window_open_at_end_of_clip_closes_at_T"
+   ]
+  },
+  {
+   "source": "third_party/ib_viewer/LICENSE",
+   "source_sha256": "e6b5fc20923fd08bd62dbbbaf13befe2d25145c1b01181091dc80eae42264382",
+   "source_bytes": 1073,
+   "integrated": [
+    "src/evalkit/third_party/ib_viewer/LICENSE"
+   ],
+   "status": "transferred",
+   "kind": "third-party",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_web_runtime.py"
+   ]
+  },
+  {
+   "source": "third_party/ib_viewer/NOTICE.md",
+   "source_sha256": "52d3b579c32bb38cb70fcff98f785c077dd152c74dff71137987a5fd0cff7a1c",
+   "source_bytes": 1414,
+   "integrated": [
+    "src/evalkit/third_party/ib_viewer/NOTICE.md"
+   ],
+   "status": "transferred",
+   "kind": "third-party",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_web_runtime.py"
+   ]
+  },
+  {
+   "source": "third_party/ib_viewer/viewer.patch",
+   "source_sha256": "3efda7faf9ce7eb34756fcc020e0ecee5b988fb91eb198c15696cfcd6b807ac2",
+   "source_bytes": 5707,
+   "integrated": [
+    "src/evalkit/third_party/ib_viewer/viewer.patch"
+   ],
+   "status": "transferred",
+   "kind": "third-party",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_web_runtime.py"
+   ]
+  },
+  {
+   "source": "third_party/ib_viewer/visuals.py",
+   "source_sha256": "f3ce2e904f1dc92fff4e92a9852e69e28338b4721e1c8355ce2993b7342664d5",
+   "source_bytes": 2384,
+   "integrated": [
+    "src/evalkit/third_party/ib_viewer/visuals.py"
+   ],
+   "status": "transferred",
+   "kind": "third-party",
+   "installed": true,
+   "definitions": [
+    "export"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_web_runtime.py"
+   ]
+  },
+  {
+   "source": "tools/build_demo.py",
+   "source_sha256": "eb42f66723345d14c1575e3f4c0a124626878d2366bb316bcf6d33f0a3a9ef41",
+   "source_bytes": 3119,
+   "integrated": [
+    "src/evalkit/tools/build_demo.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool build-demo (python -m evalkit.tools.build_demo)",
+   "definitions": [
+    "finish",
+    "main"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/build_demo_viewer.sh",
+   "source_sha256": "75bec05f558d919ae4634ec0913904924b577b73905ed573233efcf15a2b76e3",
+   "source_bytes": 1444,
+   "integrated": [
+    "src/evalkit/tools/build_demo_viewer.sh"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool --print-path build_demo_viewer.sh (bash; installed package data)",
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/build_ib_data.py",
+   "source_sha256": "2df653e2eb91a4b6b20c5b402c6425eb628501e0559627a2df790d65322fd13b",
+   "source_bytes": 2076,
+   "integrated": [
+    "src/evalkit/tools/build_ib_data.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool build-ib-data (python -m evalkit.tools.build_ib_data)",
+   "definitions": [
+    "main"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/build_ib_demo.sh",
+   "source_sha256": "d775129f3592376c74a46f050fa33bc3f91dcda4c4e0badc82ddfc85afe0d2b7",
+   "source_bytes": 1647,
+   "integrated": [
+    "src/evalkit/tools/build_ib_demo.sh"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool --print-path build_ib_demo.sh (bash; installed package data)",
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/build_ib_page.py",
+   "source_sha256": "c732a8c984d70e0edd6bfea5b9dce36c97d56d6ffa1d470d78f4c596cbc3b28f",
+   "source_bytes": 11693,
+   "integrated": [
+    "src/evalkit/tools/build_ib_page.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool build-ib-page (python -m evalkit.tools.build_ib_page)",
+   "definitions": [
+    "compact",
+    "human_provenance",
+    "main",
+    "physics_blocks",
+    "with_physics_curves"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/build_ib_viewer3d.py",
+   "source_sha256": "bfd72b1896f99406d5b9b37399b8e4f0c5c4ee9d690ef7e13118fc5e8ffaa5cf",
+   "source_bytes": 12335,
+   "integrated": [
+    "src/evalkit/tools/build_ib_viewer3d.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool build-ib-viewer3d (python -m evalkit.tools.build_ib_viewer3d)",
+   "definitions": [
+    "kept_times",
+    "main",
+    "mesh_bodies",
+    "outcome_frames",
+    "preflight",
+    "reference_frames",
+    "resolve_template"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/build_metrics_page.py",
+   "source_sha256": "48f0757142c22e2fcb69d5a2c1bb28b552f3ecf146bea7e01f524e793d0c89f0",
+   "source_bytes": 5721,
+   "integrated": [
+    "src/evalkit/tools/build_metrics_page.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool build-metrics-page (python -m evalkit.tools.build_metrics_page)",
+   "definitions": [
+    "build_page",
+    "default_out",
+    "embed",
+    "main"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/build_viewer3d.py",
+   "source_sha256": "edf9dfaa5b52edc87fc7007b904a11e90e7c4769f23d166b0f82bff70c4af943",
+   "source_bytes": 5627,
+   "integrated": [
+    "src/evalkit/tools/build_viewer3d.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool build-viewer3d (python -m evalkit.tools.build_viewer3d)",
+   "definitions": [
+    "main",
+    "write_replay"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/export_gap_curves.py",
+   "source_sha256": "c764d133c1d3cd9d52696bdf691d53c14a0730186895c6a33b07019c8915eff0",
+   "source_bytes": 13179,
+   "integrated": [
+    "src/evalkit/tools/export_gap_curves.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool export-gap-curves (python -m evalkit.tools.export_gap_curves)",
+   "definitions": [
+    "ExportError",
+    "_export_hug",
+    "_under",
+    "check_out",
+    "export",
+    "gap_cm",
+    "hug_gap_cm",
+    "main"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/ib_demo.py",
+   "source_sha256": "f410c62d529e52b7eac10d7560b9256aaa4f7ee9f9fcf53072ffec303836ec0f",
+   "source_bytes": 13402,
+   "integrated": [
+    "src/evalkit/tools/ib_demo.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool ib-demo (python -m evalkit.tools.ib_demo)",
+   "definitions": [
+    "Check",
+    "__init__",
+    "_env",
+    "_godot",
+    "_modules",
+    "_need",
+    "_robot",
+    "_work_folder",
+    "add_inputs",
+    "main",
+    "ok",
+    "plan",
+    "preflight",
+    "report",
+    "run",
+    "serve_site",
+    "step"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/ib_godot.py",
+   "source_sha256": "bacf5712c0ab27daeeb426e8d4812cfe8d7d9aed150c93a92ba327ec3ba05c8a",
+   "source_bytes": 18635,
+   "integrated": [
+    "src/evalkit/tools/ib_godot.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool ib-godot (python -m evalkit.tools.ib_godot)",
+   "definitions": [
+    "FilePatch",
+    "GodotError",
+    "Hunk",
+    "PatchError",
+    "_apply_hunks",
+    "_contains",
+    "_leb",
+    "_limits_shared",
+    "_tail",
+    "_target",
+    "apply_patch",
+    "check_godot",
+    "check_web_template",
+    "export_web",
+    "godot_executable",
+    "godot_string",
+    "godot_version",
+    "legacy_template",
+    "new",
+    "old",
+    "parse_patch",
+    "preset_text",
+    "wasm_memory_shared"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/ib_manifest.py",
+   "source_sha256": "5f94120e53ec1238ed664f46303904db8fe28c3abbee00e57d7738865f4663a3",
+   "source_bytes": 6495,
+   "integrated": [
+    "src/evalkit/tools/ib_manifest.py"
+   ],
+   "status": "transferred",
+   "kind": "tool library",
+   "installed": true,
+   "entry_point": "imported by evalkit-tool build-ib-data, build-ib-page and ib-demo (evalkit.tools.ib_manifest)",
+   "definitions": [
+    "controller_of",
+    "display",
+    "load",
+    "retargeter_of",
+    "sha256",
+    "verify"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "tools/render_demo_frames.py",
+   "source_sha256": "b8984d1e3b4d3642bfb15980b5c8b08207aeb17ff48b2e6703120f9454a42201",
+   "source_bytes": 6832,
+   "integrated": [
+    "src/evalkit/tools/render_demo_frames.py"
+   ],
+   "status": "transferred",
+   "kind": "tool",
+   "installed": true,
+   "entry_point": "evalkit-tool render-demo-frames (python -m evalkit.tools.render_demo_frames)",
+   "definitions": [
+    "add_bones",
+    "build_model",
+    "free_adr",
+    "main",
+    "proj",
+    "projector",
+    "save",
+    "wrist_points"
+   ],
+   "tests": [
+    "tests/evaluator/test_portable_build.py",
+    "tests/test_evaluator_tools.py"
+   ]
+  },
+  {
+   "source": "web/demo_page.js",
+   "source_sha256": "6c522b145ffd7ff4f678b4a129d098483a84402a2b1916d78f95446d37c898ca",
+   "source_bytes": 29539,
+   "integrated": [
+    "src/evalkit/web/demo_page.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/config/metrics.json",
+   "source_sha256": "ba2d97a04c0be30b3ad7e176f689fd7d9d0425504d6d03766eb76049f09562cb",
+   "source_bytes": 4701,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/config/metrics.json"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/config/tabs.json",
+   "source_sha256": "c91212e57e76dc29c9544ee36915f61ed4f7ef69e709b36e2137d8f06f0e4b9d",
+   "source_bytes": 456,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/config/tabs.json"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/config/theme.json",
+   "source_sha256": "da71a9ef48341b19ec12349e037ce81dd9bb63b8d6b32eeeef6e812ef331d534",
+   "source_bytes": 319,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/config/theme.json"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/config/viewer.json",
+   "source_sha256": "07f66f98b244d1d53465253b3f674dd54e2d09900f7792ea96579e425d8f660b",
+   "source_bytes": 531,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/config/viewer.json"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/css/page.css",
+   "source_sha256": "5ccd79b5a427b629eb170c152de080c900a17e53bec5b3d59ab0577144241844",
+   "source_bytes": 12055,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/css/page.css"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/index.html",
+   "source_sha256": "aa3a6c362672a767311fac195ac130eb3480fd3e403a29ae3d48b4eaa00e7e46",
+   "source_bytes": 1405,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/index.html"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/00_core.js",
+   "source_sha256": "3de60f5f9de84a94668ee8e5676c916ffa09ece444252bc6b4e67f261b389133",
+   "source_bytes": 3896,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/00_core.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/20_shell.js",
+   "source_sha256": "aa80e4c2f949779159226620ea00f7be73e11be329455360d3ab29045d88ec6a",
+   "source_bytes": 3713,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/20_shell.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/25_library.js",
+   "source_sha256": "1e1a6bc726111cffd6bd0ef3d2f0718e5730b300b4135aa57d76174f4f845633",
+   "source_bytes": 7720,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/25_library.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/26_sources.js",
+   "source_sha256": "90ad307b24b860fcc5cd1c50bc04c7543e25c268d7a0ae6199a6bf3a21a20e5a",
+   "source_bytes": 4215,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/26_sources.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/30_viewer.js",
+   "source_sha256": "b2c82002cf9a94e7a9674c556e115b910b7fd48529575d0c7537efac13694abe",
+   "source_bytes": 14382,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/30_viewer.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/32_viewer_page.js",
+   "source_sha256": "cd57a8ae40d108169c2dac251754135ab59380810a0c9ca956c942cfe681fc03",
+   "source_bytes": 32987,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/32_viewer_page.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/35_panel.js",
+   "source_sha256": "17848891c7e27ff79d9e070476893f602a98ecb24d26bcbb3e7ee90302fcd290",
+   "source_bytes": 3187,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/35_panel.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/40_rules.js",
+   "source_sha256": "ac4cc8eac0d208feffd38e06c22ad5e3a5210a8b399cdf48bffa788a0f559156",
+   "source_bytes": 4244,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/40_rules.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/41_scenario.js",
+   "source_sha256": "648160512faacf54ac59c10e75d4118637fd303a4e28ba8de229cac33c8901f2",
+   "source_bytes": 7612,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/41_scenario.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/42_rules_page.js",
+   "source_sha256": "ce8b58a3df63bc7000ee0e529dba76468e104f5fc125353087996db160f1ba72",
+   "source_bytes": 14016,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/42_rules_page.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/43_rules_metrics.js",
+   "source_sha256": "fac97dae5514237f19a045208fdbfa7d0f2f973ca148ddfece4bda77e68d98ac",
+   "source_bytes": 5156,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/43_rules_metrics.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/44_rules_lines.js",
+   "source_sha256": "006cd75e8a72f5f0727c3bbb7014f989008b6925cd22c48a82ec675cfbd7b837",
+   "source_bytes": 14912,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/44_rules_lines.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/45_charts.js",
+   "source_sha256": "cef31c022bb24e05e35f0f817f6c4c6473f87eb41da30f39d64d389643b61b6e",
+   "source_bytes": 2702,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/45_charts.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/46_export_core.js",
+   "source_sha256": "5738feed07085efd7a38dfe68c4caf89e050b0c013f7dd3814320dc73fd6eeb9",
+   "source_bytes": 5160,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/46_export_core.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/47_results_page.js",
+   "source_sha256": "a62dcbc87bd9bbdc88d2a8963278af4bfb16dc7ee88b415048c066288c20e6dd",
+   "source_bytes": 21900,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/47_results_page.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/50_define.js",
+   "source_sha256": "599523ba8c0d00d1bc88fac91bd26e47f34f3806d8e5f71676c8e38bdf7b60f2",
+   "source_bytes": 17618,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/50_define.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/metrics_prototype/js/90_main.js",
+   "source_sha256": "e55a44f7d25892194b6bff753d83af57b543979c637cb8a0851aa7a17ae771b8",
+   "source_bytes": 1340,
+   "integrated": [
+    "src/evalkit/web/metrics_prototype/js/90_main.js"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/presets/handshake.json",
+   "source_sha256": "1da49ec4bf038c478b2d59a78a83e45d12d57b2da240774204fcd0b4fc445dae",
+   "source_bytes": 708,
+   "integrated": [
+    "src/evalkit/web/presets/handshake.json"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  },
+  {
+   "source": "web/presets/hug.json",
+   "source_sha256": "13fc89fd7babc33df725c315d57d150dcc81a3904b575afede75cdc88d258232",
+   "source_bytes": 698,
+   "integrated": [
+    "src/evalkit/web/presets/hug.json"
+   ],
+   "status": "transferred",
+   "kind": "web asset",
+   "installed": true,
+   "tests": [
+    "tests/evaluator/test_metrics_page.py",
+    "tests/evaluator/test_results_page.py",
+    "tests/evaluator/test_viewer_page.py",
+    "tests/test_results_server.py"
+   ]
+  }
+ ]
+}

@@ -351,7 +351,7 @@ func _initialize() -> void:
 	quit(0)
 """
     )
-    project = Path(__file__).resolve().parents[2] / "godot"
+    project = Path(__file__).resolve().parents[3] / "src" / "interactionbench" / "godot"
     process = subprocess.run(
         [godot, "--headless", "--path", str(project), "--script", str(probe), "--",
          "--source", str(replay_file),

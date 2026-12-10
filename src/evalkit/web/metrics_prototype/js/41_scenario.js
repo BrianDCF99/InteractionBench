@@ -1,0 +1,101 @@
+"use strict";
+// The Rules tab's pure logic: the scenario file it writes, which metrics go into it, and matching the user's own metric names. No DOM:
+// tests/test_rules_page.py runs this file under node.
+//
+// Scenario file layout: "# comment" lines, then one `key: <JSON>` line per top-level key. That is valid YAML, so evalkit loads it like any scenario.
+// shortcut: importing reads only this layout, not hand-written block YAML; upgrade to a YAML parser if people import other layouts.
+const SCENARIO_KEYS = ["name", "tuned", "expect_contact", "contact_pairs", "trigger", "phases", "success", "torso_box", "sanity", "metric_scope", "hard_limits"];
+const SUCCESS_TYPES = ["handshake", "hug", "distance_duration", "none"];
+const scenarioText = (doc, note) => "# " + note + "\n" + SCENARIO_KEYS.filter((k) => k in doc).map((k) => k + ": " + JSON.stringify(doc[k])).join("\n") + "\n";
+
+// problems that evalkit's scenario loader would refuse (mirrors scenario_from_dict for the fields this page edits)
+function scenarioErrors(d, roles) {
+  const e = [];
+  for (const k of ["name", "contact_pairs", "trigger", "phases", "success", "metric_scope"]) if (!(k in d)) e.push("missing " + k);
+  if (e.length) return e;
+  const t = d.trigger, s = d.success, whole = Number.isInteger;
+  if (!(t.tau_m > 0 && whole(t.k_frames) && t.k_frames >= 1 && (t.margin_m === undefined || t.margin_m >= 0))) e.push("trigger needs tau_m above 0, k_frames a whole number from 1, margin_m from 0");
+  if (!(d.phases.hold_trim_frac >= 0 && d.phases.hold_trim_frac < 0.5)) e.push("phases.hold_trim_frac must be from 0 up to (not including) 0.5");
+  if (!SUCCESS_TYPES.includes(s.type)) e.push("success.type must be one of " + SUCCESS_TYPES.join(", "));
+  if (s.type === "distance_duration" && !(s.dist_m > 0 && whole(s.min_frames) && s.min_frames >= 1)) e.push("success needs dist_m above 0 and a whole number of frames from 1");
+  if (s.type === "distance_duration" && !d.contact_pairs.length) e.push("a success rule needs at least one body-part pair");
+  d.contact_pairs.forEach((p, i) => { if (!roles.includes(p.a) || !(roles.includes(p.b) || p.b === "torso")) e.push("contact_pairs[" + i + "] names an unknown body part"); });
+  return e;
+}
+
+function parseScenario(text, roles) {
+  const doc = {}, errors = [];
+  String(text).split(/\r?\n/).forEach((raw, i) => {
+    if (!raw.trim() || raw.trim()[0] === "#") return;
+    const m = /^([a-z_]+):\s*(.+)$/.exec(raw);
+    if (!m || !SCENARIO_KEYS.includes(m[1])) { errors.push("line " + (i + 1) + ": expected `key: value` with a scenario key"); return; }
+    try { doc[m[1]] = JSON.parse(m[2]); } catch (e) { errors.push("line " + (i + 1) + ": the value of " + m[1] + " must be JSON (this page writes it that way)"); }
+  });
+  const bad = errors.length ? errors : scenarioErrors(doc, roles);
+  return bad.length ? { ok: false, errors: bad } : { ok: true, doc, errors: [] };
+}
+
+// metric_scope for the ticked bank metrics: bank entries follow the ticks, everything else (wrist_in_torso, f1_in_window, ...) stays as the type has it
+function scopeFor(base, ticked, bankScopes, successOn) {
+  const keep = (n) => !bankScopes.includes(n) || ticked.includes(n);
+  const inWindow = (base.in_window || []).filter((n) => (n === "success" ? successOn : keep(n)));
+  return { whole_clip: (base.whole_clip || []).filter(keep), in_window: successOn && !inWindow.includes("success") ? [...inWindow, "success"] : inWindow };
+}
+
+// ---- your own metrics: a file of names, matched to ours -------------------------------------------------------------------------
+// Metrics file v1 (JSON, or YAML written like the file "Download our format" gives): metrics_version: 1, metrics: [{name, label?, unit?, better?: lower|higher|unknown}].
+// Definitions only: no numbers yet. After matching, each entry also carries maps_to: one of our metrics, or "own".
+const OWN_TEMPLATE = "# Metrics file v1: your own metrics, definitions only. The Rules page matches the names to ours.\nmetrics_version: 1\nmetrics:\n"
+  + "  - name: wrist_dist_cm\n    label: Wrist distance\n    unit: cm\n    better: lower\n  - name: naturalness_score\n    label: Naturalness\n    better: higher\n";
+const BETTER = ["lower", "higher", "unknown"];
+
+function parseOwn(text) {
+  const t = String(text).trim(), errors = [];
+  let doc;
+  if (t[0] === "{") { try { doc = JSON.parse(t); } catch (e) { return { ok: false, errors: ["file: not valid JSON (" + e.message + ")"] }; } } else {
+    doc = { metrics: [] }; let cur = null;
+    t.split(/\r?\n/).forEach((raw, i) => {
+      const line = raw.replace(/(^|\s)#.*$/, "").replace(/\s+$/, "");
+      if (!line.trim()) return;
+      const item = /^\s*-\s+(.*)$/.exec(line), kv = /^\s*([A-Za-z_]+):\s*(.*)$/.exec(item ? item[1] : line);
+      if (item) { cur = {}; doc.metrics.push(cur); }
+      if (!kv) { errors.push("line " + (i + 1) + ": expected key: value"); return; }
+      if (kv[1] === "metrics_version") doc.metrics_version = Number(kv[2]); else if (kv[1] !== "metrics" && cur) cur[kv[1]] = kv[2].replace(/^['"]|['"]$/g, "");
+      else if (kv[1] !== "metrics") errors.push("line " + (i + 1) + ": " + kv[1] + " is outside a metric");
+    });
+  }
+  if (errors.length) return { ok: false, errors };
+  if (doc.metrics_version !== 1) errors.push("metrics_version: must be 1");
+  if (!Array.isArray(doc.metrics) || !doc.metrics.length) errors.push("metrics: must be a list with at least one metric");
+  const seen = new Set();
+  (Array.isArray(doc.metrics) ? doc.metrics : []).forEach((m, i) => {
+    const p = "metrics[" + i + "]";
+    if (typeof m.name !== "string" || !/^[A-Za-z0-9_. -]{1,60}$/.test(m.name)) errors.push(p + ".name: letters, digits, _ . - and spaces, up to 60");
+    else if (seen.has(m.name)) errors.push(p + ".name: " + m.name + " is listed twice"); else seen.add(m.name);
+    if (m.better !== undefined && !BETTER.includes(m.better)) errors.push(p + ".better: must be " + BETTER.join(", "));
+    for (const k of ["label", "unit"]) if (m[k] !== undefined && typeof m[k] !== "string") errors.push(p + "." + k + ": must be text");
+  });
+  return errors.length ? { ok: false, errors } : { ok: true, metrics: doc.metrics, errors: [] };
+}
+const ownFileText = (entries) => "# Your metrics, matched by the Rules page (maps_to: one of our metrics, or own).\nmetrics_version: 1\nmetrics:\n"
+  + entries.map((m) => "  - name: " + m.name + "\n" + ["label", "unit", "better"].filter((k) => m[k]).map((k) => "    " + k + ": " + m[k] + "\n").join("") + "    maps_to: " + m.maps_to + "\n").join("");
+
+// name -> {scope, level}: matched (same words as ours), confirm (shares a word), needs (nothing in common). `cands`: [{scope, words: [alias, ...]}]
+const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const STOP = new Set(["cm", "m", "s", "score", "of", "the", "in", "max", "mean", "avg"]);
+const toks = (s) => norm(s).split(" ").filter((w) => w && !STOP.has(w));
+function matchOwn(name, cands) {
+  const exact = cands.find((c) => c.words.some((w) => toks(w).join(" ") === toks(name).join(" ")));
+  if (exact) return { scope: exact.scope, level: "matched" };
+  const mine = new Set(toks(name));
+  let best = null, bestN = 0;
+  for (const c of cands) {
+    const n = new Set(c.words.flatMap(toks).filter((w) => mine.has(w))).size;
+    if (n > bestN) { best = c.scope; bestN = n; }
+  }
+  return best ? { scope: best, level: "confirm" } : { scope: null, level: "needs" };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { scenarioText, scenarioErrors, parseScenario, scopeFor, parseOwn, ownFileText, matchOwn, OWN_TEMPLATE };
+}

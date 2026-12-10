@@ -5,6 +5,12 @@ a late or reconnecting viewer, first receives the `scene` message, then the newe
 `frame`, then the `terminal` message once the trial finishes. A connection waits until
 the scene is announced; frames cannot be published before it. If preparation fails
 before a scene exists, connections receive only the terminal message.
+
+A viewer that connects to the path `/handoff` (`ws://127.0.0.1:PORT/handoff`) also receives,
+after the terminal message, the one `replay` message the session offers: the local path of the
+trial's finalized replay file (or null with a reason), so it can switch from the live view to
+the saved replay. Connections to `/` receive exactly the messages above and nothing after the
+terminal message, as before.
 """
 
 import threading
@@ -17,6 +23,9 @@ from .scenes import COORDINATES
 from .viewer import POSE_LAYOUT
 
 LIVE_SCHEMA = "interactionbench.live.v2"
+# How long a /handoff connection that received the terminal message waits for an offered replay.
+REPLAY_WAIT_S = 60.0
+HANDOFF_PATH = "/handoff"
 
 
 class LiveStream:
@@ -35,6 +44,7 @@ class LiveStream:
         self._frame: str | None = None
         self._version = 0
         self._terminal: str | None = None
+        self._replay: str | None = None
         self._closed = False
         self._clients = 0
         self._server = serve(
@@ -110,6 +120,26 @@ class LiveStream:
             self._condition.notify_all()
             return True
 
+    def offer_replay(
+        self, replay: str | None, *, frames: int | None = None, reason: str | None = None
+    ) -> bool:
+        """After the terminal message, offer the trial's finalized replay file, once.
+
+        `replay` is the absolute local path of a complete replay JSON file, or None with a
+        `reason` when there is none. Connected and later viewers receive it after the terminal
+        message. Returns False (changing nothing) if a replay was already offered.
+        """
+        with self._condition:
+            if self._terminal is None:
+                raise InteractionBenchError("Offer the replay after the terminal message")
+            if self._replay is not None:
+                return False
+            self._replay = self._encode(
+                "replay", {"replay": replay, "frames": frames, "reason": reason}
+            )
+            self._condition.notify_all()
+            return True
+
     @property
     def completed(self) -> bool:
         """Whether the terminal message has been set."""
@@ -124,6 +154,8 @@ class LiveStream:
         return not scene_pending and received >= self._version
 
     def _client(self, connection: Any) -> None:
+        request = getattr(connection, "request", None)
+        handoff = getattr(request, "path", "/") == HANDOFF_PATH
         with self._condition:
             self._clients += 1
             self._condition.notify_all()
@@ -146,6 +178,16 @@ class LiveStream:
                     connection.send(message)
                 if terminal is not None:
                     connection.send(terminal)
+                    replay = None
+                    if handoff:
+                        with self._condition:
+                            self._condition.wait_for(
+                                lambda: self._closed or self._replay is not None,
+                                timeout=REPLAY_WAIT_S,
+                            )
+                            replay = self._replay
+                    if replay is not None:
+                        connection.send(replay)
                     with self._condition:
                         self._condition.wait_for(lambda: self._closed, timeout=0.25)
                     return

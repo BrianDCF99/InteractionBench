@@ -1,0 +1,472 @@
+# Metric registry: one record per metric key.
+#   origin: paper | adapted | custom      (paper = as in the source; adapted = from a source with the deviation below; custom = no paper)
+#   sources: [{paper, ref}]               REPORTED from docs/metrics.pdf only; NOT checked against the papers. Empty for custom.
+#   deviation: what we changed vs the source ('' if none)
+#   verified_against_paper: false for every record until someone has compared it with the paper (see README "Metric references")
+#   needs: what a run requires. Tokens: pkls (retargeted p1/p2.pkl), mjcf (robot MJCF), human_npz (human joint-position npz),
+#          scenario_pairs (scenario with contact pairs), contact_window (a human contact window), rescaled_human (pos_h*_rescaled),
+#          reference_clip, physics_output_clip, contact_forces (T,2,3), rubber_hand_link (the MJCF has *_rubber_hand bodies), object_pose, terrain_data
+#   stage / unit (per_agent | pair) / scope (whole_clip | in_window) / source_required (reference | physics_output)
+#   result_keys: where the value sits in the run result ('<scope>.<key>' or a top-level section); the first record listing a key
+#                supplies its tags / origin / verified fields in report.json and report.csv. [] = not computed by `report`.
+#   status: implemented | not_implemented
+#   definition (optional): the short text chart footers print for this metric
+#   alias_of (optional): {scenario: metric key}; selecting this key runs the key for the clip's scenario (no entry = does not apply)
+#   inspiration (custom only, optional): a name only; it does NOT claim a paper.
+# Nothing here is invented beyond docs/metrics.pdf: no authors, years or page numbers.
+metrics:
+  foot_skating_duration:
+    origin: adapted
+    sources: [{paper: OmniRetarget, ref: Table II}]
+    deviation: "theta is not specified in the PDF: default 0.2 m/s (GUESS) plus a sweep (0.05, 0.1, 0.2, 0.5) and a ranking check; near-ground foot height is the true per-frame sole z (link-origin PDF-literal version kept as a secondary key); normalised by T as in the PDF, not by OmniRetarget's desired foot-sticking length (REPORTED from an HTML summary of the paper, unchecked), so not comparable with its Table II; a frame skates if ANY foot does; the stance-frame denominator is an extra output"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.foot_skating]
+    status: implemented
+  foot_skating_max_velocity:
+    origin: adapted
+    sources: [{paper: OmniRetarget, ref: Table II}]
+    deviation: "max horizontal foot speed over near-ground frames and all feet; near-ground uses the true sole z (see foot_skating_duration); NaN if the foot is never near the ground"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.foot_skating]
+    status: implemented
+  foot_penetration_duration:
+    origin: adapted
+    sources: [{paper: OmniRetarget, ref: Table II}]
+    deviation: "foot-floor only (the PDF defines only foot-floor; inter-robot is a separate custom metric); primary foot height is the true per-frame sole z, the PDF link-origin height is the pdf_literal secondary key; scored on raw adapter output, floor at z = 0 (GUESS), no floor snap"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.foot_floor_penetration]
+    status: implemented
+  foot_penetration_max_depth:
+    origin: adapted
+    sources: [{paper: OmniRetarget, ref: Table II}]
+    deviation: "same as foot_penetration_duration (true sole z primary, link origin secondary, foot-floor only)"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: []
+    status: implemented
+  penetration_duration_tol_1cm:
+    origin: adapted
+    sources: [{paper: "holosoma eval_retargeting.py,", ref: "commit b633c2f, Apache-2.0"}]
+    deviation: "holosoma counts a frame when a robot geom's signed distance to ground/object is below -0.01 m; here the same -0.01 m tolerance is applied to the true per-frame sole z of the worse robot, foot-floor only, so it is not holosoma's geometry test"
+    verified_against_paper: false
+    needs: [pkls, mjcf]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.foot_floor_penetration_tol]
+    status: implemented
+  foot_sliding_holosoma_style:
+    origin: adapted
+    sources: [{paper: "holosoma eval_retargeting.py,", ref: "commit b633c2f, Apache-2.0"}]
+    deviation: "holosoma compares a robot toe-sphere link with a SMPL-H toe joint (step 0.01 m per frame, frame 0 not planted); here the robot side is the ankle_roll link origin (no toe link is emitted) and the human side the SMPL-X foot joint 10/11 (GUESS: joint order), same 0.01 m xy step per frame (about 0.3 m/s at 30 fps), worse robot at the headline; also reports the max sliding speed in cm/s"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.foot_sliding_holosoma_style]
+    status: implemented
+  contact_preservation:
+    origin: adapted
+    sources: [{paper: OmniRetarget, ref: Table II}]
+    deviation: "implemented as recall at tau = 0.35 m on the scenario's contact distance (same TP/FN as the F1 recall); NaN with n_contact_frames = 0 when the human never touches instead of dividing by zero; the Table II definition itself is unchecked"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs]
+    stage: kinematic
+    unit: pair
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.contact_preservation]
+    status: implemented
+  jerk:
+    origin: adapted
+    sources: [{paper: InterAgent, ref: Table 4}, {paper: BeyondMimic, ref: Table 2}]
+    deviation: "mean and population std of the norm of the third position difference over joints and frames, reported next to the human mocap baseline; needs T >= 4"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.jerk]
+    status: implemented
+  jpe:
+    origin: adapted
+    sources: [{paper: Beyond Mimicry, ref: Table 1}]
+    deviation: "needs the human skeleton rescaled to the robot bone lengths (pos_h*_rescaled), which no adapter produces yet: reported as skipped with a reason"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, rescaled_human]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.jpe]
+    status: implemented
+  awd:
+    origin: adapted
+    sources: [{paper: Beyond Mimicry, ref: Table 1}]
+    deviation: "two variants: awd_cross_m (primary) uses only the cross-agent NxN block with human distances scaled by the robot/human height ratio; awd_full_m is the PDF-literal (2N)x(2N) mean with within-agent blocks and zero diagonal, human unscaled. The height ratio is estimated once per clip on the reference variant (GUESS: head z minus lowest ankle z)"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz]
+    stage: kinematic
+    unit: pair
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.awd]
+    status: implemented
+  contact_prf1:
+    origin: adapted
+    sources: [{paper: Beyond Mimicry, ref: Table 1}]
+    deviation: "contact is decided on the scenario's contact pairs (wrist-to-torso-box for hug, wrist-to-wrist for handshake), not a fixed pair; PDF section 4.3 does not say which wrist of each agent, so LL+RR (the f1_wrist_pdf default), LR+RL, all four pooled and min-over-four are all reported; micro-averaged over frames; tau 0.2 / 0.35 / 0.5 m; F1 and recall are NaN when there are no contact frames; cells with no contact frames or all frames are marked degenerate"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs]
+    stage: kinematic
+    unit: pair
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.f1, whole_clip.f1_wrist_pdf, whole_clip.f1_wrist_pdf_any_pair]
+    status: implemented
+  contact_prf1_in_window:
+    origin: adapted
+    sources: [{paper: Beyond Mimicry, ref: Table 1}]
+    deviation: "same as contact_prf1, restricted to frames inside the human contact windows; blind to false positives outside the window (an always-touching robot scores about 1.0)"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs, contact_window]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: [in_window.f1]
+    status: implemented
+  task_success:
+    origin: adapted
+    sources: [{paper: Beyond Mimicry, ref: Table 3}]
+    deviation: "evaluated on the robot inside the human contact window; handshake std criterion as written (std of distance over distances already < 0.3 m) can never fail, so a position-std variant is also reported (not claimed to be the paper's); hug 0.45 m is reported to the torso-box surface and to the box centre (source definition unverified); thresholds are REPORTED via the PDF"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs, contact_window]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: [in_window.success]
+    status: implemented
+  hand_gap:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    definition: "alias, resolves per scenario to the WRIST-link hand gap: hug -> hand_gap_wrist_min4_hug, handshake -> hand_gap_wrist_rr_handshake (choose the hand-body variants by selecting them explicitly); neither is a palm point"
+    alias_of: {hug: hand_gap_wrist_min4_hug, handshake: hand_gap_wrist_rr_handshake}
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs, contact_window]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: []
+    status: implemented
+  hand_gap_wrist_min4_hug:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    definition: "hug: wrist-link origin gap (wrist_yaw_link), min over the four wrist pairs, in-window mean; neither is a palm point"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs, contact_window]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: [hand_gap_definitions]
+    status: implemented
+  hand_gap_wrist_rr_handshake:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    definition: "handshake: wrist-link origin gap (wrist_yaw_link), right wrist to right wrist, in-window mean; neither is a palm point"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs, contact_window]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: []
+    status: implemented
+  hand_gap_handbody_min4_hug:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    definition: "hug: hand-body origin gap (rubber_hand), min over the four wrist pairs, in-window mean; neither is a palm point"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs, contact_window, rubber_hand_link]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: []
+    status: implemented
+  hand_gap_handbody_rr_handshake:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    definition: "handshake: hand-body origin gap (rubber_hand), right to right, in-window mean; neither is a palm point"
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs, contact_window, rubber_hand_link]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: []
+    status: implemented
+  wrist_to_torso_box_distance:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs, contact_window]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: [in_window.hand_gap, in_window.hand_gap_torso_center]
+    status: implemented
+  wrist_in_torso_share:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs, contact_window]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: [in_window.wrist_in_torso]
+    status: implemented
+  true_sole_foot_height:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [pkls, mjcf]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: []
+    status: implemented
+  sphere_inter_robot_penetration:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [pkls, mjcf, scenario_pairs]
+    stage: kinematic
+    unit: pair
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.inter_robot_penetration, whole_clip.inter_robot_penetration_detail, whole_clip.inter_robot_penetration_exclusion_sets]
+    status: implemented
+  baseline_f1:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [pkls, mjcf, human_npz, scenario_pairs]
+    stage: kinematic
+    unit: pair
+    scope: whole_clip
+    source_required: reference
+    result_keys: []
+    status: implemented
+  trigger_window_sweeps:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [human_npz, scenario_pairs]
+    stage: kinematic
+    unit: pair
+    scope: in_window
+    source_required: reference
+    result_keys: [window_sensitivity, hug_diagnostics]
+    status: implemented
+  reach_sanity:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [pkls, mjcf, scenario_pairs]
+    stage: kinematic
+    unit: pair
+    scope: whole_clip
+    source_required: reference
+    result_keys: [whole_clip.reach_sanity]
+    status: implemented
+  adapter_observations:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [pkls, mjcf]
+    stage: kinematic
+    unit: per_agent
+    scope: whole_clip
+    source_required: reference
+    result_keys: [observations]
+    status: implemented
+  mpjpe:
+    origin: paper
+    sources: [{paper: GMR, ref: Section D}]
+    deviation: ""
+    verified_against_paper: false
+    needs: [reference_clip, physics_output_clip]
+    stage: physics
+    unit: per_agent
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: not_implemented
+  local_tracking_error:
+    origin: paper
+    sources: [{paper: BeyondMimic, ref: Fig. 8A}]
+    deviation: ""
+    verified_against_paper: false
+    needs: [reference_clip, physics_output_clip]
+    stage: physics
+    unit: per_agent
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: not_implemented
+  global_tracking_error:
+    origin: adapted
+    sources: [{paper: BeyondMimic, ref: Fig. 8A}]
+    deviation: "root position (m) and absolute yaw (rad) error in world coordinates only; raises PinnedRootError for PD runs whose root is pinned to the reference (0 by construction)"
+    verified_against_paper: false
+    needs: [reference_clip, physics_output_clip]
+    stage: physics
+    unit: per_agent
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: implemented
+  large_angle_ratio:
+    origin: adapted
+    sources: [{paper: BeyondMimic, ref: Table 2}]
+    deviation: "fixed 0.5 rad threshold from the PDF, not any MJCF's joint limits; floating base excluded; refuses reference data"
+    verified_against_paper: false
+    needs: [physics_output_clip]
+    stage: physics
+    unit: per_agent
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: implemented
+  fall_rate:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [reference_clip, physics_output_clip]
+    stage: physics
+    unit: per_agent
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: implemented
+  mutual_fall_rate:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [reference_clip, physics_output_clip]
+    stage: physics
+    unit: pair
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: implemented
+  contact_force_symmetry:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [physics_output_clip, contact_forces]
+    stage: physics
+    unit: pair
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: not_implemented
+  contact_force_profile:
+    origin: paper
+    sources: [{paper: Beyond Mimicry, ref: Fig. 4C}]
+    deviation: ""
+    verified_against_paper: false
+    needs: [physics_output_clip, contact_forces]
+    stage: physics
+    unit: per_agent
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: not_implemented
+  terrain_adaptation:
+    origin: paper
+    sources: [{paper: OmniRetarget, ref: Table II}]
+    deviation: ""
+    verified_against_paper: false
+    needs: [physics_output_clip, terrain_data]
+    stage: physics
+    unit: per_agent
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: not_implemented
+  object_displacement_error:
+    origin: custom
+    sources: []
+    inspiration: "none named"
+    deviation: ""
+    verified_against_paper: false
+    needs: [physics_output_clip, object_pose]
+    stage: physics
+    unit: per_agent
+    scope: whole_clip
+    source_required: physics_output
+    result_keys: []
+    status: not_implemented

@@ -1,5 +1,7 @@
 # InteractionBench
 
+> **Work in progress — NOT READY TO MERGE INTO MAIN.** This branch contains the evaluator/results integration. Known bugs, pending upstream imports and remaining verification are listed in [Branch status](docs/evaluator/BRANCH_STATUS.md).
+
 InteractionBench runs multi-actor trials with pluggable controllers, retargeters and simulations.
 
 A setup selects the inputs and plugins. The Environment runs the trial and saves an Outcome with trajectories, measurements, execution status and input provenance. Godot can display poses live or replay them later.
@@ -138,6 +140,19 @@ interactionbench run runs/interaction-graph/salsa.json --run-id salsa-outpost \
 
 Setups and outcomes written by releases before 0.2.0 need the steps in [Setups](docs/setups.md) and [Outcomes](docs/outcomes.md#outcomes-saved-before-020).
 
+## Evaluate and browse results
+
+The evaluator measures saved outcomes against their reference and the human motion they were retargeted from (hand gap, contacts, foot skating and penetration, falls, tracking error, forces and more). It stores its reports beside each outcome and never changes the execution result:
+
+```sh
+python -m pip install 'interactionbench[evaluation]'   # evaluation-web adds the 3D models
+interactionbench evaluate runs/yahmp/runs/walk-turn --config g1-handshake.yaml
+interactionbench run SETUP --run-id ID --evaluate --evaluation-config g1-handshake.yaml
+interactionbench results --runs runs/yahmp/runs --open
+```
+
+`results` serves a local page with every saved run, its evaluations, replays and the evaluator's metrics page (Library, Rules, Viewer, Results). See [evaluating outcomes](docs/evaluation.md#evaluate-an-outcome), [browsing results](docs/evaluation.md#browse-results) and the [evaluator's capabilities](docs/evaluator/capabilities.md).
+
 ## Extend the pipeline
 
 - [Architecture and development](docs/architecture.md): where each step of a trial lives in the code, how plugins are discovered, and how to run the checks
@@ -147,7 +162,7 @@ Setups and outcomes written by releases before 0.2.0 need the steps in [Setups](
 - [Controller, retargeter, and simulation plugins, and the Environment](docs/plugins.md)
 - [Static scenes](docs/scenes.md): independent physical (floor, walls, materials) and visual (rooms, lights) scene plugins, scene bundles chosen with `run --scene`, and the [example scene plugin](examples/scene_plugin/README.md)
 - [Outcome, attempt, and replay formats](docs/outcomes.md)
-- [Evaluation data contract](docs/evaluation.md)
+- [Evaluation data contract, evaluating outcomes and browsing results](docs/evaluation.md), with the [evaluator's capability matrix](docs/evaluator/capabilities.md) and [guide](docs/evaluator/README.md)
 - [Supported integrations and capability limits](docs/scope.md)
 - [Swapping a CoDance partner from a G1 to a human](docs/embodiment-swap.md)
 - [GMR retargeter](integrations/gmr/README.md) and [OmniRetarget retargeter](integrations/omniretarget/README.md)

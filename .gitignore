@@ -43,3 +43,32 @@ GEMINI.md
 .coverage
 .coverage.*
 htmlcov/
+
+# Evaluator (migrated from the evaluator checkout's .gitignore): licensed or derived motion data, result dumps and
+# local outputs are never committed. `evalkit` commands write these relative to the folder they run in.
+/data/
+/results/
+/models/
+/charts/
+site/
+*.npz
+*.pkl
+*.pt
+*.smplx
+SMPLX*/
+smplx/
+**/smplx*/
+**/hs_out/
+*.mp4
+*.sqlite3
+/configs/paths.yaml
+/configs/user/
+/*.txt
+cross.txt
+vgmr.txt
+vomni.txt
+*verify*.txt
+report*.txt
+report.csv
+report.json
+scratch_notes/

@@ -1,0 +1,20 @@
+# Handshake: right wrist <-> right wrist. Every numeric value below is a GUESS unless marked.
+name: handshake
+contact_pairs:
+  - {a: right_wrist, b: right_wrist}
+trigger:                # applied to HUMAN wrist distance
+  tau_m: 0.35           # GUESS (matches the PDF's contact-preservation tau)
+  k_frames: 5           # GUESS (~0.17 s at the 30 fps clip rate; clips are stride-resampled to 29.97)
+  margin_m: 0.05        # GUESS: end trigger is d > tau + margin
+  hysteresis: true
+phases:
+  hold_trim_frac: 0.2   # GUESS: hold = window minus first and last 20%
+success:                # on the ROBOT, in-window. Values from Beyond Mimicry as quoted in the PDF (REPORTED)
+  type: handshake
+  dist_m: 0.3
+  min_frames: 10
+  max_std_m: 0.15
+  std_of: distance      # NOTE: with dist_m 0.3 and max_std_m 0.15 this cannot fail; see README
+metric_scope:
+  whole_clip: [foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, contact_preservation, f1_whole_clip, f1_wrist_pdf, awd, jpe]
+  in_window: [hand_gap, success, f1_in_window]

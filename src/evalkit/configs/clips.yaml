@@ -1,0 +1,9 @@
+# Default clips: clip id -> scenario and optional trigger overrides. `evalkit report` / `evalkit run` read this when
+# --scenario is omitted (an explicit --scenario always wins and applies no overrides).
+# trigger keys: tau_m, k_frames, margin_m, hysteresis, k_end_frames. Empty = the scenario YAML's own values.
+# The overrides are empty on purpose: no tuned value exists for any of these clips (the YAML values are GUESSes).
+clips:
+  "1137": {scenario: hug,       trigger: {}}   # 132 frames
+  "377":  {scenario: handshake, trigger: {}}   # GMR run 141 frames, OmniRetarget run and human 142: see docs/frame_counts.md
+  "2367": {scenario: dance,     trigger: {}}   # ~30 s, 913 frames (untuned stub scenario)
+  "1000": {scenario: reach,     trigger: {}}   # 80 frames

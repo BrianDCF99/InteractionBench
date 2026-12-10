@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interaction evaluation: overview</title>
+<style>
+  :root { --bg:#eef1f5; --fg:#1b2027; --muted:#667180; --card:#ffffff; --line:#dbe0e7; --accent:#2f6fb2; --warn:#a15c00; --bad:#b3372b; --ok:#2f7d4f;
+          --gmr:#E07B54; --omni:#5B8DB8; --human:#4a5260; --shadow:0 1px 3px rgba(20,30,45,.10); }
+  @media (prefers-color-scheme: dark) { :root { --bg:#101317; --fg:#e8ebef; --muted:#97a2af; --card:#1a1f25; --line:#2f3640; --accent:#6aa7e0; --warn:#e0a24a; --bad:#e8786c; --ok:#6cc08b; --human:#b8c0cc; --shadow:0 1px 3px rgba(0,0,0,.5); } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:10px 18px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
+  h1 { font-size:17px; margin:0; } a { color:var(--accent); }
+  .pill { font-size:11px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); color:var(--muted); } .pill.warn { background:var(--warn); border-color:var(--warn); color:#fff; font-weight:600; }
+  nav { display:flex; gap:4px; padding:8px 18px 0; } nav button { font:inherit; padding:6px 16px; border:1px solid var(--line); border-bottom:none; border-radius:8px 8px 0 0; background:var(--bg); color:var(--muted); cursor:pointer; }
+  nav button.on { background:var(--card); color:var(--fg); font-weight:600; }
+  main { padding:14px 18px; max-width:1300px; margin:0 auto; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:0 0 12px; }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:2px; vertical-align:-2px; margin-right:4px; border:1px solid var(--line); }
+  .sw.gmr { background:var(--gmr); } .sw.omni { background:var(--omni); } .sw.human { background:var(--human); }
+  .sw.pd { background:repeating-linear-gradient(45deg,#888 0 2px,#ddd 2px 4px); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(380px, 1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); padding:10px 14px; margin-bottom:14px; min-width:0; }
+  .card h2 { font-size:15px; margin:0 0 4px; } .card h3 { font-size:12px; margin:10px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  .badge { font-size:11px; font-weight:700; padding:1px 8px; border-radius:10px; color:#fff; margin-left:6px; } .badge.ok { background:var(--ok); } .badge.flag { background:var(--warn); } .badge.missing { background:var(--muted); }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; } th, td { padding:3px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; } th { color:var(--muted); font-weight:600; }
+  .files { display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:2px; } .files span { white-space:nowrap; }
+  .y { color:var(--ok); } .n { color:var(--bad); } .muted { color:var(--muted); font-size:12px; }
+  .warnbox { border-left:4px solid var(--warn); padding:6px 10px; background:var(--bg); font-size:12px; margin:8px 0; }
+  button.go { font:inherit; font-size:12px; padding:3px 12px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.go[disabled] { background:var(--bg); color:var(--muted); border-color:var(--line); cursor:not-allowed; }
+  svg { width:100%; height:auto; display:block; } svg text { fill:var(--fg); font:11px system-ui, sans-serif; } svg .m { fill:var(--muted); }
+  video, img.chart { width:100%; max-height:640px; object-fit:contain; background:#0b0e12; border-radius:6px; display:block; } img.chart { background:#fff; }
+  pre { margin:0; padding:10px; border-radius:6px; background:var(--bg); border:1px solid var(--line); overflow:auto; font:12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+  .sel { font:inherit; padding:3px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--fg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Interaction evaluation: overview</h1><span class="pill warn">LOCAL ONLY</span>
+  <span class="muted">Derived from InterHuman: do not host publicly.</span>
+  <span style="margin-left:auto"><a href="index.html">Run viewer</a> &middot; <a href="builder.html">Scenario builder</a></span>
+</header>
+<nav><button id="t_over" class="on">Overview</button><button id="t_det">Clip detail</button><button id="t_live">Live view (not connected)</button></nav>
+<main>
+  <div class="legend" id="legend"><span><i class="sw gmr"></i>GMR</span><span><i class="sw omni"></i>OmniRetarget</span><span><i class="sw human"></i>Human reference</span>
+    <span><i class="sw pd"></i>Hatched = PD simulation, root pinned (fall rate and global tracking error: not applicable, never 0)</span></div>
+  <div id="v_over"></div><div id="v_det" hidden></div><div id="v_live" hidden></div>
+</main>
+<script src="overview_data.js"></script>
+<script>
+"use strict";
+const D = window.OVERVIEW, $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// Method columns, names and colours come from the data (an evaluation set's own methods); the
+// legacy gmr / omni columns keep their colours.
+const METHODS = D.methods || ["gmr", "omni"];
+const COLOR = Object.assign({}, D.colors || {}, { gmr: "var(--gmr)", omni: "var(--omni)", human: "var(--human)" });
+const NAME = Object.assign({ human: "Human" }, D.display);
+const PHYS = D.physics_label || "PD (root pinned)", LEGACY = PHYS === "PD (root pinned)";
+const sw = m => `<i class="sw" style="background:${COLOR[m] || "var(--muted)"}"></i>`;
+const mark = ok => ok ? '<span class="y">&#10003;</span>' : '<span class="n">&#10007;</span>';
+const num = v => { const x = parseFloat(v); return isFinite(x) ? (Math.abs(x) >= 100 ? x.toFixed(0) : x.toPrecision(3)) : esc(v); };
+let sel = Object.keys(D.clips)[0], tab = "over";
+
+function windowText(c) {
+  const k = c.check; if (k.status === "missing") return "no window: " + esc(k.reason);
+  if (!k.windows.length) return k.reach_sanity_pass !== null ? "no window (no-contact scenario)" : "no window found on the human";
+  return k.windows.map(w => `frames ${w.start}&ndash;${w.last} (${w.start_s.toFixed(2)}&ndash;${w.last_s.toFixed(2)} s)`).join("; ");
+}
+function successText(k) {
+  if (k.status === "missing") return "n/a";
+  if (k.reach_sanity_pass !== null) return `reach sanity on the human: ${k.reach_sanity_pass ? "pass" : "FAIL"}`;
+  const s = k.success; if (!s || s.type === "none") return "no success rule";
+  return `${esc(s.type)} rule on the human: ${s.success ? "fires" : "does NOT fire"} (longest run ${s.longest_run_frames} frames, needs ${s.min_frames})`;
+}
+function physicsLine(runs) {   // an evaluation set's physics runs of one method: one line per run (controller and run)
+  if (!runs.length) return `${mark(false)} no physics run`;
+  return runs.map(p => `<div class="files"><span>${mark(p.status === "available")}&nbsp;${esc(p.label)}</span><span class="muted">${esc(p.detail || "")}</span></div>`).join("");
+}
+function fileLine(files) { return '<div class="files">' + Object.entries(files).map(([n, ok]) => `<span>${mark(ok)}&nbsp;${esc(n.replace("pd_scored/", ""))}</span>`).join("") + "</div>"; }
+
+function renderOverview() {
+  let h = '<div class="grid">';
+  for (const [id, c] of Object.entries(D.clips)) {
+    const k = c.check, st = k.status, label = st === "ok" ? "scenario check OK" : st === "flag" ? "scenario check FLAGGED" : "no check";
+    h += `<div class="card"><h2>${esc(c.scenario)} &middot; clip ${esc(id)} <span class="badge ${st}">${label}</span></h2>
+      <div class="muted">${k.status === "missing" ? "" : `${k.n_frames} frames at ${k.fps.toFixed(2)} fps &middot; ${k.tuned ? "" : "untuned stub &middot; "}${esc(k.origin)}`}</div>
+      <div>Window: ${windowText(c)}</div><div>Success: ${successText(k)}</div>
+      ${(k.flags || []).map(f => `<div class="warnbox">${esc(f)}</div>`).join("")}
+      <h3>What exists</h3><table><tr><th></th><th>Kinematic</th><th><i class="sw pd"></i>${esc(PHYS)}</th></tr>`;
+    for (const [m, r] of Object.entries(c.methods)) {
+      h += `<tr><td style="white-space:nowrap">${sw(m)}${esc(r.display)}</td>
+        <td>${mark(r.kinematic.scored)} scored in report${r.kinematic.files ? fileLine(r.kinematic.files) : '<span class="muted">files not checked</span>'}</td>
+        <td>${Array.isArray(r.physics) ? physicsLine(r.physics) : r.pd.files ? `${mark(r.pd.present)} PD run present${fileLine(r.pd.files)}` : '<span class="muted">files not checked</span>'}</td></tr>`;
+    }
+    h += `</table><div class="muted" style="margin-top:6px">Composite video: ${c.composite ? mark(true) + " " + esc(c.composite.n_panels) + " panels" : mark(false) + " none"} &middot; grouped chart: ${mark(!!c.grouped)} &middot; per-frame series: ${mark(!!c.series)}</div>
+      <p><button class="go" data-id="${esc(id)}">Open detail</button></p></div>`;
+  }
+  $("v_over").innerHTML = h + `</div><div class="warnbox">${esc(D.pd_note)}</div><div class="muted">Sources: ${esc(D.sources)}. File marks show existence only; no file was opened.</div>`;
+  $("v_over").querySelectorAll("button.go").forEach(b => b.onclick = () => { sel = b.dataset.id; show("det"); });
+}
+
+/* ---- SVG helpers ---- */
+function axes(W, H, pad, T, fps, ymax, ylab, noY) {
+  let s = ""; const x = f => pad.l + (W - pad.l - pad.r) * f / T, y = v => H - pad.b - (H - pad.t - pad.b) * v / ymax;
+  for (let i = 0; i <= (noY ? -1 : 4); i++) { const v = ymax * i / 4; s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text class="m" x="${pad.l - 4}" y="${y(v) + 4}" text-anchor="end">${v < 10 ? v.toFixed(1) : Math.round(v)}</text>`; }
+  const step = Math.max(1, Math.round(T / fps / 8)); for (let t = 0; t <= T / fps; t += step) s += `<text class="m" x="${x(t * fps)}" y="${H - pad.b + 14}" text-anchor="middle">${t}s</text>`;
+  s += `<text class="m" x="4" y="${pad.t - 8}">${esc(ylab)}</text>`; return { s, x, y };
+}
+function shade(ax, wins, H, pad) { return wins.map(w => `<rect x="${ax.x(w.start)}" y="${pad.t}" width="${Math.max(1, ax.x(w.end_excl) - ax.x(w.start))}" height="${H - pad.t - pad.b}" fill="var(--accent)" opacity=".13"/>`).join(""); }
+// k: clip frames per frame of the series (a run evaluated at another rate than the clip axis, S.fps, is drawn at its own times; 1 for one rate)
+const path = (arr, ax, color, dash, k = 1) => `<path d="${arr.map((v, i) => isFinite(v) ? `${i && isFinite(arr[i - 1]) ? "L" : "M"}${ax.x((i + .5) * k).toFixed(1)},${ax.y(Math.min(v, ax.ymax)).toFixed(1)}` : "").join("")}" fill="none" stroke="${color}" stroke-width="1.8" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
+// rates that agree to a millionth are one rate (a rate written with fewer decimals); a series without its own rate is at the clip's
+const perFrame = (S, r) => (r.fps > 0 && S.fps > 0 && Math.abs(r.fps - S.fps) > 1e-6 * Math.max(1, r.fps, S.fps) ? S.fps / r.fps : 1);
+
+function timeline(c) {
+  const S = c.series, W = 900, H = 120, pad = { l: 40, r: 10, t: 22, b: 22 }, T = S.frames, wins = c.check.windows || [];
+  const ax = axes(W, H, pad, T, S.fps, 1, "human in contact (scenario distance < tau)", true); let s = shade(ax, wins, H, pad);
+  const con = S.human.contact; let a = 0;
+  for (let i = 1; i <= con.length; i++) if (i === con.length || con[i] !== con[a]) { if (con[a]) s += `<rect x="${ax.x(a)}" y="${pad.t + 14}" width="${Math.max(1, ax.x(i) - ax.x(a))}" height="40" fill="var(--human)"/>`; a = i; }
+  return `<svg viewBox="0 0 ${W} ${H}">${ax.s}${s}</svg>`;
+}
+function curves(c) {
+  const S = c.series, W = 900, H = 300, pad = { l: 40, r: 10, t: 22, b: 22 }, T = S.frames, wins = c.check.windows || [];
+  const all = [S.human.gap_cm, ...Object.values(S.runs).map(r => r.gap_cm), ...Object.values(S.physics || {}).map(r => r.gap_cm.filter(v => v !== null))];
+  const raw = Math.max(10, ...all.map(a => Math.max(...a))), ymax = Math.min(160, Math.ceil(raw / 40) * 40), clipped = raw > ymax;
+  const ax = axes(W, H, pad, T, S.fps, ymax, "hand gap (cm)"); ax.ymax = ymax; let s = shade(ax, wins, H, pad);
+  s += path(S.human.gap_cm, ax, COLOR.human, "5 3");
+  for (const [m, r] of Object.entries(S.runs)) s += path(r.gap_cm, ax, COLOR[m], undefined, perFrame(S, r));
+  for (const r of Object.values(S.physics || {})) if (r.gap_cm.length) s += path(r.gap_cm.map(v => v === null ? NaN : v), ax, COLOR[r.method], "1.5 2.5", perFrame(S, r));
+  const tau = c.check.tau_m; if (tau && tau * 100 <= ymax) s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${ax.y(tau * 100)}" y2="${ax.y(tau * 100)}" stroke="var(--warn)" stroke-dasharray="2 3"/><text class="m" x="${W - pad.r}" y="${ax.y(tau * 100) - 3}" text-anchor="end">trigger tau ${tau * 100} cm (human)</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}">${ax.s}${s}</svg>` + (clipped ? `<div class="muted">Values above ${ymax} cm are drawn at the top edge (the human is far apart before the interaction).</div>` : "");
+}
+function metricsTable(g) {
+  const groups = { kinematic: "Kinematic", physics: "PD (root pinned)" }; let h = "";
+  for (const [gk, gl] of Object.entries(groups)) {
+    const rows = g.rows.filter(r => r.group === gk); if (!rows.length) continue;
+    const metrics = [...new Set(rows.map(r => r.metric))];
+    // Columns: the legacy gmr / omni pair for a legacy chart, else every variant the rows have (the set's methods first).
+    const seen = [...new Set(rows.map(r => r.variant))], base = LEGACY ? ["gmr", "omni"] : [];
+    const cols = [...base, ...METHODS.filter(m => seen.includes(m) && !base.includes(m)), ...seen.filter(v => !METHODS.includes(v) && !base.includes(v))];
+    h += `<h3>${gk === "physics" ? '<i class="sw pd"></i>' : ""}${gk === "physics" ? esc(PHYS) : gl}</h3><table><tr><th>metric</th><th>unit</th><th>better</th>${cols.map(m => `<th>${sw(rows.find(r => r.variant === m)?.method || m)}${esc(NAME[m] || rows.find(r => r.variant === m)?.variant_label || m)}</th>`).join("")}</tr>`;
+    for (const k of metrics) {
+      const r0 = rows.find(r => r.metric === k), cell = m => { const r = rows.find(x => x.metric === k && x.variant === m); return r ? (r.degenerate === "1" ? "degenerate" : num(r.value)) : "&ndash;"; };
+      h += `<tr><td>${esc(r0.metric_label)} <span class="muted">${esc(k)}</span></td><td>${esc(r0.unit)}</td><td>${esc(r0.better)}</td>${cols.map(m => `<td>${cell(m)}</td>`).join("")}</tr>`;
+    }
+    h += "</table>";
+  }
+  return h + `<div class="muted">Values copied from ${esc(g.source)}.</div>`;
+}
+function renderDetail() {
+  const c = D.clips[sel], opts = Object.keys(D.clips).map(i => `<option ${i === sel ? "selected" : ""}>${esc(i)}</option>`).join("");
+  let h = `<div class="card"><h2>Clip <select class="sel" id="clipsel">${opts}</select> &middot; ${esc(c.scenario)} <span class="badge ${c.check.status}">${c.check.status === "ok" ? "scenario check OK" : c.check.status === "flag" ? "scenario check FLAGGED" : "no check"}</span></h2>
+    <div>Window: ${windowText(c)}</div><div>Success: ${successText(c.check)}</div>${(c.check.flags || []).map(f => `<div class="warnbox">${esc(f)}</div>`).join("")}</div>`;
+  if (c.series) {
+    h += `<div class="card"><h2>Human timeline</h2>${timeline(c)}<div class="muted">Shaded = contact window found on the human. Dark = frames where the human scenario distance is below tau.</div></div>
+      <div class="card"><h2>Hand gap over time</h2>${curves(c)}
+      <div class="legend" style="margin:6px 0"><span><i class="sw human"></i>Human (dashed)</span>${Object.keys(c.series.runs).map(m => `<span>${sw(m)}${esc(NAME[m] || m)} (kinematic)</span>`).join("")}${Object.values(c.series.physics || {}).map(r => `<span>${sw(r.method)}${esc(r.label)} (dotted)</span>`).join("")}</div>
+      <div class="muted">${esc(c.series.gap_definition || "")}</div>
+      ${c.series.physics ? `<div class="muted">${esc(D.pd_note)}</div>` : `<div class="warnbox">PD runs have no curve here: ${esc(D.pd_note)}</div>`}</div>`;
+  } else h += `<div class="card"><h2>Hand gap over time</h2>Missing: this clip has no report in the exported manifest, so no per-frame series was exported.</div>`;
+  h += `<div class="card"><h2>Key metrics</h2>` + (c.grouped ? `${c.grouped.images.png ? `<img class="chart" src="${esc(c.grouped.images.png)}" alt="grouped metric chart">` : ""}${metricsTable(c.grouped)}` : "Missing: no grouped chart CSV was found for this clip.") + "</div>";
+  h += `<div class="card"><h2>Composite video</h2>` + (c.composite ? `<video controls preload="metadata" src="${esc(c.composite.video)}"></video><div class="muted">${c.composite.n_panels}-panel video (${c.composite.columns} columns): ${c.composite.panels.map(p => esc(p.label)).join("; ")}.</div>` : "Missing: no composite video found for this clip.") + "</div>";
+  $("v_det").innerHTML = h; $("clipsel").onchange = e => { sel = e.target.value; renderDetail(); renderLive(); };
+}
+function renderLive() {
+  if (D.live) {   // an evaluation set: what the live and replay views of its runs are, and where
+    $("v_live").innerHTML = `<div class="card"><h2>Live and saved runs</h2><p>${esc(D.live.note)}</p>${(D.live.links || []).map(l => `<p><a href="${esc(l.href)}">${esc(l.label)}</a></p>`).join("")}</div>`;
+    return;
+  }
+  const c = D.clips[sel], w = (c.check.windows || [])[0], fps = c.check.fps;
+  const payload = w ? { clip_id: sel, start_ns: Math.round(w.start / fps * 1e9), end_ns: Math.round(w.end_excl / fps * 1e9) } : null;
+  $("v_live").innerHTML = `<div class="card"><h2>Live view <span class="badge missing">NOT CONNECTED</span></h2>
+    <p>This tab would hand the selected clip and its contact window to the live 3D viewer. Nothing is sent: no adapter exists yet.</p>
+    <div class="muted">What the web view would send for clip ${esc(sel)} (preview only, computed from the window above):</div>
+    <pre>${payload ? esc(JSON.stringify(payload, null, 2)) : "(this clip has no window to send)"}</pre>
+    <p><button class="go" disabled>Open in live viewer (not connected)</button></p>
+    <div class="warnbox">Open question: how clip time maps to the viewer's recording time (offset, rate). See docs/live_view_contract.md in the repository.</div></div>`;
+}
+function renderLegend() {
+  if (LEGACY) {   // legacy data: the static gmr / omni legend, with any other scored method added
+    const extra = METHODS.filter(m => m !== "gmr" && m !== "omni").map(m => `<span>${sw(m)}${esc(NAME[m] || m)}</span>`).join("");
+    if (extra) $("legend").querySelector("span:nth-child(2)").insertAdjacentHTML("afterend", extra);
+    return;
+  }
+  $("legend").innerHTML = METHODS.map(m => `<span>${sw(m)}${esc(NAME[m] || m)}</span>`).join("") + '<span><i class="sw human"></i>Human reference</span>' + `<span><i class="sw pd"></i>${esc(PHYS)}: ${esc(D.pd_note)}</span>`;
+  if (D.live) $("t_live").textContent = "Live and saved runs";
+}
+function show(t) { tab = t; for (const k of ["over", "det", "live"]) { $("v_" + k).hidden = k !== t; $("t_" + (k === "det" ? "det" : k)).classList.toggle("on", k === t); } if (t === "det") renderDetail(); if (t === "live") renderLive(); }
+$("t_over").onclick = () => show("over"); $("t_det").onclick = () => show("det"); $("t_live").onclick = () => show("live");
+renderLegend(); renderOverview();
+{ const m = /^#(det|live)=(\w+)$/.exec(location.hash); if (m && D.clips[m[2]]) { sel = m[2]; show(m[1]); } else show("over"); }   // deep link: overview.html#det=377
+</script>
+</body>
+</html>

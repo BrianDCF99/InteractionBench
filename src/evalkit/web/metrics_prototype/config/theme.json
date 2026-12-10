@@ -1,0 +1,9 @@
+{
+  "colors": {"gmr": "#D85A30", "omni": "#378ADD", "other": "#6b7280"},
+  "names": {"gmr": "GMR", "omni": "OmniRetarget"},
+  "mutedOpacity": 0.55,
+  "speeds": [0.5, 1],
+  "warnKindMax": 72,
+  "tag": "Kinematic replay, no contact",
+  "licence": "InterHuman, non-commercial. Licence unverified: keep this file local."
+}

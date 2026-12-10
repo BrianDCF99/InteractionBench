@@ -1,0 +1,12 @@
+# Dance: UNTUNED STUB. Hand-hand or hand-waist contact; every value is a placeholder.
+name: dance
+tuned: false
+contact_pairs:
+  - {a: right_wrist, b: left_wrist, symmetric: true}   # hand-hand
+  - {a: right_wrist, b: pelvis, symmetric: true}       # hand-waist (pelvis stands in for waist)
+trigger: {tau_m: 0.35, k_frames: 5, margin_m: 0.05, hysteresis: true}   # GUESS, untuned
+phases: {hold_trim_frac: 0.2}
+success: {type: none}
+metric_scope:
+  whole_clip: [foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, contact_preservation, f1_whole_clip, f1_wrist_pdf, awd, jpe]
+  in_window: [hand_gap, f1_in_window]

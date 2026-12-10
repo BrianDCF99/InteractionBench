@@ -1,0 +1,10 @@
+# The Library page lists these interaction types. Rules live in evalkit/scenarios/<id>.yaml; configs/clips.yaml says which clip uses which scenario.
+# "Metrics it measures" is the type's headline list in web/metrics_prototype/config/metrics.json (same rows as the Charts tab).
+default_types:
+  - {id: handshake, name: Handshake, also_known_as: [shake hands, greeting handshake]}   # also_known_as: wording from the mockup (REPORTED, not checked)
+  - {id: hug,       name: Hug}
+  - {id: high_five, name: High-five, stub: true}   # in the mockup, but no scenario file yet: shown with "No clips yet" and no metrics. Delete this line to drop it.
+  - {id: dance,     name: Dance}
+  - {id: reach,     name: Reach}
+# Your own types are not stored here: the Library page writes them to configs/user/ (gitignored), so this file stays as shipped.
+clip_source: InterHuman       # REPORTED: every clip id in configs/clips.yaml is an InterHuman clip

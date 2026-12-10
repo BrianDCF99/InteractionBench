@@ -1,0 +1,61 @@
+{
+  "headline": {
+    "handshake": ["awd", "hand_gap_wrist_rr_handshake", "contact_preservation", "sphere_inter_robot_penetration", "foot_penetration_max_depth", "foot_skating_duration"],
+    "hug": ["awd", "hand_gap_wrist_rr_handshake", "contact_preservation", "sphere_inter_robot_penetration", "foot_penetration_max_depth", "foot_skating_duration", "wrist_in_torso_share", "hand_gap_wrist_min4_hug", "hand_gap_handbody_min4_hug"],
+    "dance": ["awd", "hand_gap", "contact_preservation", "sphere_inter_robot_penetration", "foot_penetration_max_depth", "foot_skating_duration", "jerk", "jpe"],
+    "reach": ["sphere_inter_robot_penetration", "foot_penetration_max_depth", "foot_skating_duration", "jerk", "contact_prf1"]
+  },
+  "curveKeys": ["hand_gap_wrist_rr_handshake"],
+  "presetNote": "starting values, not recommendations",
+  "wristParts": ["right wrist", "left wrist", "either wrist"],
+  "tasks": [["reference", "Stay close to the reference", "recommended"], ["limit", "Stay within a fixed limit", "a number in cm, advanced"], ["none", "No success task", "advanced"]],
+  "parts": ["right wrist", "left wrist", "either wrist", "pelvis", "torso surface"],
+  "partFrom": {
+    "right_wrist": "right wrist",
+    "left_wrist": "left wrist",
+    "either_wrist": "either wrist",
+    "pelvis": "pelvis",
+    "torso": "torso surface"
+  },
+  "tolerances": [["Strict", 0.1], ["Standard", 0.25], ["Lenient", 0.5]],
+  "shares": [60, 70, 80, 90],
+    "fps": 29.97,
+  "leniencyCm": [0, 5, 10],
+  "leniencyNames": ["Strict", "Medium", "Lenient"],
+  "bank": {
+    "groups": [["matches_human", "Matches the human"], ["contact_cost", "Contact cost"], ["motion_quality", "Motion quality"], ["physical", "Physical (physics runs only)"]],
+    "physics": ["Tracking error", "Contact force"],
+    "metrics": [
+      {"scope": "awd", "key": "awd", "group": "matches_human", "aliases": ["average workspace distance", "awd", "workspace distance"]},
+      {"scope": "jpe", "key": "jpe", "group": "matches_human", "aliases": ["joint position error", "jpe", "mpjpe"]},
+      {"scope": "hand_gap", "key": "hand_gap", "group": "matches_human", "aliases": ["hand gap", "wrist distance", "wrist dist"]},
+      {"scope": "contact_preservation", "key": "contact_preservation", "group": "matches_human", "aliases": ["contact preserved", "contact preservation"]},
+      {"scope": "f1_whole_clip", "key": "contact_prf1", "group": "matches_human", "aliases": ["contact f1", "contact prf1"]},
+      {"scope": "inter_robot_penetration", "key": "sphere_inter_robot_penetration", "group": "contact_cost", "aliases": ["robot overlap", "interpenetration", "inter robot penetration"]},
+      {"scope": "foot_skating", "key": "foot_skating_duration", "group": "motion_quality", "aliases": ["foot skating", "foot skate", "foot sliding"]},
+      {"scope": "foot_floor_penetration", "key": "foot_penetration_max_depth", "group": "motion_quality", "aliases": ["sole below floor", "floor penetration", "foot penetration"]},
+      {"scope": "jerk", "key": "jerk", "group": "motion_quality", "aliases": ["jerk", "smoothness"]}
+    ]
+  },
+  "questions": {
+    "awd": "How far is the robot, on average, from the human reference?",
+    "jpe": "How far are the robot's joints from the human's joints?",
+    "contact_preservation": "Does the robot touch when the human touches?",
+    "contact_prf1": "Does contact start and stop when the human's does (whole clip)?",
+    "contact_prf1_in_window": "Does contact start and stop when the human's does (inside the window)?",
+    "hand_gap_wrist_rr_handshake": "How far apart are the wrists inside the window?",
+    "hand_gap_handbody_rr_handshake": "How far apart are the hands inside the window?",
+    "hand_gap_wrist_min4_hug": "How close do the wrists get to the partner's body in a hug?",
+    "hand_gap_handbody_min4_hug": "How close do the hands get to the partner's body in a hug?",
+    "wrist_to_torso_box_distance": "How far is the contact point from the partner's torso?",
+    "wrist_in_torso_share": "How often does a wrist end up inside the other body?",
+    "sphere_inter_robot_penetration": "How much do the two robots overlap?",
+    "foot_skating_duration": "For how much of the time do the feet skate?",
+    "foot_skating_max_velocity": "How fast do the feet skate at worst?",
+    "foot_penetration_duration": "For how much of the time are the soles below the floor?",
+    "foot_penetration_max_depth": "How far below the floor do the soles go at worst?",
+    "penetration_duration_tol_1cm": "For how much of the time are the soles below the floor, with a small allowance?",
+    "foot_sliding_holosoma_style": "How often do planted feet slide?",
+    "jerk": "How smooth is the motion?"
+  }
+}

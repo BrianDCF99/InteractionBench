@@ -19,10 +19,35 @@ live = ["websockets==17.4"]
 visuals = ["trimesh>=4.8.3,<5"]
 # Structural ONNX model capture (interactionbench.onnx_capture) for plugins running ONNX policies.
 onnx = ["onnx>=1.17,<2"]
-test = ["pytest==9.2.0", "ruff==0.17.3", "mypy==2.4.1", "onnx>=1.17,<2", "onnxruntime>=1.24.3,<2"]
+# The evaluator without simulation: every `evalkit` command (forward kinematics reports that it needs MuJoCo),
+# `interactionbench metrics`, the page builders and charts, `interactionbench results` for saved evaluations, and
+# serving a page that is already built (`evalkit-tool ib-demo serve`).
+evaluation-core = ["pyyaml>=6,<7", "matplotlib>=3.8,<4"]
+# The evaluator: `interactionbench evaluate`, `run --evaluate`, the results server's evaluation jobs, MuJoCo
+# forward kinematics of saved configurations and rendered frames (Pillow).
+evaluation = ["pyyaml>=6,<7", "matplotlib>=3.8,<4", "mujoco==3.17.0", "pillow>=10"]
+# Browser 3D replay and the offline viewer builds: GLB export of model meshes (trimesh, with scipy for its normals).
+evaluation-web = ["pyyaml>=6,<7", "matplotlib>=3.8,<4", "mujoco==3.17.0", "pillow>=10", "trimesh>=4.8.3,<5", "scipy>=1.10"]
+# Labelled video composites (evalkit.tools.make_composites2) use an ffmpeg executable from imageio-ffmpeg.
+evaluation-video = ["pillow>=10", "imageio-ffmpeg>=0.5"]
+test = [
+    "pytest==9.2.0",
+    "ruff==0.17.3",
+    "mypy==2.4.1",
+    "onnx>=1.17,<2",
+    "onnxruntime>=1.24.3,<2",
+    "pyyaml>=6,<7",
+    "matplotlib>=3.8,<4",
+    "pillow>=10",
+    "scipy>=1.10",
+    "imageio-ffmpeg>=0.5",
+    "types-PyYAML>=6",
+]
 
 [project.scripts]
 interactionbench = "interactionbench.cli:main"
+evalkit = "evalkit.entry:main"
+evalkit-tool = "evalkit.entry:tool"
 
 # Built-in static scene providers use the same discovery as third-party scene plugins.
 [project.entry-points."interactionbench.physical_scenes"]
@@ -34,6 +59,38 @@ file = "interactionbench.scenes:visual_file"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# Resources are read from the installed package, never from a source checkout.
+[tool.setuptools.package-data]
+interactionbench = [
+    "godot/project.godot",
+    "godot/*.gd",
+    "godot/*.tscn",
+    "evaluation/web_runtime/*.patch",
+    "evaluation/web/*.html",
+    "evaluation/web/*.js",
+    "evaluation/web/*.css",
+    "evaluation/examples/*.yaml",
+    "evaluation/examples/*.json",
+]
+evalkit = [
+    "configs/*.yaml",
+    "configs/robots/*.yaml",
+    "tools/*.sh",
+    "third_party/ib_viewer/LICENSE",
+    "third_party/ib_viewer/NOTICE.md",
+    "third_party/ib_viewer/viewer.patch",
+]
+"evalkit.scenarios" = ["*.yaml", "*.json"]
+"evalkit.web" = [
+    "*.html",
+    "*.js",
+    "metrics_prototype/*.html",
+    "metrics_prototype/css/*.css",
+    "metrics_prototype/js/*.js",
+    "metrics_prototype/config/*.json",
+    "presets/*.json",
+]
 
 [tool.ruff]
 target-version = "py312"

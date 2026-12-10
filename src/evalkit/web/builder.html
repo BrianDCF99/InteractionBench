@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenario builder</title>
+<style>
+  :root { --bg:#eef1f5; --fg:#1b2027; --muted:#667180; --card:#ffffff; --line:#dbe0e7; --accent:#2f6fb2; --warn:#a15c00; --bad:#b3372b; --ok:#2f7d4f; --shadow:0 1px 3px rgba(20,30,45,.10); }
+  @media (prefers-color-scheme: dark) { :root { --bg:#101317; --fg:#e8ebef; --muted:#97a2af; --card:#1a1f25; --line:#2f3640; --accent:#6aa7e0; --warn:#e0a24a; --bad:#e8786c; --ok:#6cc08b; --shadow:0 1px 3px rgba(0,0,0,.5); } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:10px 18px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
+  h1 { font-size:17px; margin:0; } header a { color:var(--accent); font-size:13px; }
+  .pill { font-size:11px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .pill.warn { background:var(--warn); border-color:var(--warn); color:#fff; font-weight:600; }
+  main { display:grid; grid-template-columns:minmax(320px, 440px) 1fr; gap:14px; padding:14px 18px; max-width:1400px; margin:0 auto; align-items:start; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+  main > div { min-width:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); padding:10px 14px; margin-bottom:14px; }
+  .card h2 { font-size:12px; margin:0 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  label { display:block; margin:8px 0 2px; font-size:12px; color:var(--muted); }
+  input[type=text], input[type=number], select, textarea { width:100%; font:inherit; padding:4px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--fg); }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .chk { display:flex; gap:6px; align-items:center; margin:4px 0; color:var(--fg); font-size:13px; }
+  .chk input { width:auto; }
+  button { font:inherit; font-size:13px; padding:4px 12px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  pre { margin:0; padding:10px; border-radius:6px; background:var(--bg); border:1px solid var(--line); overflow:auto; font:12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; }
+  .errs { color:var(--bad); margin:6px 0; } .errs div::before { content:"\2717  "; }
+  .sentence { font-size:15px; padding:8px 10px; border-left:4px solid var(--accent); background:var(--bg); border-radius:4px; }
+  .muted { color:var(--muted); font-size:12px; } .warnbox { border-left:4px solid var(--warn); padding:6px 10px; background:var(--bg); font-size:12px; margin:8px 0; }
+  .bar { height:16px; position:relative; background:var(--line); border-radius:3px; margin:6px 0 2px; } .bar i { position:absolute; top:0; height:100%; background:var(--accent); opacity:.85; }
+  .pass { color:var(--ok); font-weight:600; } .fail { color:var(--bad); font-weight:600; }
+  .slot { border:2px dashed var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Scenario builder</h1><span class="pill warn">LOCAL ONLY</span><span class="pill">untuned: every number is your choice, not a paper's</span>
+  <span class="muted">Not for public hosting: previews use data derived from InterHuman.</span>
+</header>
+<main>
+<div>
+  <section class="card"><h2>1. Interaction</h2>
+    <label for="interaction">Type (loads preset numbers; you can change all of them)</label><select id="interaction"></select>
+    <label for="name">Scenario name (lowercase, digits, _)</label><input id="name" type="text" value="my_scenario">
+    <label for="pair">Contact pair</label><select id="pair"></select>
+  </section>
+  <section class="card"><h2>2. When is the interaction happening?</h2>
+    <div class="muted">Measured on the HUMAN pair distance. The window starts after the human is this close for N consecutive frames.</div>
+    <div class="row"><div><label for="tcm">Trigger distance (cm)</label><input id="tcm" type="number" step="0.5"></div>
+    <div><label for="tn">Minimum frames</label><input id="tn" type="number" step="1"></div></div>
+  </section>
+  <section class="card"><h2>3. Success rule (on the robot, inside the window)</h2>
+    <label class="chk"><input id="use_success" type="checkbox"> use a distance-and-duration success rule</label>
+    <div id="succ_fields"><div class="row"><div><label for="scm">Within (cm)</label><input id="scm" type="number" step="0.5"></div>
+    <div><label for="sn">For at least N consecutive frames</label><input id="sn" type="number" step="1"></div></div>
+    <div class="row"><div><label for="spairs">Pairs</label><select id="spairs"></select></div><div><label for="sagents">People</label><select id="sagents"></select></div></div></div>
+    <div id="reach_fields" hidden><label for="fcm">Reach: forbidden distance (cm)</label><input id="fcm" type="number" step="0.5"></div>
+  </section>
+  <section class="card"><h2>4. Forbidden pairs (optional)</h2>
+    <div id="forb"></div>
+    <div class="warnbox">Written to the YAML <code>sanity:</code> block. Today only <b>reach</b> scenarios evaluate them; for other types they are recorded, not checked.</div>
+  </section>
+</div>
+<div>
+  <section class="card"><h2>In plain words</h2><div id="sentence" class="sentence"></div><div id="errs" class="errs"></div></section>
+  <section class="card"><h2>YAML preview <span class="muted">(same text <code>evalkit new-scenario</code> writes)</span></h2>
+    <pre id="yaml"></pre>
+    <p><button id="copy" class="primary">Copy YAML</button> <button id="copyj">Copy choices.json</button> <span id="copied" class="muted"></span></p>
+    <div class="muted">To write the file and try it on the human clips:</div>
+    <pre id="cmd"></pre>
+  </section>
+  <section class="card"><h2>Built-in <span id="ptype"></span> preset on the human clip</h2><div id="preset"></div></section>
+  <section class="card"><h2>Check your edited values</h2>
+    <div class="muted">Needs <code>python -m evalkit serve</code> (127.0.0.1 only) and the converted clips. A plain static page cannot run the check.</div>
+    <p><label for="vclip" style="display:inline">Clip</label> <input id="vclip" type="text" value="377" style="width:90px"> <button id="validate">Check on human clip</button></p>
+    <div id="vout" class="muted">Not connected.</div>
+  </section>
+  <section class="card slot"><h2>Model-drafted scenario &mdash; NOT CONNECTED</h2>
+    <div class="muted">Planned flow: a vision model describes the clip, a language model drafts a choices JSON from that description, a person reviews it here.
+    No model is called by this page or by evalkit. Paste a drafted choices.json below to load it into the form for review; it goes through the same validation as hand-entered values.</div>
+    <!-- PLUG-IN POINT: a future drafting service would return a choices object ({name, interaction, contact_pair, trigger_cm, trigger_min_frames, success, forbidden_pairs})
+         and call loadChoices(obj, "model draft"). Nothing else in the page needs to change. -->
+    <textarea id="draft" rows="5" placeholder='{"name":"draft_hug","interaction":"hug","trigger_cm":30,"trigger_min_frames":5,"success":{"cm":45,"min_frames":3}}'></textarea>
+    <p><button id="loaddraft">Load into form for review</button> <span id="draftmsg" class="muted"></span></p>
+  </section>
+</div>
+</main>
+<script src="builder_spec.js"></script>
+<script src="builder_presets.js"></script>
+<script src="builder_core.js"></script>
+<script>
+"use strict";
+const SPEC = window.BUILDER_SPEC, PRE = window.BUILDER_PRESETS || {}, B = window.BuilderCore, $ = id => document.getElementById(id);
+const fill = (sel, items) => { sel.innerHTML = ""; for (const [v, t] of items) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); } };
+fill($("interaction"), Object.entries(SPEC.interactions).map(([k, v]) => [k, v.title]));
+fill($("pair"), Object.entries(SPEC.pairs).map(([k, v]) => [k, v.label]));
+fill($("spairs"), SPEC.enums.any_all.map(v => [v, v === "any" ? "any pair" : "every pair"]));
+fill($("sagents"), SPEC.enums.any_all.map(v => [v, v === "any" ? "either person" : "both people"]));
+for (const [k, v] of Object.entries(SPEC.pairs)) { const l = document.createElement("label"); l.className = "chk"; l.innerHTML = `<input type="checkbox" value="${k}"> <span></span>`; l.querySelector("span").textContent = v.label; $("forb").appendChild(l); }
+
+function applyPreset(kind) {
+  const d = SPEC.interactions[kind].defaults;
+  $("pair").value = SPEC.interactions[kind].default_pair; $("tcm").value = d.trigger_cm; $("tn").value = d.trigger_min_frames;
+  $("use_success").checked = kind !== "reach" && d.success_cm !== undefined; $("scm").value = d.success_cm ?? 20; $("sn").value = d.success_min_frames ?? 5;
+  $("spairs").value = "any"; $("sagents").value = "any"; $("fcm").value = d.forbidden_cm ?? 20;
+  $("forb").querySelectorAll("input").forEach(c => c.checked = false);
+}
+function choices() {
+  const kind = $("interaction").value, c = { name: $("name").value, interaction: kind, contact_pair: $("pair").value,
+    trigger_cm: parseFloat($("tcm").value), trigger_min_frames: parseFloat($("tn").value),
+    forbidden_pairs: [...$("forb").querySelectorAll("input:checked")].map(i => i.value) };
+  if (kind === "reach") c.forbidden_cm = parseFloat($("fcm").value);
+  else c.success = $("use_success").checked ? { cm: parseFloat($("scm").value), min_frames: parseFloat($("sn").value), pairs: $("spairs").value, agents: $("sagents").value } : null;
+  return c;
+}
+function loadChoices(c, why) {
+  const kind = c.interaction in SPEC.interactions ? c.interaction : "custom"; $("interaction").value = kind; applyPreset(kind);
+  if (c.name !== undefined) $("name").value = c.name; if (c.contact_pair in SPEC.pairs) $("pair").value = c.contact_pair;
+  if (c.trigger_cm !== undefined) $("tcm").value = c.trigger_cm; if (c.trigger_min_frames !== undefined) $("tn").value = c.trigger_min_frames;
+  if (c.success) { $("use_success").checked = true; $("scm").value = c.success.cm; $("sn").value = c.success.min_frames; $("spairs").value = c.success.pairs || "any"; $("sagents").value = c.success.agents || "any"; }
+  else if (kind !== "reach") $("use_success").checked = false;
+  if (c.forbidden_cm !== undefined) $("fcm").value = c.forbidden_cm;
+  $("forb").querySelectorAll("input").forEach(i => i.checked = (c.forbidden_pairs || []).includes(i.value));
+  update(); return why;
+}
+function renderPreset(kind) {
+  $("ptype").textContent = kind; const p = PRE[kind], el = $("preset");
+  if (!p) { el.innerHTML = '<span class="muted">No built-in preset or human-clip result for this type (custom has none, or the converted clip was not available at export).</span>'; return; }
+  const T = p.n_frames, fps = p.fps, s = p.success || {}, wins = p.windows || [];
+  let h = `<div class="muted">Clip ${p.clip}, built-in <b>${p.scenario}</b> scenario${p.tuned ? "" : " (untuned stub)"}, ${T} frames at ${fps.toFixed ? fps.toFixed(2) : fps} fps. ${p.source}.</div>`;
+  if (wins.length) {
+    h += `<div class="bar">${wins.map(w => `<i style="left:${100 * w.start / T}%;width:${100 * w.frames / T}%"></i>`).join("")}</div>`;
+    h += wins.map(w => `<div>Window: frames ${w.start}&ndash;${w.last} (${w.start_s.toFixed(2)}&ndash;${w.last_s.toFixed(2)} s), ${w.frames} frames</div>`).join("");
+  } else if (p.sanity_human) h += `<div>Reach sanity on the human: <span class="${p.sanity_human.pass ? "pass" : "fail"}">${p.sanity_human.pass ? "pass" : "FAIL"}</span> (${p.sanity_human.n_robot_contact_frames} forbidden-pair frames of ${p.sanity_human.n_frames})</div>`;
+  else h += "<div>No window found on the human.</div>";
+  h += `<div>Trigger: ${p.trigger}</div>`;
+  if (s.type && s.type !== "none") h += `<div>Success rule (${s.type}) on the human: <span class="${s.success ? "pass" : "fail"}">${s.success ? "fires" : "does NOT fire"}</span>, longest run ${s.longest_run_frames} frames, needs ${s.min_frames}</div>`;
+  if ((p.flags || []).length) h += `<div class="warnbox">${p.flags.map(f => f.replace(/</g, "&lt;")).join("<br>")}</div>`;
+  el.innerHTML = h;
+}
+let last = {ok:false};
+function update() {
+  const kind = $("interaction").value, c = choices(), r = B.build(SPEC, c); last = {c, r};
+  $("succ_fields").hidden = kind === "reach"; $("use_success").parentElement.hidden = kind === "reach"; $("reach_fields").hidden = kind !== "reach";
+  $("succ_fields").style.opacity = $("use_success").checked ? 1 : .4;
+  $("errs").innerHTML = r.errors.map(e => `<div></div>`).join(""); [...$("errs").children].forEach((d, i) => d.textContent = r.errors[i]);
+  $("sentence").textContent = r.ok ? r.sentence : "Fix the problems below to see the sentence.";
+  $("yaml").textContent = r.ok ? r.yaml : "(no YAML until the choices are valid)";
+  $("cmd").textContent = `# save the choices as choices.json (button above), then:\npython -m evalkit new-scenario --from choices.json --out ${c.name || "my_scenario"}.yaml\npython -m evalkit check-scenarios --clips 377,1137 --scenario ${c.name || "my_scenario"}.yaml`;
+  renderPreset(kind);
+}
+const copy = async (text, what) => { try { await navigator.clipboard.writeText(text); $("copied").textContent = what + " copied"; } catch (e) { $("copied").textContent = "copy blocked by the browser: select the text and copy it by hand"; } };
+$("copy").onclick = () => last.r.ok ? copy(last.r.yaml, "YAML") : ($("copied").textContent = "nothing to copy: fix the problems first");
+$("copyj").onclick = () => copy(JSON.stringify(last.c, null, 2), "choices.json");
+$("interaction").onchange = () => { applyPreset($("interaction").value); update(); };
+document.querySelectorAll("input, select").forEach(e => { if (e.id !== "interaction") e.addEventListener("input", update); });
+$("loaddraft").onclick = () => { try { loadChoices(JSON.parse($("draft").value), "model draft"); $("draftmsg").textContent = "Loaded. Review every value; nothing was checked against the clip yet."; } catch (e) { $("draftmsg").textContent = "Not valid JSON: " + e.message; } };
+$("validate").onclick = async () => {
+  if (!last.r.ok) { $("vout").textContent = "Fix the problems first."; return; }
+  $("vout").textContent = "Checking...";
+  try {
+    const resp = await fetch("/api/validate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ choices: last.c, clip: $("vclip").value }) });
+    const j = await resp.json();
+    if (!resp.ok) { $("vout").textContent = "Server said: " + (j.error || resp.status); return; }
+    const w = j.windows.map(x => `frames ${x.start}-${x.last}`).join("; ") || "none", s = j.success;
+    $("vout").textContent = `Clip ${j.clip}: window ${w}; trigger ${j.trigger}; success ${s.type === "none" ? "n/a" : (s.success ? "fires" : "does NOT fire") + ` (longest run ${s.longest_run_frames} frames)`}${j.flags.length ? "; flags: " + j.flags.join(" | ") : ""}`;
+  } catch (e) { $("vout").textContent = "Not connected (static page). Run: python -m evalkit serve --site <site folder>"; }
+};
+applyPreset("handshake"); $("interaction").value = "handshake"; applyPreset("handshake"); update();
+</script>
+</body>
+</html>

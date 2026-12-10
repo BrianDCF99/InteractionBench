@@ -1,0 +1,8 @@
+# What a viewer on the Viewer page can be set to.
+methods: [gmr, omni]   # only these two for now (the run folders on disk also hold gmr_partner, omni_partner, omni_shifted_12cm; they are not offered)
+modes:
+  - {id: kinematic, name: Kinematic replay}
+  - {id: physics, name: Physics (PD), available: false}   # no physics results exist yet (the metric registry: physics metrics are not part of `evalkit report`)
+policies:
+  none: No policy (kinematic replay)
+  examples: [Policy 1, Policy 2, Policy 3]                # EXAMPLE names from the mockup: no policy list exists in the repo or in ~/isaac/holosoma

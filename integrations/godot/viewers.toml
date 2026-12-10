@@ -1,17 +1,17 @@
 [viewers.godot]
-argv = ["godot", "--path", "{registry_dir}", "--", "--source", "{source}"]
+argv = ["godot", "--path", "{godot_project}", "--", "--source", "{source}"]
 
 [viewers.salsa]
-argv = ["godot", "--path", "{registry_dir}", "--", "--source", "{source}", "--geometry-file", "{registry_dir}/../../runs/interaction-graph/visuals.json"]
+argv = ["godot", "--path", "{godot_project}", "--", "--source", "{source}", "--geometry-file", "{registry_dir}/../../runs/interaction-graph/visuals.json"]
 
 [viewers.codance]
-argv = ["godot", "--path", "{registry_dir}", "--", "--source", "{source}", "--g1-glb", "{registry_dir}/../../runs/codance-waltz/g1.glb"]
+argv = ["godot", "--path", "{godot_project}", "--", "--source", "{source}", "--g1-glb", "{registry_dir}/../../runs/codance-waltz/g1.glb"]
 
 [viewers.yahmp]
-argv = ["godot", "--path", "{registry_dir}", "--", "--source", "{source}", "--g1-glb", "{registry_dir}/../../runs/yahmp/g1.glb"]
+argv = ["godot", "--path", "{godot_project}", "--", "--source", "{source}", "--g1-glb", "{registry_dir}/../../runs/yahmp/g1.glb"]
 
 [viewers.codance-human]
-argv = ["godot", "--path", "{registry_dir}", "--", "--source", "{source}", "--actor-glb", "robot={registry_dir}/../../runs/codance-human-partner/g1.glb", "--actor-avatar", "partner={registry_dir}/../../runs/codance-human-partner/partner-avatar.json"]
+argv = ["godot", "--path", "{godot_project}", "--", "--source", "{source}", "--actor-glb", "robot={registry_dir}/../../runs/codance-human-partner/g1.glb", "--actor-avatar", "partner={registry_dir}/../../runs/codance-human-partner/partner-avatar.json"]
 
 [viewers.codance-human-shapes]
-argv = ["godot", "--path", "{registry_dir}", "--", "--source", "{source}", "--actor-glb", "robot={registry_dir}/../../runs/codance-human-partner/g1.glb", "--geometry-file", "{registry_dir}/../../runs/codance-human-partner/partner-geometry.json"]
+argv = ["godot", "--path", "{godot_project}", "--", "--source", "{source}", "--actor-glb", "robot={registry_dir}/../../runs/codance-human-partner/g1.glb", "--geometry-file", "{registry_dir}/../../runs/codance-human-partner/partner-geometry.json"]

@@ -22,7 +22,7 @@ from interactionbench.outcomes import OutcomeReader
 from interactionbench.scenes import BUNDLE_SCHEMA
 from interactionbench.viewer import export_replay, launch
 
-PROJECT = Path(__file__).resolve().parents[1] / "integrations" / "godot"
+PROJECT = Path(__file__).resolve().parents[1] / "src" / "interactionbench" / "godot"
 
 
 def _godot() -> str:

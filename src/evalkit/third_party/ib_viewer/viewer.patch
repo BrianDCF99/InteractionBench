@@ -1,0 +1,161 @@
+--- a/integrations/godot/viewer.gd
++++ b/integrations/godot/viewer.gd
+@@ -64,6 +64,8 @@
+ var actor_rigs: Dictionary = {}
+ var avatars: Dictionary = {}
+ var autoplay := false
++var user_zoom := false
++var start_frame := -1   # experiment patch: --start-frame N
+ var exit_at_end := false
+ var follow := false
+ var fixed_camera := false
+@@ -107,6 +109,15 @@
+ 	_make_camera()
+ 	_make_controls()
+ 	var args := OS.get_cmdline_user_args()
++	if OS.has_feature("web"):
++		# web: the page picks the replay with ?replay=NAME (res://NAME.json in the package) and an optional ?caption=TEXT
++		var name := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('replay') || 'replay'"))
++		var note := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('caption') || ''"))
++		if name.is_empty() or not name.is_valid_filename() or name.contains("."):
++			name = "replay"
++		args = PackedStringArray(["--source", "res://%s.json" % name, "--g1-glb", "res://g1.bin"])
++		if not note.is_empty():
++			args.append_array(["--caption", note])
+ 	if args.size() < 2 or args[0] != "--source":
+ 		_set_status("Pass --source with a replay file or local WebSocket URL.")
+ 		return
+@@ -124,6 +135,9 @@
+ 			if option == "--no-controls":
+ 				row.visible = false
+ 			rest = rest.slice(1)
++		elif option == "--start-frame" and rest.size() >= 2:
++			start_frame = int(rest[1])
++			rest = rest.slice(2)
+ 		elif option == "--caption" and rest.size() >= 2:
+ 			caption.text = rest[1]
+ 			caption.visible = true
+@@ -183,12 +197,15 @@
+ 	if location.begins_with("ws://127.0.0.1:"):
+ 		mode = "live"
+ 		_set_status("Live   waiting for simulation")
+-	elif location.contains("://"):
++	elif location.contains("://") and not location.begins_with("res://"):
+ 		_set_status("Only local WebSocket URLs are accepted.")
+ 		location = ""
+ 	else:
+ 		mode = "replay"
+ 		_open_replay()
++		_register_bridge()
++		if start_frame >= 0 and start_frame < frames.size():
++			_seek(float(frames[start_frame].time_s))
+ 
+ 
+ func _warn(text: String) -> void:
+@@ -403,6 +420,7 @@
+ 	index = maxi(0, low - 1)
+ 	_draw_sample(frames[index])
+ 	timeline.set_value_no_signal(playhead)
++	_publish_frame()
+ 	_set_status("Replay   %.2f / %.2f s   tick %d" % [
+ 		playhead, float(frames.back().time_s), last_tick
+ 	])
+@@ -413,6 +431,7 @@
+ 		_seek(float(frames[0].time_s))
+ 	playing = value
+ 	play.text = "Pause" if value else "Play"
++	_publish_frame()
+ 
+ 
+ func _draw_sample(sample: Dictionary) -> void:
+@@ -437,6 +456,8 @@
+ 		_frame_view()
+ 	elif follow:
+ 		_follow_actors(sample)
++	elif not fixed_camera and not user_zoom:
++		_frame_view()   # fit the camera to the two robots at every frame, until the user zooms
+ 	last_tick = int(sample.tick)
+ 
+ 
+@@ -474,7 +495,7 @@
+ 	if not actor_mesh.is_empty() and FileAccess.file_exists(actor_mesh):
+ 		var model := GLTFDocument.new()
+ 		var state := GLTFState.new()
+-		var loaded := model.append_from_file(actor_mesh, state)
++		var loaded := model.append_from_buffer(FileAccess.get_file_as_bytes(actor_mesh), "", state)
+ 		var scene: Node = model.generate_scene(state) if loaded == OK else null
+ 		if scene == null:
+ 			_warn("Mesh file could not be loaded for actor %s: %s (error %d). Bodies are drawn as markers." % [
+@@ -608,7 +629,7 @@
+ 		box = box.expand(point)
+ 	focus = box.get_center()
+ 	if not fixed_camera:
+-		distance = maxf(2.7, box.size.length() * 1.55)
++		distance = maxf(1.8, box.size.length() * 0.9)   # closer than the original maxf(2.7, size * 1.55)
+ 	_position_camera()
+ 
+ 
+@@ -622,6 +643,7 @@
+ 		angle -= event.relative.x * 0.009
+ 		_position_camera()
+ 	elif event is InputEventMouseButton and event.pressed:
++		user_zoom = true
+ 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+ 			distance = maxf(0.35, distance * 0.88)
+ 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+@@ -629,6 +651,7 @@
+ 		_position_camera()
+ 	elif event is InputEventKey and event.pressed and not event.echo:
+ 		if event.keycode == KEY_F:
++			user_zoom = false
+ 			_frame_view()
+ 		elif not frames.is_empty():
+ 			if event.keycode == KEY_SPACE:
+@@ -1001,3 +1024,47 @@
+ 	timeline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ 	timeline.value_changed.connect(_seek)
+ 	row.add_child(timeline)
++
++
++# ---- experiment patch: JavaScript bridge (web export only) -------------------------------------------------
++var _cb_seek: JavaScriptObject
++var _cb_play: JavaScriptObject
++var _cb_frame: JavaScriptObject
++
++
++func _register_bridge() -> void:
++	if not OS.has_feature("web"):
++		return
++	var window := JavaScriptBridge.get_interface("window")
++	_cb_seek = JavaScriptBridge.create_callback(_js_seek)
++	_cb_play = JavaScriptBridge.create_callback(_js_play)
++	_cb_frame = JavaScriptBridge.create_callback(_js_frame)
++	var api: JavaScriptObject = JavaScriptBridge.create_object("Object")
++	api.seek = _cb_seek
++	api.play = _cb_play
++	api.frame = _cb_frame
++	window.ibViewer = api
++	row.visible = false   # embedded: the host page owns play, pause and the timeline
++	JavaScriptBridge.eval("window.parent.postMessage({type:'ib-ready',frames:%d},'*')" % frames.size())
++	_publish_frame()
++
++
++func _js_seek(args: Array) -> void:
++	if frames.is_empty():
++		return
++	_seek(float(frames[clampi(int(args[0]), 0, frames.size() - 1)].time_s))
++
++
++func _js_play(args: Array) -> void:
++	if not frames.is_empty():
++		_set_playing(bool(args[0]))
++
++
++func _js_frame(_args: Array) -> int:
++	return index
++
++
++func _publish_frame() -> void:
++	if OS.has_feature("web") and _cb_seek != null:
++		var pl := "true" if playing else "false"
++		JavaScriptBridge.eval("window.ibViewer.currentFrame=%d;window.ibViewer.isPlaying=%s;window.parent.postMessage({type:'ib-frame',frame:%d,playing:%s},'*')" % [index, pl, index, pl])

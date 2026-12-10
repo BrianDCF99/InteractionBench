@@ -1,8 +1,14 @@
-"""Install the pinned Godot test executable and verify its official release checksum."""
+"""Install the pinned Godot test executable and verify its official release checksum.
+
+With `--web-template`, also download the official 4.4.1 export templates, verify their
+SHA-512 and extract the single-threaded web template the browser viewer is built with
+(`GODOT_WEB_TEMPLATE`).
+"""
 
 import hashlib
 import os
 import platform
+import sys
 import tempfile
 import urllib.request
 import zipfile
@@ -29,6 +35,42 @@ ASSETS = {
         "Godot_v4.4.1-stable_win64_console.exe",
     ),
 }
+
+
+TEMPLATES = (
+    "Godot_v4.4.1-stable_export_templates.tpz",
+    "8f461c7d6e91a0fbabfc95b1e4ca70ff1732c6f2920956a16b086ec2a85b5f7e238baf4dbce60dcc5630fae3bcb9a1fa2ae2027b92cb495c02d082705715e441",
+    "templates/web_nothreads_release.zip",
+)
+
+
+def _download(name: str, expected: str, destination: Path) -> Path:
+    request = urllib.request.Request(
+        f"https://github.com/godotengine/godot/releases/download/{RELEASE}/{name}"
+    )
+    target = destination / name
+    with https_open(request, timeout=600) as response, target.open("wb") as output:
+        while block := response.read(1 << 20):
+            output.write(block)
+    with target.open("rb") as stream:
+        actual = hashlib.file_digest(stream, "sha512").hexdigest()
+    if actual != expected:
+        raise RuntimeError(f"{name} does not match the official pinned SHA-512; refusing it")
+    return target
+
+
+def web_template(destination: Path) -> Path:
+    """The verified single-threaded web export template, extracted from the official templates."""
+    archive, expected, member = TEMPLATES
+    templates = _download(archive, expected, destination)
+    target = destination / Path(member).name
+    with zipfile.ZipFile(templates) as source, source.open(member) as inner:
+        target.write_bytes(inner.read())
+    templates.unlink()
+    if environment := os.environ.get("GITHUB_ENV"):
+        with Path(environment).open("a", encoding="utf-8") as output:
+            output.write(f"GODOT_WEB_TEMPLATE={target}\n")
+    return target
 
 
 def main() -> None:
@@ -61,6 +103,8 @@ def main() -> None:
         with Path(environment).open("a", encoding="utf-8") as output:
             output.write(f"GODOT={binary}\n")
     print(binary)
+    if "--web-template" in sys.argv[1:]:
+        print(web_template(destination))
 
 
 if __name__ == "__main__":

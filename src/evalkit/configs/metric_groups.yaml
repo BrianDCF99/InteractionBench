@@ -1,0 +1,56 @@
+# Terminal summary layout (`evalkit summary`): registry key -> group. Display only; no metric value depends on this file.
+# Groups print in this order. A registry key missing here lands in "other" so nothing is hidden.
+# Keys marked UNSURE were placed by the layout author without a decision from you.
+titles:
+  success: Success
+  matches_human: Matches the human
+  contact_cost: Contact cost
+  motion_quality: Motion quality
+  physical: "Physical (PD, root pinned): not comparable with the rows above"
+  other: Other
+groups:
+  success: [task_success]
+  matches_human: [hand_gap, hand_gap_wrist_min4_hug, hand_gap_wrist_rr_handshake, hand_gap_handbody_min4_hug,
+                  hand_gap_handbody_rr_handshake, wrist_to_torso_box_distance, awd, jpe, contact_preservation,
+                  contact_prf1, contact_prf1_in_window]
+  contact_cost: [sphere_inter_robot_penetration, wrist_in_torso_share]
+  motion_quality: [foot_skating_duration, foot_skating_max_velocity, foot_penetration_duration, foot_penetration_max_depth,
+                   penetration_duration_tol_1cm, foot_sliding_holosoma_style, jerk]
+  physical: [mpjpe, local_tracking_error, global_tracking_error, large_angle_ratio, fall_rate, mutual_fall_rate,
+             contact_force_symmetry, contact_force_profile, terrain_adaptation, object_displacement_error]
+  other: [baseline_f1,            # UNSURE: a trivial always-touching / always-apart baseline, not a candidate score
+          true_sole_foot_height,  # UNSURE: a diagnostic of the foot-height definition, not a score
+          trigger_window_sweeps,  # UNSURE: window stability diagnostic
+          reach_sanity,           # UNSURE: pass/fail sanity check
+          adapter_observations]   # UNSURE: joint limits and near-constant joints, recorded not scored
+# Short row labels for the terminal view (display only; key = the headline name printed by `summary --json` as "name").
+# A name not listed here prints as is, shortened with "~" if it does not fit the 46-column name field.
+labels:
+  contact preservation frac: contact preserved
+  contact f1 0.35: f1 0.35 whole
+  contact f1 0.35 in window: f1 0.35 in window
+  hand gap wrist rr handshake: hand gap wrist
+  hand gap handbody rr handshake: hand gap handbody
+  inter robot penetration max depth: robot overlap max
+  skating duration pdf: skating duration
+  sole penetration duration: sole below floor
+  sole penetration max depth: sole below floor max
+  penetration duration tol 1cm: below floor 1cm
+  foot sliding holosoma style: sliding holosoma
+  foot sliding holosoma style max speed: sliding max holosoma
+# Plain names for the web page only (registry key -> label), the wording of the mockups. summary.py does not read this section.
+# GUESS: the three hug names (wrist_in_torso_share, *_min4_hug) and Contact F1 are my wording, not from the mockups.
+web_labels:
+  awd: Average workspace distance
+  hand_gap: Hand gap
+  hand_gap_wrist_rr_handshake: Hand gap
+  hand_gap_wrist_min4_hug: Wrist gap to partner's body
+  hand_gap_handbody_min4_hug: Hand gap to partner's body
+  wrist_in_torso_share: Wrist inside the other body
+  contact_preservation: Contact preserved
+  contact_prf1: Contact F1
+  sphere_inter_robot_penetration: Robot overlap
+  foot_penetration_max_depth: Sole below floor
+  foot_skating_duration: Foot skating
+  jerk: Jerk
+  jpe: Joint position error

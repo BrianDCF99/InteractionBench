@@ -8,6 +8,9 @@ extends Node3D
 # the saved frames only.
 # Live: `--source ws://127.0.0.1:PORT`. Frames arrive from the running simulation.
 # The replay controls are disabled: the viewer cannot pause or step the simulation.
+# After the terminal message the stream may offer the trial's finalized replay file
+# (a `replay` message). The viewer then switches to it: the saved frames of the same
+# trial, the same scene and actor geometry, with play, pause, seek and loop enabled.
 #
 # Geometry
 # --------
@@ -97,6 +100,8 @@ var scene_ready := false
 var scene_error := ""
 var scene_identity := ""
 var scene_nodes: Dictionary = {}
+var live_done := false
+var handoff_replay := ""
 
 
 func _ready() -> void:
@@ -316,7 +321,7 @@ func _open_replay() -> void:
 
 
 func _process(delta: float) -> void:
-	if location.begins_with("ws://127.0.0.1:") and not terminal:
+	if mode == "live" and not live_done:
 		_poll_live()
 	if not playing:
 		return
@@ -340,7 +345,8 @@ func _poll_live() -> void:
 			return
 		socket = WebSocketPeer.new()
 		retry_at = now + 0.4
-		if socket.connect_to_url(location) != OK:
+		# The /handoff path asks the stream for the trial's saved replay after its terminal message.
+		if socket.connect_to_url(location.trim_suffix("/") + "/handoff") != OK:
 			socket = null
 			return
 	socket.poll()
@@ -381,11 +387,50 @@ func _poll_live() -> void:
 			_set_status("Live   %s   %s   final tick %s" % [
 				run, outcome, message.get("last_verified_tick")
 			])
+		elif message.get("type") == "replay" and terminal and run == live_run:
+			_receive_replay(message)
+			return
 	if socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
 		socket = null
-		if not live_run.is_empty() and not terminal:
+		if terminal:
+			# The stream ended after its terminal message without (more) replay offers.
+			live_done = true
+		elif not live_run.is_empty():
 			terminal = true
+			live_done = true
 			_set_status("Live   %s   viewer disconnected at tick %d" % [live_run, last_tick])
+
+
+# Switch from the finished live view to the trial's saved replay. The file must be a
+# local absolute path; its scene must be the one the live view announced.
+func _receive_replay(message: Dictionary) -> void:
+	live_done = true
+	if socket != null:
+		socket.close()
+		socket = null
+	var path: Variant = message.get("replay")
+	if not path is String or not path.is_absolute_path() or not FileAccess.file_exists(path):
+		var reason := str(message.get("reason")) if message.get("reason") != null else "none"
+		_set_status(status.text + "   (no saved replay: %s)" % reason)
+		return
+	if not scene_error.is_empty():
+		return
+	var live_identity := scene_identity
+	mode = "replay"
+	location = path
+	handoff_replay = path
+	_open_replay()
+	if frames.is_empty():
+		return
+	if scene_identity != live_identity:
+		frames = []
+		_fail_scene("The saved replay's scene differs from the live scene")
+		return
+	caption.text = (caption.text + "\n" if caption.visible else "") + "Saved replay of run %s" % live_run
+	caption.visible = true
+	if frames.size() > 1:
+		loop.button_pressed = true
+		_set_playing(true)
 
 
 func _seek(time: float) -> void:

@@ -1,0 +1,13 @@
+# Copy to configs/paths.yaml (git-ignored) and edit. Paths only; no tokens or secrets here.
+interhuman_root: /path/to/InterHuman        # raw mocap, NOT committed
+smplx_models: /path/to/smplx_models         # SMPL-X body model files, NOT committed
+gmr_outputs: /path/to/gmr/outputs           # retargeted motion per clip
+omniretarget_outputs: /path/to/omniretarget/outputs
+physics_outputs: /path/to/physics_pd/outputs
+common_npz_dir: data/common                 # converted common-format npz (git-ignored)
+results_dir: results                        # reports and plots (git-ignored)
+
+# Step 5 adapters (read-only; nothing here is ever copied into the repo)
+runs_root: /path/to/interhuman/runs_fixed   # <runs_root>/<clip>/g1/<method>/{p1.pkl,p2.pkl,meta.json}
+g1_mjcf: /path/to/GMR/assets/unitree_g1/g1_mocap_29dof.xml
+holosoma_g1_mjcf: /path/to/holosoma/src/holosoma_retargeting/holosoma_retargeting/models/g1/g1_29dof.xml  # FK model for OmniRetarget runs

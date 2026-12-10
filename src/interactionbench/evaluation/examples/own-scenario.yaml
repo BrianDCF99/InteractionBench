@@ -1,0 +1,15 @@
+# An evaluation config that names its own clip label, scenario file, robot profile, model folder
+# and human import explicitly (for outcomes whose setup is not on this machine).
+schema: interactionbench.evaluation-config.v1
+name: my-study
+clip: pair-03                 # optional: defaults to the import's source name and motion hash
+robot: robots/my_robot.yaml   # a robot profile file (written with its suffix or a folder)
+scenario: scenarios/firm-handshake.yaml
+human:
+  import: ../imports/pair-03  # folder with joint-motion.json and import-receipt.json
+  fps: 30
+setup: ../setups/pair-03.json # the setup the trials were run from (its models are found from it)
+# models: {person1: ../models/g1/g1.xml, person2: ../models/g1/g1.xml}   # or each actor's model
+metrics: [hand_gap, foot_skating_duration, jerk]
+options:
+  plots: false

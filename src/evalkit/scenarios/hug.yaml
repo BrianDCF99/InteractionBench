@@ -1,0 +1,24 @@
+# Hug: each wrist -> partner's torso box (both directions). Numeric values are GUESS unless marked.
+name: hug
+contact_pairs:
+  - {a: left_wrist, b: torso, symmetric: true}
+  - {a: right_wrist, b: torso, symmetric: true}
+trigger:
+  tau_m: 0.30           # GUESS: distance to the box surface, not to a torso centre
+  k_frames: 5           # GUESS
+  margin_m: 0.05        # GUESS
+  hysteresis: true
+phases:
+  hold_trim_frac: 0.2   # GUESS
+torso_box:
+  depth_m: 0.20         # GUESS: front-back thickness on the human; scaled by height ratio for robots
+  margin_m: 0.0         # box inflation
+success:                # REPORTED (Beyond Mimicry via the PDF): wrists < 0.45 m of partner torso, >= 3 frames
+  type: hug
+  dist_m: 0.45          # NOTE: measured to the box surface here; the source may mean a torso centre
+  min_frames: 3
+  wrists: any           # GUESS: any | both wrists of an agent
+  agents: any           # GUESS: any | both agents
+metric_scope:
+  whole_clip: [foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, contact_preservation, f1_whole_clip, f1_wrist_pdf, awd, jpe]
+  in_window: [hand_gap, success, wrist_in_torso, f1_in_window]

@@ -1,0 +1,36 @@
+{
+  "rules_version": 1,
+  "interaction_type": "hug",
+  "rules": [
+    {
+      "id": "hand_gap",
+      "metric": "hand_gap_wrist_min4_hug",
+      "must_be": "at_most",
+      "value": {
+        "value": 20,
+        "unit": "cm",
+        "source": "guess"
+      }
+    },
+    {
+      "id": "robot_overlap",
+      "metric": "sphere_inter_robot_penetration",
+      "must_be": "at_most",
+      "value": {
+        "value": 5,
+        "unit": "cm",
+        "source": "guess"
+      }
+    },
+    {
+      "id": "sole_below_floor",
+      "metric": "foot_penetration_max_depth",
+      "must_be": "at_most",
+      "value": {
+        "value": 2,
+        "unit": "cm",
+        "source": "guess"
+      }
+    }
+  ]
+}

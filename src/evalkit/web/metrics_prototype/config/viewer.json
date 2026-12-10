@@ -1,0 +1,11 @@
+{
+  "colors": ["#5B6168", "#D85A30", "#378ADD", "#8F6FD0"],
+  "speeds": [1, 0.5, 0.25],
+  "replay": [
+    {"id": "hand_gap", "label": "Hand gap is large", "perFrame": true},
+    {"id": "overlap", "label": "Robot overlap is large", "perFrame": false},
+    {"id": "skating", "label": "Foot is skating", "perFrame": false},
+    {"id": "far_human", "label": "Hand is far from the human's", "perFrame": true}
+  ],
+  "replayOf": {"hand_gap": "hand_gap", "sphere_inter_robot_penetration": "overlap", "foot_skating_duration": "skating"}
+}

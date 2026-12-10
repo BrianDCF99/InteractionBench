@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interaction evaluation viewer</title>
+<style>
+  :root { --bg:#eef1f5; --fg:#1b2027; --muted:#667180; --card:#ffffff; --line:#dbe0e7; --accent:#2f6fb2; --warn:#a15c00; --shadow:0 1px 3px rgba(20,30,45,.10);
+          --c0:#E07B54; --c1:#5B8DB8; --c2:#4c9f6b; --c3:#8a6bb0;
+          --tp:#3f9b6a; --fp:#e0a02f; --fn:#d4533f; --tn:#c9ced6; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#101317; --fg:#e8ebef; --muted:#97a2af; --card:#1a1f25; --line:#2f3640; --accent:#6aa7e0; --warn:#e0a24a; --shadow:0 1px 3px rgba(0,0,0,.5); --tn:#3a414b; } }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { font:13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); display:grid; grid-template-rows:auto 1fr auto; overflow:hidden; }
+  header { display:flex; align-items:center; gap:14px; padding:8px 16px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; box-shadow:var(--shadow); }
+  h1 { font-size:16px; margin:0; letter-spacing:.2px; } .pill { font-size:11px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .pill.demo { background:var(--warn); color:#fff; border-color:var(--warn); font-weight:600; }
+  .grp { display:flex; align-items:center; gap:6px; } .grp > span { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.6px; }
+  .chip { cursor:pointer; user-select:none; padding:3px 10px; border-radius:14px; border:1px solid var(--line); background:var(--bg); color:var(--fg); font-size:12px; }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  select, button, input[type=file] { font:inherit; font-size:12px; padding:3px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--fg); }
+  button { cursor:pointer; } button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  main { display:grid; grid-template-columns: minmax(300px, 0.9fr) 1.3fr; grid-template-rows: minmax(0,1fr) minmax(0, 210px); gap:10px; padding:10px 14px; min-height:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); padding:8px 10px; min-height:0; display:flex; flex-direction:column; }
+  .card h2 { font-size:12px; margin:0 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #videos { display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:8px; flex:1; min-height:0; }
+  .tile { position:relative; border-radius:8px; overflow:hidden; background:#0b0e12; min-height:0; cursor:zoom-in; display:flex; }
+  .tile video { width:100%; height:100%; object-fit:contain; background:#0b0e12; }
+  .tile .ph { margin:auto; color:#9aa4b0; font-size:11px; text-align:center; padding:6px; }
+  .tile .cap { position:absolute; left:6px; bottom:6px; background:rgba(0,0,0,.62); color:#fff; font-size:11px; padding:1px 7px; border-radius:8px; }
+  .tile .bar { position:absolute; left:0; top:0; width:4px; height:100%; }
+  #chartwrap { flex:1; min-height:0; position:relative; } #chart { width:100%; height:100%; display:block; }
+  svg text { fill:var(--fg); font:11px system-ui, sans-serif; } svg .m { fill:var(--muted); } svg .w { fill:var(--warn); }
+  .legend { display:flex; gap:12px; flex-wrap:wrap; font-size:11px; color:var(--muted); } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  #bottom { grid-column:1 / span 2; display:grid; grid-template-columns:1.7fr 1fr; gap:10px; min-height:0; }
+  #tl { flex:1; min-height:0; position:relative; } #tlsvg { width:100%; height:100%; display:block; cursor:crosshair; touch-action:none; }
+  .rd { font-size:12px; overflow:auto; flex:1; min-height:0; } .rd table { width:100%; border-collapse:collapse; } .rd td, .rd th { padding:2px 6px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .rd th { color:var(--muted); font-weight:600; font-size:11px; } .lab { font-weight:700; padding:0 6px; border-radius:4px; color:#fff; font-size:11px; }
+  .lab.TP{background:var(--tp)} .lab.FP{background:var(--fp)} .lab.FN{background:var(--fn)} .lab.TN{background:var(--tn); color:var(--fg)}
+  footer { padding:4px 16px 6px; font-size:11px; color:var(--muted); }
+  #modal { position:fixed; inset:0; background:rgba(5,8,12,.72); display:none; align-items:center; justify-content:center; z-index:10; }
+  #modal.open { display:flex; } #mbox { background:var(--card); border-radius:12px; width:min(1200px,94vw); height:min(760px,90vh); display:grid; grid-template-columns:2fr 1fr; gap:12px; padding:12px; box-shadow:0 8px 40px rgba(0,0,0,.5); }
+  #mvid { background:#0b0e12; border-radius:8px; display:flex; min-height:0; } #mvid video { width:100%; height:100%; object-fit:contain; } #mvid .ph { margin:auto; color:#9aa4b0; }
+  #mside { overflow:auto; min-height:0; } #mside h3 { margin:8px 0 4px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  .ctype { display:inline-block; padding:2px 9px; border-radius:12px; border:1px solid var(--accent); color:var(--accent); font-weight:600; margin:2px 4px 2px 0; }
+  .ctype.none { border-color:var(--line); color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Interaction evaluation</h1><span id="demo" class="pill demo" hidden>DEMO DATA</span><span class="pill">Humanoid: G1</span>
+  <div class="grp"><span>Clip</span><select id="clip"></select></div>
+  <div class="grp"><span>Method</span><div id="chM" class="grp"></div></div>
+  <div class="grp"><span>Stage</span><div id="chS" class="grp"></div></div>
+  <div class="grp"><span>Metrics</span><div id="chP" class="grp"></div><button id="mbtn">choose…</button></div>
+  <div class="grp" style="margin-left:auto"><button id="play" class="primary">▶ Play all</button><input id="file" type="file" accept=".json" title="Load manifest.json"></div>
+</header>
+
+<main>
+  <section class="card"><h2><span>Runs (click a tile to zoom into the selected frame)</span></h2><div id="videos"></div></section>
+  <section class="card"><h2><span id="ctitle">Metrics</span><span class="legend" id="legend"></span></h2><div id="chartwrap"><svg id="chart"></svg></div></section>
+  <div id="bottom">
+    <section class="card"><h2><span>Contact timeline (click or drag to pick a frame)</span><span class="legend"><span><i style="background:var(--tp)"></i>TP</span><span><i style="background:var(--fp)"></i>FP</span><span><i style="background:var(--fn)"></i>FN</span><span><i style="background:var(--tn)"></i>TN</span></span></h2><div id="tl"><svg id="tlsvg"></svg></div></section>
+    <section class="card"><h2><span id="ftitle">Frame</span><button id="zoom" class="primary">🔍 Zoom frame</button></h2><div class="rd" id="insp"></div></section>
+  </div>
+</main>
+<footer id="foot"></footer>
+
+<div id="modal"><div id="mbox"><div id="mvid"></div><div id="mside"></div></div></div>
+<dialog id="metricdlg" style="border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)"><div id="mlist"></div><div style="margin-top:8px;text-align:right"><button id="mclose" class="primary">Done</button></div></dialog>
+
+<script>
+"use strict";
+/* DEMO DATA: synthetic, layout only. A real manifest.json replaces it (see README / export-site). */
+const DEMO = (function () {
+  let s = 11; const rnd = () => (s = (s*9301+49297)%233280)/233280;
+  const N = 132, fps = 30, win = [20, 105];
+  const human = { gap_cm: [], contact: [] };
+  for (let t=0;t<N;t++){ const d = t<win[0]?40-(t*1.2):(t>win[1]?8+(t-win[1])*1.5:2.5+3*Math.abs(Math.sin(t/9))); human.gap_cm.push(Math.max(2,d)); human.contact.push(t>=win[0]&&t<win[1]?1:0); }
+  const mk = (bias, noise, pen) => { const gap=[], con=[], ct=[], ov=[]; for (let t=0;t<N;t++){ const g=human.gap_cm[t]+bias+noise*rnd(); gap.push(g); const c=g<10?1:0; con.push(c);
+      ct.push(!c?"none":(t%47<14?"hand↔torso":(t%47<30?"hand↔hand":"hand↔head"))); ov.push(c?pen*rnd():0); } return {gap_cm:gap, contact:con, ctype:ct, overlap_cm:ov}; };
+  const runs = [
+    {id:"gmr/kinematic", method:"gmr", stage:"kinematic", video:null, source:"SYNTHETIC DEMO", frames:mk(9,4,11)},
+    {id:"omni/kinematic", method:"omni", stage:"kinematic", video:null, source:"SYNTHETIC DEMO", frames:mk(1,2,6)},
+    {id:"omni/pd_pinned_root", method:"omni", stage:"pd_pinned_root", video:null, source:"SYNTHETIC DEMO", frames:mk(1.5,2,3)} ];
+  const base = {hand_gap_cm:{gmr:10,omni:3.2}, pen_sole_max_cm:{gmr:12,omni:0.2}, skating_dur:{gmr:.49,omni:.05}, awd_cross_m:{gmr:.067,omni:.021}, contact_f1:{gmr:.8,omni:.9}};
+  const values = []; for (const r of runs) for (const k in base) values.push({run:r.id, metric:k, value:base[k][r.method]*(r.stage==="kinematic"?1:.93), degenerate:k==="contact_f1"});
+  return { demo:true, presets:{ quick:["hand_gap_cm","pen_sole_max_cm","awd_cross_m"], feet:["pen_sole_max_cm","skating_dur"], interaction:["hand_gap_cm","awd_cross_m","contact_f1"], full:null },
+    registry:{
+      hand_gap_cm:{label:"Hand gap",unit:"cm",better:"lower",origin:"custom",verified:false,source:"custom, not from a paper"},
+      pen_sole_max_cm:{label:"Foot penetration",unit:"cm",better:"lower",origin:"adapted",verified:false,source:"OmniRetarget Table II (adapted, per PDF)"},
+      skating_dur:{label:"Foot skating",unit:"fraction",better:"lower",origin:"adapted",verified:false,source:"OmniRetarget Table II (adapted, per PDF)"},
+      awd_cross_m:{label:"AWD cross-agent",unit:"m",better:"lower",origin:"adapted",verified:false,source:"Beyond Mimicry Table 1 (adapted, per PDF)"},
+      contact_f1:{label:"Contact F1",unit:"",better:"higher",origin:"adapted",verified:false,source:"Beyond Mimicry Table 1 (adapted, per PDF)"} },
+    clips:{ "DEMO-1":{ scenario:"hug", fps, frames:N, human, runs, values } } };
+})();
+
+let M = DEMO;
+const st = { clip:null, M:new Set(), S:new Set(), metrics:new Set(), frame:0, zrun:null };
+const $ = id => document.getElementById(id), uniq = a => [...new Set(a)], isPD = s => String(s).toLowerCase().startsWith("pd");
+const COL = ["--c0","--c1","--c2","--c3"];
+const clipObj = () => M.clips[st.clip];
+const g1Runs = () => clipObj().runs.filter(r => !r.humanoid || String(r.humanoid).toLowerCase()==="g1");
+const chosenRuns = () => g1Runs().filter(r => st.M.has(r.method) && st.S.has(r.stage));
+const colorOf = r => `var(${COL[uniq(g1Runs().map(x=>x.method)).indexOf(r.method)%COL.length]})`;
+const label = (h, r) => h&&r?"TP":(!h&&r?"FP":(h&&!r?"FN":"TN"));
+// Runs of one clip may be evaluated at different frame rates (each run keeps its own, r.fps; the clip's frames and human rows are at c.fps). A run is read at
+// its own recorded frame nearest the time of the clip's frame, never at the same frame number; rates that agree to a millionth are one rate (identity).
+const sameFps = (a, b) => !(a > 0) || !(b > 0) || Math.abs(a - b) <= 1e-6 * Math.max(1, a, b);
+const runFrame = (r, f) => { const c = clipObj(); return sameFps(r.fps, c.fps) ? f : Math.round(f / c.fps * r.fps); };   // the run's frame at clip frame f
+// A run's values end at its last sample's time, (n - 1) / r.fps: the clip frame nearest that time is the last one that reads the run, and every later clip frame
+// is past its end, even where its nearest own frame rounds to its last one (a 16-frame 15 fps run on a 60 fps clip: clip frame 61, 1.0167 s, has no value of
+// the run, although round(1.0167 × 15) is its frame 15). With one rate this is the run's last frame.
+const inRunAt = (r, f, n) => { const c = clipObj(); return n > 0 && (sameFps(r.fps, c.fps) ? f <= n - 1 : f <= Math.round((n - 1) / r.fps * c.fps)); };
+const atClip = (r, k) => { const c = clipObj(); return sameFps(r.fps, c.fps) ? k : k / r.fps * c.fps; };   // the run's frame k on the clip's frame axis
+const humanAt = (r, k) => { const c = clipObj(); return sameFps(r.fps, c.fps) ? k : Math.round(k / r.fps * c.fps); };   // the human frame at the run's frame k
+
+function chips(el, items, set, cb) {
+  el.innerHTML = "";
+  for (const v of items) { const c = document.createElement("span"); c.className = "chip"+(set.has(v)?" on":""); c.textContent = isPD(v)?"PD":v;
+    c.title = v; c.onclick = () => { set.has(v)?set.delete(v):set.add(v); cb(); }; el.appendChild(c); }
+}
+function init() {
+  $("demo").hidden = !M.demo;
+  const ids = Object.keys(M.clips); $("clip").innerHTML = ids.map(c=>`<option>${c}</option>`).join(""); st.clip = ids[0];
+  $("clip").onchange = e => { st.clip = e.target.value; setupClip(); };
+  st.metrics = new Set(M.presets.quick || Object.keys(M.registry));
+  const pe = $("chP"); pe.innerHTML = "";
+  for (const p of Object.keys(M.presets)) { const c = document.createElement("span"); c.className="chip"; c.textContent=p;
+    c.onclick = () => { st.metrics = new Set(M.presets[p] || Object.keys(M.registry)); renderAll(); }; pe.appendChild(c); }
+  setupClip();
+}
+function setupClip() {
+  const rs = g1Runs(); st.M = new Set(rs.map(r=>r.method)); st.S = new Set(rs.map(r=>r.stage)); st.frame = 0; st.zrun = null; renderAll();
+}
+function renderAll() {
+  chips($("chM"), uniq(g1Runs().map(r=>r.method)), st.M, renderAll);
+  chips($("chS"), uniq(g1Runs().map(r=>r.stage)), st.S, renderAll);
+  renderVideos(); renderChart(); renderTimeline(); renderInspector(); renderFoot();
+}
+
+/* ---- videos ---- */
+function renderVideos() {
+  const box = $("videos"); box.innerHTML = ""; const all = g1Runs();
+  for (const m of [...st.M]) for (const s of [...st.S]) {
+    const run = all.find(r => r.method===m && r.stage===s), t = document.createElement("div"); t.className = "tile";
+    t.innerHTML = (run?`<div class="bar" style="background:${colorOf(run)}"></div>`:"") +
+      (run && run.video ? `<video src="${run.video}" muted loop playsinline preload="auto"></video>` : `<div class="ph">${run?"no video file for this run":"no run for this combination"}</div>`) +
+      `<div class="cap">${m} · ${isPD(s)?"PD (root pinned)":"kinematic"}</div>`;
+    if (run) t.onclick = () => openZoom(run.id);
+    box.appendChild(t);
+  }
+  const c = clipObj(); box.querySelectorAll("video").forEach(v => { v.addEventListener("timeupdate", () => { if (!v.paused) { st.frame = Math.min(c.frames-1, Math.round(v.currentTime*c.fps)); renderTimelineCursor(); renderInspector(); } }); });
+  seekVideos();
+}
+function seekVideos() { const c = clipObj(); document.querySelectorAll("#videos video").forEach(v => { try { v.pause(); v.currentTime = st.frame / c.fps; } catch (e) {} }); }
+
+/* ---- bar chart: groups = metrics, bars = runs (like the slide), each group has its own scale ---- */
+function renderChart() {
+  const svg = $("chart"), W = svg.clientWidth || 700, H = svg.clientHeight || 300, runs = chosenRuns(), vals = clipObj().values;
+  const wanted = Object.keys(M.registry).filter(k => st.metrics.has(k));
+  const keys = wanted.filter(k => vals.some(v => v.metric===k && runs.some(r => r.id===v.run))); const hidden = wanted.length-keys.length;
+  const pad = {l:10, r:10, t:22, b:62};
+  $("ctitle").textContent = `Metrics · clip ${st.clip} · ${clipObj().scenario}` + (hidden?` · ${hidden} selected metric(s) not run for this clip`:"");
+  $("legend").innerHTML = uniq(runs.map(r=>r.method)).map(m=>`<span><i style="background:${colorOf(runs.find(r=>r.method===m))}"></i>${m}</span>`).join("") + (runs.some(r=>isPD(r.stage))?`<span><i style="background:repeating-linear-gradient(45deg,#888 0 2px,#ddd 2px 4px)"></i>PD</span>`:"");
+  let s = `<defs><pattern id="hat" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="3" height="6" fill="rgba(255,255,255,.7)"/></pattern></defs>`;
+  if (!keys.length || !runs.length) { svg.innerHTML = s + `<text class="m" x="${W/2}" y="${H/2}" text-anchor="middle">Select at least one metric and one run</text>`; return; }
+  const gw = (W-pad.l-pad.r)/keys.length, ih = H-pad.t-pad.b;
+  keys.forEach((k, gi) => {
+    const reg = M.registry[k], x0 = pad.l+gi*gw, rows = runs.map(r => ({r, v:vals.find(v=>v.run===r.id && v.metric===k)})).filter(b=>b.v);
+    const nums = rows.filter(b=>!b.v.degenerate && isFinite(b.v.value)).map(b=>b.v.value), top = Math.max(1e-9, ...nums)*1.22, y = v => pad.t+ih*(1-v/top);
+    const bw = Math.min(46, gw*0.8/Math.max(1,rows.length)), gx = x0+(gw-bw*rows.length)/2;
+    s += `<line x1="${x0+6}" x2="${x0+gw-6}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" opacity=".35"/>`;
+    if (gi>0) s += `<line x1="${x0}" x2="${x0}" y1="${pad.t}" y2="${H-pad.b+30}" stroke="currentColor" opacity=".08"/>`;
+    rows.forEach((b, i) => { const x = gx+i*bw+1.5, w = bw-3;
+      if (b.v.degenerate) { s += `<text class="m" transform="translate(${x+w/2+3},${y(0)-4}) rotate(-90)">degenerate</text>`; return; }
+      const h = y(0)-y(b.v.value); s += `<rect x="${x}" y="${y(b.v.value)}" width="${w}" height="${h}" rx="2" fill="${colorOf(b.r)}"><title>${b.r.id}: ${b.v.value}</title></rect>`;
+      if (isPD(b.r.stage)) s += `<rect x="${x}" y="${y(b.v.value)}" width="${w}" height="${h}" rx="2" fill="url(#hat)"/>`;
+      s += `<text x="${x+w/2}" y="${y(b.v.value)-4}" text-anchor="middle" style="font-weight:600">${b.v.value<10?b.v.value.toFixed(2):b.v.value.toFixed(1)}</text>`; });
+    const cx = x0+gw/2, tag = reg.origin==="custom"?"custom":reg.origin; const unv = reg.verified?"":" · unverified";
+    s += `<text x="${cx}" y="${H-pad.b+16}" text-anchor="middle" style="font-weight:600">${reg.label}${reg.unit?` (${reg.unit})`:""}</text>`;
+    s += `<text class="m" x="${cx}" y="${H-pad.b+30}" text-anchor="middle">${reg.better==="lower"?"↓ lower is better":"↑ higher is better"}</text>`;
+    s += `<text class="${reg.origin==="custom"||!reg.verified?"w":"m"}" x="${cx}" y="${H-pad.b+44}" text-anchor="middle">${tag}${unv}</text>`;
+  });
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = s;
+}
+
+/* ---- timeline: human row + one row per chosen run, TP/FP/FN/TN against the human label ---- */
+function runsOfLabels(arr, f) { const out = []; let a = 0; for (let i=1;i<=arr.length;i++) if (i===arr.length || f(i)!==f(a)) { out.push([a, i, f(a)]); a = i; } return out; }
+function renderTimeline() {
+  const svg = $("tlsvg"), W = svg.clientWidth || 800, H = svg.clientHeight || 130, c = clipObj(), N = c.frames, runs = chosenRuns().filter(r=>r.frames);
+  const padL = 112, padR = 8, rowH = Math.min(22, (H-22)/(runs.length+1)), x = f => padL+(W-padL-padR)*f/N; let s = "";
+  const col = { TP:"var(--tp)", FP:"var(--fp)", FN:"var(--fn)", TN:"var(--tn)" };
+  const row = (i, name, segs, fill) => { const y = 4+i*(rowH+3); s += `<text x="${padL-8}" y="${y+rowH*0.7}" text-anchor="end">${name}</text>`;
+    segs.forEach(([a,b,l]) => s += `<rect x="${x(a)}" y="${y}" width="${Math.max(1,x(b)-x(a))}" height="${rowH}" fill="${fill(l)}"/>`); };
+  row(0, "human contact", runsOfLabels(c.human.contact, i=>c.human.contact[i]), l => l?"var(--accent)":"var(--tn)");
+  runs.forEach((r,i) => row(i+1, `${r.method}·${isPD(r.stage)?"PD":"kin"}`, runsOfLabels(r.frames.contact, i=>label(c.human.contact[humanAt(r,i)], r.frames.contact[i])).map(([a,b,l]) => [atClip(r,a), Math.min(N, atClip(r,b)), l]), l => col[l]));
+  const yAx = 4+(runs.length+1)*(rowH+3)+10, step = Math.max(1, Math.round(N/c.fps/10));
+  for (let t=0; t<=N/c.fps; t+=step) s += `<text class="m" x="${x(t*c.fps)}" y="${yAx}" text-anchor="middle">${t}s</text>`;
+  s += `<line id="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="currentColor" stroke-width="2"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = s; svg._x = x; svg._padL = padL; svg._padR = padR; svg._W = W; renderTimelineCursor();
+}
+function renderTimelineCursor() { const svg = $("tlsvg"), cur = svg.querySelector("#cur"); if (cur && svg._x) { const x = svg._x(st.frame+0.5); cur.setAttribute("x1", x); cur.setAttribute("x2", x); } }
+(function bindTimeline() { const svg = $("tlsvg"); let down = false;
+  const pick = e => { const r = svg.getBoundingClientRect(), px = (e.clientX-r.left)*(svg._W/r.width), N = clipObj().frames;
+    st.frame = Math.max(0, Math.min(N-1, Math.floor((px-svg._padL)/(svg._W-svg._padL-svg._padR)*N))); renderTimelineCursor(); renderInspector(); seekVideos(); };
+  svg.addEventListener("pointerdown", e => { down = true; svg.setPointerCapture(e.pointerId); pick(e); }); svg.addEventListener("pointermove", e => { if (down) pick(e); });
+  svg.addEventListener("pointerup", () => down = false); })();
+
+/* ---- inspector ---- */
+function frameRows(f) {
+  const c = clipObj(), h = c.human.contact[f];
+  return chosenRuns().filter(r=>r.frames).map(r => { const fr = r.frames, k = runFrame(r, f), lab = label(h, fr.contact[k]);
+    const ok = k < fr.gap_cm.length && inRunAt(r, f, fr.gap_cm.length); return { r, k, ok, lab: ok?lab:"n/a", gap: ok?fr.gap_cm[k]:null, ct: ok&&fr.ctype?fr.ctype[k]:"n/a", ov: ok&&fr.overlap_cm?fr.overlap_cm[k]:null }; });
+}
+function renderInspector() {
+  const c = clipObj(), f = st.frame, rows = frameRows(f), hg = c.human.gap_cm[f];
+  $("ftitle").textContent = `Frame ${f} · ${(f/c.fps).toFixed(2)} s · human ${c.human.contact[f]?"in contact":"apart"} (hand gap ${hg.toFixed(1)} cm)`;
+  $("insp").innerHTML = `<table><tr><th>run</th><th>label</th><th>gap cm</th><th>contact type</th><th>overlap cm</th></tr>` +
+    rows.map(x => `<tr><td>${x.r.method}·${isPD(x.r.stage)?"PD":"kin"}${x.k===f?"":` (its frame ${x.k}, ${(x.k/x.r.fps).toFixed(2)} s)`}</td><td><span class="lab ${x.lab==="n/a"?"TN":x.lab}">${x.lab}</span></td><td>${x.gap==null?"n/a (run ended)":x.gap.toFixed(1)}</td><td>${x.ct}</td><td>${x.ov==null?"n/a":x.ov.toFixed(1)}</td></tr>`).join("") + `</table>`;
+}
+$("zoom").onclick = () => openZoom(st.zrun || (chosenRuns()[0] || {}).id);
+
+/* ---- zoom modal ---- */
+function openZoom(runId) {
+  if (!runId) return; st.zrun = runId; $("modal").classList.add("open"); drawZoom();
+}
+function drawZoom() {
+  const c = clipObj(), f = st.frame, run = chosenRuns().find(r=>r.id===st.zrun) || g1Runs().find(r=>r.id===st.zrun); if (!run) return;
+  const v = $("mvid"); v.innerHTML = run.video ? `<video src="${run.video}" muted playsinline></video>` : `<div class="ph">No video file for this run.<br>The numbers on the right still apply to frame ${f}.</div>`;
+  const vid = v.querySelector("video"); if (vid) vid.addEventListener("loadedmetadata", () => { vid.currentTime = f/c.fps; }), vid.currentTime = f/c.fps;
+  const k = runFrame(run, f), fr0 = run.frames, inRun = fr0 && k < fr0.gap_cm.length && inRunAt(run, f, fr0.gap_cm.length), fr = inRun ? fr0 : null, h = c.human.contact[f], lab = fr?label(h, fr.contact[k]):"n/a";   // k: the run's own frame at this time
+  const tabs = chosenRuns().map(r => `<span class="chip ${r.id===st.zrun?"on":""}" data-id="${r.id}">${r.method}·${isPD(r.stage)?"PD":"kin"}</span>`).join(" ");
+  $("mside").innerHTML = `<div style="display:flex;justify-content:space-between"><b>Frame ${f} · ${(f/c.fps).toFixed(2)} s</b><button id="mx">✕ close</button></div><div style="margin:6px 0">${tabs}</div>` +
+    (fr ? `<h3>Contact at this frame</h3><span class="lab ${lab}">${lab}</span> <span class="sub">${lab==="TP"?"robot in contact, human in contact":lab==="FP"?"robot in contact, human apart":lab==="FN"?"robot apart, human in contact":"both apart"}</span>
+      <div style="margin-top:6px"><span class="ctype ${fr.ctype[k]==="none"?"none":""}">${fr.ctype[k]}</span></div>${k===f?"":`<div class="sub">This run's own frame ${k} (${(k/run.fps).toFixed(2)} s, ${run.fps.toFixed(2)} fps).</div>`}
+      <h3>Distances</h3><table class="rd"><tr><td>robot hand gap</td><td>${fr.gap_cm[k].toFixed(1)} cm</td></tr><tr><td>human hand gap</td><td>${c.human.gap_cm[f].toFixed(1)} cm</td></tr>
+      <tr><td>robot-robot overlap</td><td>${fr.overlap_cm?fr.overlap_cm[k].toFixed(1)+" cm":"n/a"}</td></tr></table>` : `<p>${fr0?(k < fr0.gap_cm.length ? "This run has no frame at this time: its last frame is "+(fr0.gap_cm.length-1)+" ("+((fr0.gap_cm.length-1)/run.fps).toFixed(2)+" s)." : "This run has no frame "+k+" (it has "+fr0.gap_cm.length+" frames)."):"No per-frame data for this run."}</p>`) +
+    `<h3>Notes</h3><div class="sub">Contact type is the closest link pair at this frame (from the sphere model, radii are estimates). Labels compare the robot with the human at the clip's contact threshold. ← → step frames, Esc closes.</div>`;
+  $("mside").querySelectorAll(".chip").forEach(e => e.onclick = () => { st.zrun = e.dataset.id; drawZoom(); });
+  $("mx").onclick = closeZoom;
+}
+function closeZoom() { $("modal").classList.remove("open"); $("mvid").innerHTML = ""; }
+function step(d) { const N = clipObj().frames; st.frame = Math.max(0, Math.min(N-1, st.frame+d)); renderTimelineCursor(); renderInspector(); seekVideos(); if ($("modal").classList.contains("open")) drawZoom(); }
+document.addEventListener("keydown", e => { if (e.key==="Escape") closeZoom(); if (e.key==="ArrowRight") step(1); if (e.key==="ArrowLeft") step(-1); });
+$("modal").onclick = e => { if (e.target.id==="modal") closeZoom(); };
+
+/* ---- misc ---- */
+function renderFoot() {
+  const keys = Object.keys(M.registry).filter(k => st.metrics.has(k)); const cust = keys.filter(k => M.registry[k].origin==="custom").map(k=>M.registry[k].label), unv = keys.filter(k=>!M.registry[k].verified).length;
+  $("foot").textContent = `Values come from the manifest; none are typed in this page. Hatched = PD run with the root pinned to the reference (fall metrics do not apply). ` +
+    (cust.length?`Custom metrics (no paper): ${cust.join(", ")}. `:"") + (unv?`${unv} selected metric(s) not yet checked against the cited paper. `:"") + `Sources: ${uniq(chosenRuns().map(r=>r.source)).join(", ")}. ` + (clipObj().gap_definition?`Gap = ${clipObj().gap_definition}. `:"") + (clipObj().contact_definition?`Contact = ${clipObj().contact_definition}.`:"");
+}
+$("mbtn").onclick = () => { const l = $("mlist"); l.innerHTML = "<b>Choose metrics</b>";
+  for (const k of Object.keys(M.registry)) { const g = M.registry[k], lb = document.createElement("label"); lb.style.display = "block";
+    lb.innerHTML = `<input type="checkbox" ${st.metrics.has(k)?"checked":""}> ${g.label} <span class="pill">${g.origin}${g.verified?"":" · unverified"}</span>`;
+    lb.firstChild.onchange = e => { e.target.checked?st.metrics.add(k):st.metrics.delete(k); renderChart(); renderFoot(); }; l.appendChild(lb); }
+  $("metricdlg").showModal(); };
+$("mclose").onclick = () => $("metricdlg").close();
+$("play").onclick = () => { const v = [...document.querySelectorAll("#videos video")]; if (!v.length) return; const p = v.some(x=>!x.paused); v.forEach(x => p?x.pause():x.play()); $("play").textContent = p?"▶ Play all":"⏸ Pause"; };
+$("file").onchange = async e => { const f = e.target.files[0]; if (f) { M = JSON.parse(await f.text()); init(); } };
+window.addEventListener("resize", () => { renderChart(); renderTimeline(); });
+fetch("manifest.json").then(r => r.ok ? r.json() : null).then(j => { if (j) M = j; init(); }).catch(() => init());
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "tabs": [["library", "Library"], ["rules", "Rules"], ["viewer", "Viewer"], ["results", "Results"]],
+  "hiddenTabs": [["define", "Define success"]],
+  "scenarios": {"handshake": "Handshake", "hug": "Hug"},
+  "types": ["handshake", "hug", "reach", "dance"],
+  "chartGroups": [["matches_human", "Matches the human"], ["contact_cost", "Contact cost"], ["motion_quality", "Motion quality"], ["physical", "Physical (PD, root pinned)"], ["other", "Other"]]
+}

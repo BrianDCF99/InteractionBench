@@ -1,4 +1,4 @@
-"""Command-line entry points for preparation, execution, inspection, and replay."""
+"""Command-line entry points for preparation, execution, inspection, replay and evaluation."""
 
 import argparse
 import json
@@ -17,6 +17,8 @@ from .setup import GROUPINGS, load_setup
 from .viewer import export_replay, launch, start_viewer, stop_viewer
 
 VIEWER_CONNECT_TIMEOUT = 2.5
+# `run --evaluate`: the trial succeeded (exit 0 otherwise) but its evaluation did not complete.
+EVALUATION_INCOMPLETE = 3
 # Ctrl-C after the trial started is finalized as a `cancelled` result and printed as usual;
 # only an interruption before that propagates out of run_attempt.
 INTERRUPTED = (
@@ -59,6 +61,17 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--live-view", type=int, metavar="PORT")
     run.add_argument("--viewer", metavar="NAME", help="launch a registered live viewer")
     run.add_argument("--registry", type=Path, metavar="PATH")
+    run.add_argument(
+        "--evaluate",
+        action="store_true",
+        help="evaluate the finalized outcome after the trial (needs --evaluation-config)",
+    )
+    run.add_argument(
+        "--evaluation-config",
+        type=Path,
+        metavar="FILE",
+        help="interactionbench.evaluation-config.v1 file for --evaluate",
+    )
     inspect = commands.add_parser("inspect", help="display outcome metadata, result, and status")
     inspect.add_argument("outcome", type=Path)
     export = commands.add_parser("export", help="export the saved pose frames of an outcome")
@@ -81,6 +94,86 @@ def _parser() -> argparse.ArgumentParser:
         "with --scene fetch automatically)",
     )
     fetch.add_argument("scene", type=Path, help="interactionbench.visual_scene.v1 JSON file")
+    evaluate = commands.add_parser(
+        "evaluate",
+        help="evaluate a finalized outcome with an evaluation config (results are stored beside "
+        "the outcome and reused for identical inputs)",
+    )
+    evaluate.add_argument("outcome", type=Path)
+    evaluate.add_argument("--config", required=True, type=Path, metavar="FILE")
+    evaluate.add_argument(
+        "--evaluations",
+        type=Path,
+        metavar="DIR",
+        help="folder for the results (default: OUTCOME/evaluations)",
+    )
+    evaluate.add_argument(
+        "--force",
+        action="store_true",
+        help="evaluate again even when a valid result exists (the previous one is quarantined)",
+    )
+    metrics = commands.add_parser(
+        "metrics",
+        help="run an evaluator (evalkit) command, e.g. `interactionbench metrics report ...`",
+        add_help=False,
+    )
+    metrics.add_argument("arguments", nargs=argparse.REMAINDER)
+    results = commands.add_parser(
+        "results",
+        help="serve the results UI for saved outcomes and evaluations on this computer",
+    )
+    results.add_argument(
+        "--runs",
+        action="append",
+        required=True,
+        type=Path,
+        metavar="DIR",
+        help="a folder of outcomes (repeatable)",
+    )
+    results.add_argument("--port", type=int, default=8780, help="local port (0 picks a free one)")
+    results.add_argument("--open", action="store_true", help="open the page in a browser")
+    results.add_argument(
+        "--evaluation-config",
+        action="append",
+        default=[],
+        type=Path,
+        metavar="FILE",
+        help="evaluation config the page may run (repeatable)",
+    )
+    results.add_argument(
+        "--state",
+        type=Path,
+        metavar="DIR",
+        help="folder for the server's replay cache, your interaction types and logs "
+        "(default: a per-user cache folder)",
+    )
+    results.add_argument(
+        "--max-depth",
+        type=int,
+        default=None,
+        metavar="N",
+        help="search outcomes up to N folders below each run folder (default 8)",
+    )
+    results.add_argument(
+        "--web-viewer",
+        type=Path,
+        metavar="DIR",
+        help="a browser viewer runtime built by `interactionbench web-viewer` (default: the "
+        "newest one in the cache)",
+    )
+    web = commands.add_parser(
+        "web-viewer",
+        help="build the browser 3D viewer runtime once from Godot 4.4.1 and its web template",
+    )
+    web.add_argument("--godot", required=True, help="Godot 4.4.1 executable or Godot.app")
+    web.add_argument(
+        "--web-template",
+        required=True,
+        type=Path,
+        help="web_nothreads_release.zip of the Godot 4.4.1 export templates",
+    )
+    web.add_argument("--out", type=Path, help="output folder (default: in the per-user cache)")
+    web.add_argument("--check", action="store_true", help="check the inputs only")
     view = commands.add_parser("view", help="open a registered visualization program")
     view.add_argument("source")
     view.add_argument("--viewer", required=True)
@@ -199,11 +292,28 @@ def _send_terminal(stream: Any, result: dict[str, Any], error: BaseException | N
             )
 
 
+def _evaluation_config(args: argparse.Namespace) -> Any:
+    """Validate --evaluate before the trial starts, so a bad config never wastes a run."""
+    if args.evaluate != (args.evaluation_config is not None):
+        raise InteractionBenchError("--evaluate and --evaluation-config must be given together")
+    if not args.evaluate:
+        return None
+    from .evaluation import load_evaluation_config, require_evaluator
+    from .evaluation.engine import preflight
+
+    config = load_evaluation_config(args.evaluation_config)
+    require_evaluator()
+    preflight(config)
+    return config
+
+
 def _run(args: argparse.Namespace) -> int:
     run_id = args.run_id if args.run_id is not None else f"run-{uuid.uuid4().hex[:12]}"
     scene = _scene_choice(args.scene)
     if (args.viewer is None) != (args.registry is None):
         raise InteractionBenchError("--viewer and --registry must be given together")
+    evaluation_config = _evaluation_config(args)
+    handoff: dict[str, Any] | None = None
     if args.live_view is None and args.viewer is None:
         try:
             outcome, result = run_attempt(args.setup, run_id, scene=scene)
@@ -254,7 +364,29 @@ def _run(args: argparse.Namespace) -> int:
             _send_terminal(stream, result, None)
             if viewer is not None and result["status"] == "cancelled":
                 stop_viewer(viewer)
-    print(json.dumps({"outcome": str(outcome), "result": result}))
+            else:
+                # The viewer switches to the saved replay; evaluation (below) never blocks it.
+                from .handoff import deliver_replay
+
+                try:
+                    handoff = deliver_replay(stream, outcome, result)
+                except InteractionBenchError as handoff_error:
+                    print(
+                        f"interactionbench: no replay hand-over: {handoff_error}", file=sys.stderr
+                    )
+    # The outcome is finalized and its Environment closed; the evaluation reads it once.
+    evaluation_interrupted = False
+    try:
+        evaluation = _evaluate_after(outcome, result, evaluation_config)
+    except KeyboardInterrupt:
+        evaluation_interrupted = True
+        evaluation = {"status": "cancelled", "reason": "interrupted during the evaluation"}
+    printed: dict[str, Any] = {"outcome": str(outcome), "result": result}
+    if handoff is not None:
+        printed["replay"] = handoff
+    if evaluation is not None:
+        printed["evaluation"] = evaluation
+    print(json.dumps(printed))
     code = 1
     if result["status"] == "completed":
         code = 0
@@ -276,7 +408,49 @@ def _run(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         code = 1
-    return code
+    if evaluation is not None and evaluation["status"] != "completed":
+        print(
+            f"interactionbench: evaluation {evaluation['status']}: {evaluation.get('reason')}",
+            file=sys.stderr,
+        )
+        if code == 0:
+            code = EVALUATION_INCOMPLETE
+    return 130 if evaluation_interrupted else code
+
+
+def _evaluate_after(outcome: Path, result: dict[str, Any], config: Any) -> dict[str, Any] | None:
+    """Evaluate the finalized, closed outcome once; the execution result is never changed."""
+    if config is None:
+        return None
+    from .evaluation import evaluate_finalized
+
+    return evaluate_finalized(outcome, result, config)
+
+
+def _evaluate(args: argparse.Namespace) -> int:
+    from .evaluation import evaluate, load_evaluation_config
+
+    config = load_evaluation_config(args.config)
+    result = evaluate(args.outcome, config, evaluations_root=args.evaluations, force=args.force)
+    print(json.dumps(result.summary(), indent=2))
+    if result.status != "completed":
+        print(f"interactionbench: evaluation {result.status}: {result.reason}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _metrics(arguments: list[str]) -> int:
+    """Delegate to the evaluator's own command line (`evalkit`), unchanged. A missing evaluation
+    dependency is reported by `evalkit.entry` with the extra to install."""
+    from evalkit.entry import main as evalkit_main
+
+    try:
+        return int(evalkit_main(arguments) or 0)
+    except SystemExit as stop:
+        if isinstance(stop.code, str):
+            print(stop.code, file=sys.stderr)
+            return 2
+        return int(stop.code or 0)
 
 
 def _check_scene(path: Path, choice: SceneOverride = None) -> dict[str, object]:
@@ -331,6 +505,26 @@ def main(argv: list[str] | None = None) -> int:
                     print(path)
             case "view":
                 return launch(args.source, args.viewer, args.registry)
+            case "evaluate":
+                return _evaluate(args)
+            case "metrics":
+                return _metrics(args.arguments)
+            case "results":
+                from .evaluation.server import serve_results
+
+                return serve_results(
+                    args.runs,
+                    port=args.port,
+                    open_browser=args.open,
+                    evaluation_configs=args.evaluation_config,
+                    state=args.state,
+                    web_viewer=args.web_viewer,
+                    max_depth=args.max_depth,
+                )
+            case "web-viewer":
+                from .evaluation.web_runtime import build_web_viewer
+
+                print(build_web_viewer(args.godot, args.web_template, args.out, check=args.check))
             case "import-motion":
                 _import_motion(args)
             case "retarget-setup":

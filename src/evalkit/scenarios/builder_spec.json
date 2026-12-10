@@ -1,0 +1,171 @@
+{
+  "_doc": "ONE definition of the scenario builder. Python (evalkit/scenarios/builder.py) and the web page (site export / builder.html) both read this file: the YAML template, the sentence template, the option tables and the limits. A template line that is exactly {{token}} expands to the token's list of lines (an empty list removes the line); {{token}} inside a line is replaced by its text. Distances in the choices are cm; the YAML is in metres.",
+  "limits": {
+    "trigger_cm": [
+      1,
+      100
+    ],
+    "trigger_min_frames": [
+      1,
+      300
+    ],
+    "success_cm": [
+      1,
+      100
+    ],
+    "success_min_frames": [
+      1,
+      300
+    ],
+    "forbidden_cm": [
+      1,
+      100
+    ]
+  },
+  "fps_for_seconds": 30,
+  "interactions": {
+    "hug": {
+      "title": "Hug",
+      "default_pair": "wrist_to_partner_torso",
+      "tuned_note": "Preset numbers follow the built-in hug scenario and are still guesses.",
+      "defaults": {
+        "trigger_cm": 30,
+        "trigger_min_frames": 5,
+        "success_cm": 45,
+        "success_min_frames": 3
+      }
+    },
+    "handshake": {
+      "title": "Handshake",
+      "default_pair": "right_wrist_to_right_wrist",
+      "tuned_note": "Preset numbers follow the built-in handshake scenario and are still guesses.",
+      "defaults": {
+        "trigger_cm": 35,
+        "trigger_min_frames": 5,
+        "success_cm": 30,
+        "success_min_frames": 10
+      }
+    },
+    "reach": {
+      "title": "Reach (no contact expected)",
+      "default_pair": "either_wrist",
+      "tuned_note": "Contact must NOT happen: the chosen pairs are the forbidden pairs.",
+      "defaults": {
+        "trigger_cm": 35,
+        "trigger_min_frames": 5,
+        "forbidden_cm": 20
+      }
+    },
+    "dance": {
+      "title": "Dance",
+      "default_pair": "either_wrist",
+      "tuned_note": "The built-in dance scenario is an untuned stub too.",
+      "defaults": {
+        "trigger_cm": 35,
+        "trigger_min_frames": 5,
+        "success_cm": 35,
+        "success_min_frames": 5
+      }
+    },
+    "custom": {
+      "title": "Custom",
+      "default_pair": "right_wrist_to_right_wrist",
+      "tuned_note": "Nothing is preset.",
+      "defaults": {
+        "trigger_cm": 35,
+        "trigger_min_frames": 5,
+        "success_cm": 20,
+        "success_min_frames": 5
+      }
+    }
+  },
+  "pairs": {
+    "right_wrist_to_right_wrist": {
+      "label": "right wrist to right wrist",
+      "phrase": "the right wrists",
+      "torso": false,
+      "yaml": [
+        "  - {a: right_wrist, b: right_wrist, symmetric: true}"
+      ],
+      "flow": [
+        "{a: right_wrist, b: right_wrist, symmetric: true}"
+      ]
+    },
+    "either_wrist": {
+      "label": "either wrist to either wrist",
+      "phrase": "any wrist of one person and any wrist of the other",
+      "torso": false,
+      "yaml": [
+        "  - {a: right_wrist, b: right_wrist, symmetric: true}",
+        "  - {a: left_wrist, b: left_wrist, symmetric: true}",
+        "  - {a: right_wrist, b: left_wrist, symmetric: true}"
+      ],
+      "flow": [
+        "{a: right_wrist, b: right_wrist, symmetric: true}",
+        "{a: left_wrist, b: left_wrist, symmetric: true}",
+        "{a: right_wrist, b: left_wrist, symmetric: true}"
+      ]
+    },
+    "wrist_to_partner_torso": {
+      "label": "wrist to partner torso box",
+      "phrase": "a wrist and the partner's torso box",
+      "torso": true,
+      "yaml": [
+        "  - {a: left_wrist, b: torso, symmetric: true}",
+        "  - {a: right_wrist, b: torso, symmetric: true}"
+      ],
+      "flow": [
+        "{a: left_wrist, b: torso, symmetric: true}",
+        "{a: right_wrist, b: torso, symmetric: true}"
+      ]
+    }
+  },
+  "enums": {
+    "any_all": [
+      "any",
+      "all"
+    ]
+  },
+  "words": {
+    "pairs": {
+      "any": "at least one measured pair",
+      "all": "every measured pair"
+    },
+    "agents": {
+      "any": "at least one of the two people",
+      "all": "both people"
+    }
+  },
+  "metric_scope": {
+    "whole_clip": "[foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, contact_preservation, f1_whole_clip, f1_wrist_pdf, awd, jpe]",
+    "whole_clip_reach": "[foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, f1_whole_clip]",
+    "in_window_base": [
+      "hand_gap",
+      "f1_in_window"
+    ],
+    "in_window_success": "success",
+    "in_window_torso": "wrist_in_torso"
+  },
+  "yaml_template": [
+    "# {{title}} scenario written by `evalkit new-scenario` (or the scenario builder page).",
+    "# UNTUNED: every number is a choice made by a person, not a value taken from a paper. {{tuned_note}}.",
+    "name: {{name}}",
+    "tuned: false",
+    "{{expect_contact_lines}}",
+    "{{contact_pairs_lines}}",
+    "trigger: {tau_m: {{tau_m}}, k_frames: {{k_frames}}, margin_m: 0.05, hysteresis: true}   # applied to the HUMAN pair distance",
+    "phases: {hold_trim_frac: 0.2}",
+    "{{torso_box_lines}}",
+    "{{sanity_lines}}",
+    "{{success_lines}}",
+    "metric_scope:",
+    "  whole_clip: {{whole_clip}}",
+    "  in_window: {{in_window}}"
+  ],
+  "sentence_template": {
+    "success": "Success means that, for {{agents_word}}, {{pairs_word}} ({{phrase}}) is within {{cm}} cm for at least {{n}} consecutive frames ({{secs}} s at {{fps}} fps), while the interaction is happening (inside the contact window found on the human).",
+    "none": "No success rule: the scenario only finds the contact window on the human and reports the metrics inside it.",
+    "reach": "This scenario expects NO contact: it passes if {{phrase}} never come within {{cm}} cm.",
+    "window": "The interaction is happening while the distance between {{phrase}} on the human is under {{trigger_cm}} cm for at least {{trigger_n}} consecutive frames (it ends after the same number of frames beyond {{release_cm}} cm)."
+  }
+}

@@ -109,7 +109,7 @@ The Godot viewer selects assets per actor:
 | `--actor-avatar partner=partner-avatar.json` | The partner is drawn as a skinned humanoid avatar. |
 | `--geometry-file partner-geometry.json` | The partner is drawn with its collision and body shapes. This works without any avatar download. |
 
-The avatar driver (`integrations/godot/avatar.gd`) reads the rig file written in step 3. For each mapped Biped bone it computes `W = D * A * W_rest`: `D` is the partner body's rotation from its rest frame, `A` aligns the avatar bone's rest direction with the partner segment's rest direction (using the character's left, forward, or up axis to fix the twist), and `W_rest` is the bone's rest rotation. Unmapped bones (spine segments, neck, head, clavicles, fingers, toes) keep their rest pose relative to their parent. The avatar is scaled to the partner's hip-to-ankle length (0.79 for the Rocketbox female avatar) and anchored at the hip midpoint every frame.
+The avatar driver ([`avatar.gd`](../src/interactionbench/godot/avatar.gd), part of the Godot project installed with the package as `interactionbench/godot`) reads the rig file written in step 3. For each mapped Biped bone it computes `W = D * A * W_rest`: `D` is the partner body's rotation from its rest frame, `A` aligns the avatar bone's rest direction with the partner segment's rest direction (using the character's left, forward, or up axis to fix the twist), and `W_rest` is the bone's rest rotation. Unmapped bones (spine segments, neck, head, clavicles, fingers, toes) keep their rest pose relative to their parent. The avatar is scaled to the partner's hip-to-ankle length (0.79 for the Rocketbox female avatar) and anchored at the hip midpoint every frame.
 
 | Avatar bone | Driven by partner body | Segment used for alignment |
 | --- | --- | --- |
@@ -128,12 +128,15 @@ Checked on every fifth frame of the released waltz, every driven avatar bone sta
 
 The viewer can auto-play a replay, follow the dancers, fix the camera, add a caption, hide the playback row, and quit at the end. Godot's movie writer renders the frames and `ffmpeg` builds the GIF. `g1.glb` and `partner-avatar.json` are the files written by the [human partner variant](../integrations/codance/README.md#human-partner-variant) commands.
 
+The Godot project is installed with the package. Godot writes its import cache into the project it runs, so the recipe runs the same writable copy that the [Godot registry](../integrations/godot/viewers.toml) names `{godot_project}` (see [viewer format](outcomes.md#viewer-format)): `prepared_project()` checks that copy, creates it in the per-user cache when needed (`INTERACTIONBENCH_CACHE_DIR` chooses another folder), and prints its absolute path. Run it with the `python` of the environment where InteractionBench is installed. The quotes keep paths that contain spaces intact.
+
 ```sh
 interactionbench export runs/codance-human-partner/runs/human-partner \
   runs/codance-human-partner/human-partner-replay.json
 R="$PWD/runs/codance-human-partner"
+P="$(python -c 'from interactionbench.viewer_project import prepared_project; print(prepared_project())')"
 mkdir -p "$R/frames"
-godot --path integrations/godot --resolution 960x540 --fixed-fps 20 \
+godot --path "$P" --resolution 960x540 --fixed-fps 20 \
   --write-movie "$R/frames/f.png" -- --source "$R/human-partner-replay.json" \
   --actor-glb "robot=$R/g1.glb" --actor-avatar "partner=$R/partner-avatar.json" \
   --autoplay --exit-at-end --follow --no-controls --camera 330,1.9,0.2 \

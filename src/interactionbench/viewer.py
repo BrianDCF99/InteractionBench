@@ -171,14 +171,21 @@ def start_viewer(
         or not argv
         or any(not isinstance(argument, str) or not argument for argument in argv)
         or argv.count("{source}") != 1
-        or argv[0] in ("{source}", "{registry_dir}")
+        or argv[0] in ("{source}", "{registry_dir}", "{godot_project}")
     ):
         raise InteractionBenchError(
             "Viewer argv needs a program and one standalone {source} argument"
         )
     resolved = _source(source)
+    project = ""
+    if any("{godot_project}" in arg for arg in argv):
+        from .viewer_project import prepared_project
+
+        project = str(prepared_project())
     command = [
-        resolved if arg == "{source}" else arg.replace("{registry_dir}", str(registry.parent))
+        resolved
+        if arg == "{source}"
+        else arg.replace("{registry_dir}", str(registry.parent)).replace("{godot_project}", project)
         for arg in argv
     ]
     if command[0] == "godot":

@@ -47,7 +47,7 @@ def test_fresh_humanoid_install_live_and_relocated_replay(tmp_path):
     godot = os.environ.get("GODOT") or shutil.which("godot")
     if not godot:
         pytest.skip("Install Godot and set GODOT")
-    project = Path(__file__).resolve().parents[2] / "godot"
+    project = Path(__file__).resolve().parents[3] / "src" / "interactionbench" / "godot"
     work = tmp_path / "fresh user with spaces"
     work.mkdir()
     environment = os.environ.copy()

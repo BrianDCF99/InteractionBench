@@ -1,0 +1,21 @@
+# Matches evalkit.synthetic.ROBOT_LINKS. For tests and the CLI demo only.
+robot: synthetic_g1
+foot_links: [left_ankle, right_ankle]
+foot_sole_offset_m: null
+default_radius_m: 0.05
+link_radii_m:
+  pelvis: 0.10
+  torso: 0.12
+  head: 0.09
+keypoints:
+  pelvis: pelvis
+  head: head
+  left_shoulder: left_shoulder
+  right_shoulder: right_shoulder
+  left_elbow: left_elbow
+  right_elbow: right_elbow
+  left_wrist: left_wrist
+  right_wrist: right_wrist
+  left_ankle: left_ankle
+  right_ankle: right_ankle
+torso_links: [pelvis, torso]

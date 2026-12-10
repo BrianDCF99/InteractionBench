@@ -1,0 +1,11 @@
+# Metric presets for --metrics (a preset name or a registry key, comma separated). A metric can be in several presets.
+# hand_gap is an alias for the wrist-link hand gap of the clip's scenario; the four explicit keys stay available. Keys that do not
+# apply to the clip's scenario are skipped without a 'not run' line; a key that applies but cannot run prints one.
+# "*" = every record in configs/metric_registry.yaml.
+presets:
+  quick: [hand_gap, foot_penetration_max_depth, awd]
+  feet: [foot_skating_duration, foot_skating_max_velocity, foot_penetration_duration, foot_penetration_max_depth, true_sole_foot_height]
+  interaction: [hand_gap_wrist_min4_hug, hand_gap_wrist_rr_handshake, hand_gap_handbody_min4_hug, hand_gap_handbody_rr_handshake, wrist_to_torso_box_distance, wrist_in_torso_share, awd, contact_prf1, contact_prf1_in_window,
+                baseline_f1, contact_preservation, task_success, sphere_inter_robot_penetration, jpe]
+  physics: [global_tracking_error, local_tracking_error, mpjpe, large_angle_ratio, fall_rate, mutual_fall_rate, contact_force_symmetry]
+  full: "*"

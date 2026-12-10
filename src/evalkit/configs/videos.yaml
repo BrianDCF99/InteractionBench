@@ -1,0 +1,8 @@
+# Run -> video file, used ONLY by `evalkit export-site` (no guessing, no name matching). Paths are relative to --videos.
+# Run id = method/stage (stage = kinematic | pd_pinned_root). Runs not listed here get video: null and are printed.
+# Example (fill in yourself):
+#   videos:
+#     "377":
+#       "gmr/kinematic": 377/gmr_kinematic.mp4
+#       "omni/pd_pinned_root": 377/omni_pd.mp4
+videos: {}

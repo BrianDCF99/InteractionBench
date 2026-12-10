@@ -1,0 +1,127 @@
+--- a/viewer.gd
++++ b/viewer.gd
+@@ -121,6 +121,9 @@
+ 		if name.is_empty() or not name.is_valid_filename() or name.contains("."):
+ 			name = "replay"
+ 		args = PackedStringArray(["--source", "res://%s.json" % name, "--g1-glb", "res://g1.bin"])
++		if not FileAccess.file_exists("res://%s.json" % name):
++			# generic runtime: the replay is not packaged, so it comes from the serving page
++			args = await _fetch_web_replay(name)
+ 		if not note.is_empty():
+ 			args.append_array(["--caption", note])
+ 	if args.size() < 2 or args[0] != "--source":
+@@ -202,7 +205,7 @@
+ 	if location.begins_with("ws://127.0.0.1:"):
+ 		mode = "live"
+ 		_set_status("Live   waiting for simulation")
+-	elif location.contains("://") and not location.begins_with("res://"):
++	elif location.contains("://") and not location.begins_with("res://") and not location.begins_with("user://"):
+ 		_set_status("Only local WebSocket URLs are accepted.")
+ 		location = ""
+ 	else:
+@@ -1113,3 +1116,105 @@
+ 	if OS.has_feature("web") and _cb_seek != null:
+ 		var pl := "true" if playing else "false"
+ 		JavaScriptBridge.eval("window.ibViewer.currentFrame=%d;window.ibViewer.isPlaying=%s;window.parent.postMessage({type:'ib-frame',frame:%d,playing:%s},'*')" % [index, pl, index, pl])
++
++
++# ---- generic web runtime (interactionbench results): replays from the serving page -----------------------
++# One build serves every run: `?replay=NAME` loads data/NAME.json (an interactionbench.replay.v1 or v2 document)
++# and, when the server has one, data/NAME.glb (the model's meshes) from the folder of the page, through bounded
++# GET requests to the local results server. A v2 replay keeps the run's saved scene: every asset its visual scene
++# lists is fetched from data/NAME.assets/FILE into the folder the replay names, and the viewer checks each one's
++# sha256 before loading it, exactly as for a saved replay on disk. Nothing is packaged per run.
++const WEB_REPLAY_LIMIT := 268435456
++const WEB_ASSET_LIMIT := 256
++
++
++func _fetch_web_replay(name: String) -> PackedStringArray:
++	_set_status("Loading replay %s" % name)
++	var base := str(JavaScriptBridge.eval("new URL('data/', window.location.href).href"))
++	var folder := "user://web-replays/%s" % name
++	_clear_web_folder(folder)
++	DirAccess.make_dir_recursive_absolute(folder)
++	var replay_path := folder.path_join("replay.json")
++	var mesh_path := folder.path_join("model.glb")
++	var missing := PackedStringArray(["--source", "user://missing-replay.json"])
++	var args := PackedStringArray(["--source", replay_path])
++	if not await _web_download(base + name + ".json", replay_path):
++		_set_status("Replay %s could not be loaded from the results server" % name)
++		args = missing
++	else:
++		var problem := await _fetch_web_scene_assets(base + name + ".assets/", replay_path)
++		if not problem.is_empty():
++			_fail_scene(problem)
++			args = missing
++		elif await _web_download(base + name + ".glb", mesh_path):
++			args.append_array(["--g1-glb", mesh_path])
++	# Runs once the caller has opened the replay (and built its scene): tell the page which
++	# world it shows.
++	call_deferred("_publish_web_scene")
++	return args
++
++
++# The asset files of a saved scene, into the folder the replay names beside it. Returns "" when there are none
++# or every one arrived (their hashes are checked when the scene is built), else what went wrong.
++func _fetch_web_scene_assets(base: String, replay_path: String) -> String:
++	var content: Variant = JSON.parse_string(FileAccess.get_file_as_string(replay_path))
++	if not content is Dictionary or content.get("schema") != SCENE_REPLAY_SCHEMA:
++		return ""
++	var folder: Variant = content.get("scene_assets")
++	if folder == null:
++		return ""
++	if not _relative_path(folder):
++		return "Replay scene_assets must be a relative folder: %s" % str(folder)
++	var scene: Variant = content.get("scene")
++	var visual: Variant = scene.get("visual") if scene is Dictionary else null
++	var assets: Variant = visual.get("scene").get("assets") if visual is Dictionary and visual.get("scene") is Dictionary else null
++	if not assets is Array or assets.size() > WEB_ASSET_LIMIT:
++		return "The replay's scene lists no valid asset files"
++	var target := replay_path.get_base_dir().path_join(folder)
++	for item: Variant in assets:
++		var file: Variant = item.get("file") if item is Dictionary else null
++		if not _relative_path(file):
++			return "A scene asset entry is malformed"
++		var path := target.path_join(file)
++		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
++		if not await _web_download(base + str(file).uri_encode().replace("%2F", "/"), path):
++			return "Scene asset %s could not be loaded from the results server" % str(file)
++	return ""
++
++
++# The world the replay asked for, for the page: the scene identity ("default" for the built-in
++# world), the error when it could not be built, and the scene parts that were built.
++func _publish_web_scene() -> void:
++	var state := {"identity": scene_identity, "error": scene_error, "nodes": scene_nodes.keys()}
++	JavaScriptBridge.eval("window.ibScene=%s;window.parent.postMessage({type:'ib-scene',scene:window.ibScene},'*')" % JSON.stringify(state))
++
++
++func _clear_web_folder(folder: String) -> void:
++	if not DirAccess.dir_exists_absolute(folder):
++		return
++	for child in DirAccess.get_directories_at(folder):
++		_clear_web_folder(folder.path_join(child))
++	for file in DirAccess.get_files_at(folder):
++		DirAccess.remove_absolute(folder.path_join(file))
++	DirAccess.remove_absolute(folder)
++
++
++func _web_download(url: String, path: String) -> bool:
++	if FileAccess.file_exists(path):
++		DirAccess.remove_absolute(path)
++	var request := HTTPRequest.new()
++	request.body_size_limit = WEB_REPLAY_LIMIT
++	add_child(request)
++	if request.request(url) != OK:
++		request.queue_free()
++		return false
++	var response: Array = await request.request_completed
++	request.queue_free()
++	if int(response[0]) != HTTPRequest.RESULT_SUCCESS or int(response[1]) != 200:
++		return false
++	var file := FileAccess.open(path, FileAccess.WRITE)
++	if file == null:
++		return false
++	file.store_buffer(response[3])
++	file.close()
++	return true

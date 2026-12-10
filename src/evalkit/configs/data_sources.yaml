@@ -1,0 +1,6 @@
+# Motion capture sources the Library's "Data sources" view lists. Only sources that are in use here are listed; where adding a source lives is not decided yet.
+sources:
+  - name: InterHuman
+    skeleton: 22-joint body
+    fps: 29.97
+    basis: "fps VERIFIED from the report headers of clips 377 and 1137; the 22 joints are REPORTED by Chloe, and the keypoint mapping in evalkit/keypoints.py is a GUESS (SMPL-X body order)."

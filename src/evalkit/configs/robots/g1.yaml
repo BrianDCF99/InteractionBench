@@ -1,0 +1,130 @@
+# Unitree G1 (29 DoF) settings for evalkit. Link names are the MJCF body names in
+# GMR/assets/unitree_g1/g1_mocap_29dof.xml; adapters must emit pos_r* in these names.
+robot: g1
+
+# Foot links used for skating and foot-floor penetration.
+foot_links: [left_ankle_roll_link, right_ankle_roll_link]
+
+# Foot height. The PRIMARY foot height is the per-frame TRUE sole z (lowest collision-sphere bottom of the foot,
+# computed by the adapter from the MJCF with the real foot orientation); the PDF's link-origin height is the
+# second variant. A fixed origin-to-sole offset is NOT used: measured on real FK it is 0.049-0.057 m in the median
+# and up to 0.13 m when the foot is tilted (it is 0.035 m only for a flat foot), so a constant is wrong.
+# Set a number here only to get a labelled secondary `*_fixed_offset` key.
+foot_sole_offset_m: null
+
+# Sphere radii (m) for the inter-robot penetration approximation. One sphere per link,
+# centred on the link origin.
+#   shoulder_pitch / shoulder_roll: VERIFIED (cylinder collision geoms, radius 0.03 in the MJCF).
+#   everything else: ESTIMATE (the MJCF collision geoms are meshes, and no radius was derived
+#   from them). Treat inter-robot depth as an approximation.
+default_radius_m: 0.05   # ESTIMATE, used for any link not listed
+link_radii_verified: [left_shoulder_pitch_link, left_shoulder_roll_link, right_shoulder_pitch_link, right_shoulder_roll_link]
+link_radii_m:
+  pelvis: 0.10                  # ESTIMATE
+  waist_yaw_link: 0.08          # ESTIMATE
+  waist_roll_link: 0.08         # ESTIMATE
+  torso_link: 0.12              # ESTIMATE
+  head_link: 0.09               # ESTIMATE
+  head_point: 0.09              # ESTIMATE
+  left_hip_pitch_link: 0.06     # ESTIMATE
+  left_hip_roll_link: 0.06      # ESTIMATE
+  left_hip_yaw_link: 0.06       # ESTIMATE
+  left_knee_link: 0.05          # ESTIMATE
+  left_ankle_pitch_link: 0.04   # ESTIMATE
+  left_ankle_roll_link: 0.04    # ESTIMATE
+  right_hip_pitch_link: 0.06    # ESTIMATE
+  right_hip_roll_link: 0.06     # ESTIMATE
+  right_hip_yaw_link: 0.06      # ESTIMATE
+  right_knee_link: 0.05         # ESTIMATE
+  right_ankle_pitch_link: 0.04  # ESTIMATE
+  right_ankle_roll_link: 0.04   # ESTIMATE
+  left_shoulder_pitch_link: 0.03   # VERIFIED (MJCF cylinder)
+  left_shoulder_roll_link: 0.03    # VERIFIED (MJCF cylinder)
+  left_shoulder_yaw_link: 0.05     # ESTIMATE
+  left_elbow_link: 0.045           # ESTIMATE
+  left_wrist_roll_link: 0.04       # ESTIMATE
+  left_wrist_pitch_link: 0.04      # ESTIMATE
+  left_wrist_yaw_link: 0.045       # ESTIMATE
+  left_rubber_hand: 0.05           # ESTIMATE
+  right_shoulder_pitch_link: 0.03  # VERIFIED (MJCF cylinder)
+  right_shoulder_roll_link: 0.03   # VERIFIED (MJCF cylinder)
+  right_shoulder_yaw_link: 0.05    # ESTIMATE
+  right_elbow_link: 0.045          # ESTIMATE
+  right_wrist_roll_link: 0.04      # ESTIMATE
+  right_wrist_pitch_link: 0.04     # ESTIMATE
+  right_wrist_yaw_link: 0.045      # ESTIMATE
+  right_rubber_hand: 0.05          # ESTIMATE
+
+# Keypoint roles -> link names (contact pairs, torso box, AWD, JPE). Three profiles; every table, plot and CSV row
+# is labelled with the one used.
+#   anatomical (DEFAULT, method-neutral): shoulders at the shoulder-joint centre, wrists at the wrist.
+#     Shoulder link chosen by measurement (VERIFIED, identical in both MJCFs, zero pose): left-right shoulder width is
+#     pitch 0.2004 m, roll 0.2811 m, yaw 0.2936 m, against the scaled human 0.296 x 0.830 = 0.2457 m. Roll is closest
+#     (3.5 cm off; none matches) and sits at shoulder height (z 0.289 m above the pelvis); the yaw link is 0.10 m LOWER
+#     (z 0.186 m, in the upper arm). Choosing roll is a GUESS: the true joint centre is not a body origin.
+#   gmr_targets: the links GMR matches to the human (VERIFIED from smplx_to_g1.json): shoulder_yaw (10 cm below the
+#     shoulder joint), elbow, wrist_yaw, pelvis.
+#   omni_targets: the links holosoma matches (VERIFIED from data_type.py): shoulder_roll, elbow, rubber_hand (holosoma's
+#     body is *_rubber_hand_link; the adapter aliases it to the canonical name used here), pelvis_contour_link ~ pelvis.
+# head and ankle roles are our own choice in every profile (GMR has no head target). The head is a derived point.
+default_profile: anatomical
+keypoints:
+  pelvis: pelvis
+  head: head_point           # DERIVED point, see derived_links (head_link is a stub at pelvis height)
+  left_shoulder: left_shoulder_roll_link
+  right_shoulder: right_shoulder_roll_link
+  left_elbow: left_elbow_link
+  right_elbow: right_elbow_link
+  left_wrist: left_wrist_yaw_link
+  right_wrist: right_wrist_yaw_link
+  left_ankle: left_ankle_roll_link
+  right_ankle: right_ankle_roll_link
+keypoint_profiles:
+  gmr_targets:
+    left_shoulder: left_shoulder_yaw_link
+    right_shoulder: right_shoulder_yaw_link
+  omni_targets:
+    left_shoulder: left_shoulder_roll_link
+    right_shoulder: right_shoulder_roll_link
+    left_wrist: left_rubber_hand
+    right_wrist: right_rubber_hand
+
+# Links that stand for the "torso" in wrist-to-torso contact pairs (for inter-robot tolerance).
+torso_links: [pelvis, waist_yaw_link, waist_roll_link, torso_link]
+
+# Palm point relative to the wrist link, in the LINK frame (metres). Default 0 = link origin.
+# wrist_yaw_link's origin is the wrist, NOT the palm: hand-to-hand distances are therefore larger than
+# palm-to-palm by about one hand length. VERIFIED from the MJCF: the *_rubber_hand body sits at
+# (0.0415, 0.003, 0) in the wrist_yaw_link frame; the palm centre is probably further out (not measured).
+# (See the omni_targets profile for the OmniRetarget hand link.) A non-zero value needs the wrist link orientation, which the common npz lacks, so prefer an adapter
+# that adds the palm as its own link. Step 5: check these links against the GMR/OmniRetarget
+# end-effector targets.
+hand_offset_m:
+  left_wrist: [0.0, 0.0, 0.0]
+  right_wrist: [0.0, 0.0, 0.0]
+
+# Links an adapter emits, by canonical (GMR MJCF) name, so every method has the same link set. Excludes
+# head_link (stub at pelvis height), head_mocap and imu_in_torso (helpers), the toe links (not in holosoma's
+# model) and holosoma-only bodies (foot spheres, thumb, pinky, waist_support, ankle_intermediate).
+emit_links: [pelvis, pelvis_contour_link,
+  left_hip_pitch_link, left_hip_roll_link, left_hip_yaw_link, left_knee_link, left_ankle_pitch_link, left_ankle_roll_link,
+  right_hip_pitch_link, right_hip_roll_link, right_hip_yaw_link, right_knee_link, right_ankle_pitch_link, right_ankle_roll_link,
+  waist_yaw_link, waist_roll_link, torso_link,
+  left_shoulder_pitch_link, left_shoulder_roll_link, left_shoulder_yaw_link, left_elbow_link,
+  left_wrist_roll_link, left_wrist_pitch_link, left_wrist_yaw_link, left_rubber_hand,
+  right_shoulder_pitch_link, right_shoulder_roll_link, right_shoulder_yaw_link, right_elbow_link,
+  right_wrist_roll_link, right_wrist_pitch_link, right_wrist_yaw_link, right_rubber_hand]
+
+# Points that are not bodies: parent origin + R_parent @ offset (computed by the adapter at FK time).
+# head_point: VERIFIED in g1_mocap_29dof.xml: head_link sits at (0.004, 0, -0.044) in torso_link, i.e. at pelvis
+# height (a stub); head_mocap is an ORDINARY rigid child of torso_link at (0, 0, 0.40) (nmocap = 0,
+# body_mocapid = -1), so its FK follows qpos and equals this derived point. The point is defined as
+# torso_link + R_torso @ (0, 0, 0.40) so it also exists in models without a head_mocap body. holosoma's
+# torso_link origin differs from GMR's by 10-12 mm, so this point differs by about that between the two models.
+derived_links:
+  head_point: {parent: torso_link, offset_m: [0.0, 0.0, 0.40]}
+
+# Canonical name -> body name in other models (holosoma's G1 calls the hand body *_rubber_hand_link).
+body_aliases:
+  left_rubber_hand: [left_rubber_hand_link]
+  right_rubber_hand: [right_rubber_hand_link]

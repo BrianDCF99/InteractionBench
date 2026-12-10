@@ -1,0 +1,18 @@
+# Reach: contact should be ZERO. Sanity check, not an interaction. Values are GUESS.
+name: reach
+expect_contact: false
+contact_pairs: []                 # no contact windows are computed
+trigger: {tau_m: 0.35, k_frames: 5, margin_m: 0.05, hysteresis: true}   # unused: no pairs
+phases: {hold_trim_frac: 0.2}
+sanity:                           # robot pairs that must NOT come within tau_m
+  tau_m: 0.2                      # GUESS (the PDF's strictest tau)
+  forbidden_pairs:
+    - {a: right_wrist, b: right_wrist}
+    - {a: left_wrist, b: left_wrist}
+    - {a: right_wrist, b: left_wrist, symmetric: true}
+    - {a: left_wrist, b: torso, symmetric: true}
+    - {a: right_wrist, b: torso, symmetric: true}
+success: {type: none}
+metric_scope:
+  whole_clip: [foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, f1_whole_clip]
+  in_window: []

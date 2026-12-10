@@ -154,7 +154,11 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--headless", action="store_true", help="Run the simulation without a viewer")
     mode.add_argument("--prepare-only", action="store_true", help="Prepare inputs without running")
-    parser.add_argument("--godot-project", type=Path, default=Path("integrations/godot"))
+    parser.add_argument(
+        "--godot-project",
+        type=Path,
+        help="Godot viewer project folder (default: the project installed with interactionbench)",
+    )
     parser.add_argument("--run-id", help="A new outcome ID; a unique ID is used by default")
     parser.add_argument("--scene", help="A scene bundle folder, or none")
     args = parser.parse_args(argv)
@@ -162,8 +166,12 @@ def main(argv: list[str] | None = None) -> int:
         godot = None
         if not args.headless and not args.prepare_only:
             godot = _godot()
+            if args.godot_project is None:
+                from interactionbench.viewer_project import prepared_project
+
+                args.godot_project = prepared_project()
             if not (args.godot_project / "project.godot").is_file():
-                raise InteractionBenchError("Run from the repository root or set --godot-project")
+                raise InteractionBenchError(f"No Godot project in {args.godot_project}")
         path = prepare_demo(args.output, args.cache)
         if args.prepare_only:
             print(path)

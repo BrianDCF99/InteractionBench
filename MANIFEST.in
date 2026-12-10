@@ -1,0 +1,23 @@
+# The source distribution holds what its shipped regression tests and documentation read: the whole
+# test suite with its shared fixtures and the evaluator's regression tree, the documentation (with
+# the evaluator's migration map, capability matrix and metric definitions), the examples, the CI
+# workflow the workflow test checks, the repository's ignore rules the evaluator's tests check, and
+# the integration documents and files the documentation links to. The integration packages
+# themselves are separate distributions (integrations/*).
+include LICENSE README.md conftest.py .gitignore MANIFEST.in
+graft .github/workflows
+graft docs
+graft tests
+graft examples
+include integrations/*/README.md
+include integrations/godot/viewers.toml
+include integrations/interaction_graph/salsa.json
+include integrations/codance/src/interactionbench_codance/demo_assets/NOTICE
+include integrations/codance/src/interactionbench_codance/replay.py
+include integrations/codance/src/interactionbench_codance/springs.py
+include integrations/interaction_graph/src/interactionbench_salsa/bullet_scene.py
+# Local build output of a plugin installed from this tree (pip's build/ and *.egg-info) is never
+# part of the source.
+prune examples/*/build
+prune examples/*/src/*.egg-info
+global-exclude __pycache__ *.py[cod] .DS_Store
