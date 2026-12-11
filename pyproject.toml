@@ -121,6 +121,13 @@ explicit_package_bases = true
 mypy_path = "src:integrations/codance/src:integrations/gmr/src:integrations/omniretarget/src:integrations/yahmp/src:integrations/interaction_graph/src:examples/scene_plugin/src"
 
 [[tool.mypy.overrides]]
+# Keep strict checking of InteractionBench's typed boundary. The imported evaluator
+# remains untyped; follow its signatures without applying our strict policy to its
+# implementation. Installed wheels and editable installs must use the same scope.
+module = ["evalkit", "evalkit.*"]
+follow_imports = "silent"
+
+[[tool.mypy.overrides]]
 module = [
     "addon_utils",
     "bpy",

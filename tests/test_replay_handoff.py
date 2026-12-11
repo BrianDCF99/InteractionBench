@@ -179,20 +179,27 @@ def test_godot_switches_from_live_to_the_saved_replay(tmp_path: Path, setup_file
     godot = _godot()
     probe = tmp_path / "handoff_probe.gd"
     probe.write_text(HANDOFF_PROBE)
+    stdout_path, stderr_path = tmp_path / "godot.stdout", tmp_path / "godot.stderr"
     with (
         LiveStream("handoff", 0) as stream,
+        stdout_path.open("w") as output,
+        stderr_path.open("w") as errors,
         subprocess.Popen(
-            [godot, "--headless", "--path", str(PROJECT), "--script", str(probe), "--"]
+            [godot, "--headless", "--verbose", "--path", str(PROJECT), "--script", str(probe), "--"]
             + ["--source", f"ws://127.0.0.1:{stream.port}"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            # The parent waits for the socket before collecting output. File sinks cannot
+            # fill up and block startup as unattended subprocess pipes can on Windows.
+            stdout=output,
+            stderr=errors,
             text=True,
         ) as viewer,
     ):
         try:
             if not stream.wait_for_client(20):
                 viewer.kill()
-                stdout, stderr = viewer.communicate(timeout=10)
+                viewer.wait(timeout=10)
+                stdout = stdout_path.read_text(errors="replace")
+                stderr = stderr_path.read_text(errors="replace")
                 pytest.fail(
                     "Godot did not connect to the live stream within 20s:\n" + stdout + stderr
                 )
@@ -204,7 +211,9 @@ def test_godot_switches_from_live_to_the_saved_replay(tmp_path: Path, setup_file
             )
             stream.complete(result)
             offered = deliver_replay(stream, directory, result)
-            stdout, stderr = viewer.communicate(timeout=60)
+            viewer.wait(timeout=60)
+            stdout = stdout_path.read_text(errors="replace")
+            stderr = stderr_path.read_text(errors="replace")
         finally:
             if viewer.poll() is None:
                 viewer.kill()
