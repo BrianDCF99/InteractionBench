@@ -64,7 +64,15 @@ function stepApplies(ty, r, t, live) {
 // ---- the fall rule (physics runs): the reader picks InteractionBench's rule A, the PDF's rule C or their own, the way they set a hand-gap line --------------------------------
 // Live on this page: the choice, its numbers, the basis chips and the exported thresholds file. NOT live: the fall time and the "after a fall" marks (and every number computed before or
 // after the fall): they are made from the simulator's recorded states, which the page does not hold, so they update when the report is rerun with the exported file.
-const allPhysBlocks = () => (DEMO && DEMO.physics ? Object.values(DEMO.physics).flatMap((m) => Object.values(m).flatMap((c) => Object.values(c))) : []);
+const allPhysBlocks = (clip) => {
+  const original = DEMO && DEMO.physics || {};
+  return (clip ? [clip] : Object.keys(original)).flatMap((id) => {
+    // Apply owns this clip's physics, including an empty response from a report-only
+    // server. Never describe the old fall as the newly computed result.
+    const methods = st.applied && st.applied.clip === id ? st.applied.physics || {} : original[id] || {};
+    return Object.values(methods).flatMap((m) => Object.values(m));
+  });
+};
 function fallMatches(f, b) {   // does this report's block already use the reader's rule?
   const sel = b && b.fall && b.fall.rule_selected;
   if (!sel) return f.rule === "A";
@@ -73,7 +81,7 @@ function fallMatches(f, b) {   // does this report's block already use the reade
   return Number(f.pelvis) === sel.values.pelvis_z_m && Number(f.min) === sel.values.min_duration_s && (f.force === "" ? sel.values.torso_force_n === null : Number(f.force) === sel.values.torso_force_n);
 }
 function fallRuleCard(ty) {
-  const f = st.fall, D = DATA.fall_defaults || { A: {}, C: {} }, b0 = allPhysBlocks()[0] || null, A = D.A, C = D.C;
+  const f = st.fall, D = DATA.fall_defaults || { A: {}, C: {} }, table = rlTable(ty, rl()), b0 = allPhysBlocks(table ? table.clip_id : st.clip)[0] || null, A = D.A, C = D.C;
   if (RESULTS_PAGE && !f.edited && b0 && b0.fall && b0.fall.rule_selected) {
     const sel = b0.fall.rule_selected, v = sel.values || {};
     Object.assign(f, { rule: sel.rule, pelvis: v.pelvis_z_m === undefined ? "" : String(v.pelvis_z_m), min: v.min_duration_s === undefined ? "" : String(v.min_duration_s), force: v.torso_force_n == null ? "" : String(v.torso_force_n) });

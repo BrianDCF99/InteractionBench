@@ -7,6 +7,7 @@ deleted: deleting a lock file while others wait on it would let two holders in a
 """
 
 import os
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,12 +22,12 @@ class LockTimeout(InteractionBenchError, TimeoutError):
 
 def _try_lock(descriptor: int) -> bool:
     """Take the exclusive lock of an open file without waiting; False when another holds it."""
-    if os.name == "nt":
+    if sys.platform == "win32":
         import msvcrt
 
         try:
             os.lseek(descriptor, 0, os.SEEK_SET)
-            msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)  # type: ignore[attr-defined,unused-ignore]
+            msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
         except OSError:
             return False
         return True
@@ -40,11 +41,11 @@ def _try_lock(descriptor: int) -> bool:
 
 
 def _unlock(descriptor: int) -> None:
-    if os.name == "nt":
+    if sys.platform == "win32":
         import msvcrt
 
         os.lseek(descriptor, 0, os.SEEK_SET)
-        msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)  # type: ignore[attr-defined,unused-ignore]
+        msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
         return
     import fcntl
 
