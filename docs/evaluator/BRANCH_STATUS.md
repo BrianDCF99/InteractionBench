@@ -25,21 +25,31 @@ branch only. Nothing is merged into main.
 - Targeted real HTTP and Chrome checks cover Library persistence, custom fall-rule Apply,
   retained/heterogeneous scoring exports, external-run discovery with preserved drafts/panes,
   3D measurements and a real downloaded 30/25 fps flagged-frame CSV.
-- The first full update run had 1,785 passes and six failures. Those failures were addressed;
-  the second run passed 1,818 tests with one source-API compatibility failure, subsequently fixed.
-  Final complete checkout and extracted-source runs are in progress; no final acceptance is claimed.
-- Fresh wheel, minimal-extra and extracted-source acceptance, repeated real-input/manual checks,
-  privacy/inventory audits and hosted macOS/Linux/Windows CI still require final verification.
-- The earlier Windows native handoff connection failure still needs hosted diagnostics and a
-  verified resolution. The 20-second connection requirement has not been relaxed.
+- The latest complete local checkpoint passed 1,823 checkout tests and 1,665 extracted-source
+  tests, including real Godot/Chrome checks. Later Windows data-redaction and test-fixture
+  follow-ups have targeted coverage; their final full-suite/installed verification remains pending.
+- All 51 original external native/browser checks passed using real handshake and hug references
+  and eight newly evaluated GMR/Omni × PD/YAHMP outcomes. No stable interaction is qualified.
+- Four fresh installed handshake trials matched upstream on 17,362 report numeric/Boolean
+  values and 223,792 FK/array values. Automated real native live-to-replay passed again.
+- Manual Chrome Guest checks covered four hug panes, synchronized playback/pause, rule C Apply,
+  corrected fall-rule summary and Reset. A real 23-file ZIP passed CRC/readability checks;
+  its six full-report records matched 22,242 numeric/Boolean values from their own applied runs.
+- Hosted native Godot, installed evaluator, browser and minimal-extra jobs pass on their
+  configured platforms. The Mac and Windows wheel suites still fail: many checks require
+  MuJoCo thumbnail rendering unavailable on those hosted runners; additional Windows path,
+  shell-fixture and concurrent-removal failures need final resolution/verification. Tests have
+  not been excluded or relaxed to report a pass. See the branch's latest Actions run.
+- The Windows native handoff test now passes with nonblocking output capture. Its 20-second
+  connection requirement has not been relaxed.
+- Final package, minimal-extra, privacy/inventory, full-suite and hosted CI acceptance is
+  incomplete. This branch remains **not ready to merge**.
 - Manual native Godot UI acceptance remains blocked by the computer-use app selection failure.
   Automated native live-to-replay checks do not substitute for that manual check.
 
-Historical pre-update checks passed 1,612 checkout and 1,454 extracted-source tests, all 19
-commands/12 tools, four prepared-reference GMR/Omni × PD/YAHMP trials, report/NPZ parity and
-bounded browser/download checks. Those results apply to the earlier snapshot, not final acceptance
-of this update. Successful execution does not establish successful interaction or controller
-support for arbitrary motions.
+All 19 command and 12 tool interfaces were exercised on an earlier imported-handoff artifact;
+later changes do not constitute a fresh execution of every tool. Successful execution does not
+establish successful interaction or controller support for arbitrary motions.
 
 ## What a fresh clone can run
 

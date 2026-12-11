@@ -569,7 +569,9 @@ def test_an_explicit_composite_that_is_not_made_fails(tmp_path: Path, monkeypatc
     assert mc.main([*base, "--composite", "broken=7:2:a_kin,b_kin"]) == 1
     assert "FAILED broken.mp4" in capsys.readouterr().err
     fake = tmp_path / ("ffmpeg.cmd" if sys.platform == "win32" else "ffmpeg")
-    fake.write_text("@exit /b 0\r\n" if sys.platform == "win32" else "#!/bin/sh\nexit 0\n")
+    fake.write_text(
+        "@exit /b 0\r\n" if sys.platform == "win32" else "#!/bin/sh\nexit 0\n", newline=""
+    )
     fake.chmod(0o755)
     monkeypatch.setattr(mc, "FF", str(fake))  # exits 0 and writes nothing
     assert mc.main([*base, "--composite", "silent=7:2:a_kin,b_kin"]) == 1

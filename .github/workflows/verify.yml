@@ -50,6 +50,11 @@ jobs:
       - name: Install from wheels only
         shell: bash
         run: |
+          # System32/bash.exe is a WSL launcher without a distribution on hosted
+          # Windows. The legacy shell tools need the Git Bash installed here.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "C:/Program Files/Git/bin" >> "$GITHUB_PATH"
+          fi
           core=$(find dist -name 'interactionbench-0*.whl' -print -quit)
           python -m pip install "${core}[simulation,live,visuals,evaluation,evaluation-web,evaluation-video,test]"
           if [ "$RUNNER_OS" = "Linux" ]; then python -m pip install "PyOpenGL>=3.1"; fi

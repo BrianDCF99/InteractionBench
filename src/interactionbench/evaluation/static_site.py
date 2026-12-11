@@ -25,15 +25,34 @@ import dataclasses
 import hashlib
 import json
 import logging
+import re
 import shutil
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from ..files import publish_directory
-from .redact import redact_text
+from .redact import redact
 
 LISTING = "site-files.json"
+
+
+def _public_data(text: str, suffix: str, roots: tuple[Path, ...]) -> str:
+    """Redact data values, preserving JSON escaping and the site's static JavaScript.
+
+    Generated data scripts are one `window.NAME = JSON;` assignment. Redacting their
+    serialized text can consume one of a Windows path's escaped backslashes, leaving
+    invalid JavaScript/JSON. Packaged program scripts contain no run-specific data.
+    """
+    if suffix == ".json":
+        return json.dumps(redact(json.loads(text), roots), allow_nan=False) + "\n"
+    assignment = re.fullmatch(r"(\s*window\.[\w.]+\s*=\s*)(.*?)(;\s*)", text, re.DOTALL)
+    if assignment is None:
+        return text
+    value = json.loads(assignment[2])
+    return assignment[1] + json.dumps(redact(value, roots), allow_nan=False) + assignment[3]
+
+
 LIVE_COMMAND = (
     "interactionbench run SETUP --run-id RUN_ID --viewer godot "
     "--registry integrations/godot/viewers.toml"
@@ -165,7 +184,8 @@ def build_site(page: Any, out: Path, log: logging.Logger, roots: tuple[Path, ...
         for path in staging.rglob("*"):
             if path.suffix in (".json", ".js") and path.is_file():
                 path.write_text(
-                    redact_text(path.read_text(encoding="utf-8"), roots), encoding="utf-8"
+                    _public_data(path.read_text(encoding="utf-8"), path.suffix, roots),
+                    encoding="utf-8",
                 )
         listing = {
             path.relative_to(staging).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()

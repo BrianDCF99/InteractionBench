@@ -685,7 +685,12 @@ def stand_in_launcher(folder: Path, code: str) -> Path:
     script.write_text(code, encoding="utf-8")
     if os.name == "nt":
         launcher = folder / "godot.cmd"
-        launcher.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+        # Percent signs in a literal batch-file path are positional-argument escapes
+        # even inside quotes (the public test path deliberately includes "%20").
+        python_path, script_path = (str(p).replace("%", "%%") for p in (sys.executable, script))
+        launcher.write_text(
+            f'@"{python_path}" "{script_path}" %*\r\n', encoding="utf-8", newline=""
+        )
     else:
         launcher = folder / "godot"
         launcher.write_text(

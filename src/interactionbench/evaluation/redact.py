@@ -66,6 +66,7 @@ def redact_text(text: str, roots: Iterable[str | os.PathLike[str]] = ()) -> str:
     for prefix in sorted(known, key=len, reverse=True):
         if prefix in text:
             text = text.replace(prefix, "…")
+    text = text.replace("…\\", "…/")
     text = _FILE_URI.sub(lambda m: _last(re.match(r"file://(.*)", m.group(0)) or m), text)
     text = _WINDOWS.sub(_last, text)
     return _POSIX.sub(_last, text)
