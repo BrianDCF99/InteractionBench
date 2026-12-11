@@ -42,7 +42,7 @@ function fullRecords(sel) {
     if (out.has(key)) { out.get(key).from.viewers.push(view); continue; }
     const records = e.records || (e.records_in === "reports" ? reportRecords().filter((rec) => String(rec.clip_id) === e.clip && rec.variant === e.column) : []);
     // its passing targets: the column of the table the page shows (the column's newest evaluation) or the evaluation's own table, never another's
-    out.set(key, { records, table: e.representative ? undefined : e.table || null,
+    out.set(key, { settings: e.settings || null, records, table: e.representative ? undefined : e.table || null,
       from: { evaluation: e.id, evaluation_id: e.evaluation_id === undefined ? null : e.evaluation_id, run: e.run, column: e.column, viewers: [view], applied: A ? A.folder : null } });
   }
   return [...out.values()];
@@ -56,17 +56,20 @@ function fullMissing(sel, has) {
 // one physics viewer's measurements as CSV rows (46_export_core.js physicsCsv): what the physics results table shows, with the after-a-fall and coverage notes
 function physicsRows(x) {
   const b = x.phys, run = runMeta(x), f = b.fall, it = b.interaction, g = it.hand_gap_cm, tr = b.tracking, cf = b.contact_force, je = cf.joint_effort || {}, cov = b.source.coverage || {};
-  const r = (metric, unit, value, note) => ({ run, metric, unit, value: orNull(value), note: note || "" });
+  const gp = "measured at the " + (g.measurement_point || "point not recorded");   // where the robot's hand gap is measured, from the run's own report (kept in the note: the metric names are the CSV's keys)
+  const th = (...keys) => { const T = b.thresholds || {}, ks = keys.filter((k) => k in T); return b.thresholds ? [ks.map((k) => k + "=" + thrValue(T[k])).join("; "), ks.map((k) => T[k].basis).join("; "), ks.map((k) => T[k].origin.kind).join("; ")] : ["not recorded", "not recorded", "not recorded"]; };
+  const r = (metric, unit, value, note, thr) => ({ run, metric, unit, value: orNull(value), note: note || "", thr });   // thr: [thresholds, basis, origin] texts for the rows a threshold decides
   const nAfter = orNull(tr.frames_after_first_fall), afterAll = nAfter ? "includes " + nAfter + " frames at or after the first fall" : "";
   const bff = tr.before_first_fall, effort = je.status === "available";
   const effortWhy = effort ? "" : "not available: " + (je.reason || "the outcome holds no effort measurement");
   return [
     r("Frames with physics data", "frames", orNull(b.source.frames_observed) === null ? b.source.kept_frames : b.source.frames_observed, cov.note || "every frame of the clip"),
-    r("First fall (either robot)", "s", f.first_fall_time_s, f.first_fall_time_s === null ? "no fall by rule A" : "frame " + f.first_fall_frame + "; rule: " + f.robot1.rule),
-    ...["robot1", "robot2"].map((k, i) => r("Robot " + (i + 1) + " falls at", "s", f[k].time_s, f[k].fell ? "" : "never (rule A)")),
-    r("Hand gap, window mean, physics output", "cm", g.physics_window_mean, [g.mark, g.not_observed_mark].filter(Boolean).join("; ")),
-    r("Hand gap, window mean before the first fall, physics output", "cm", g.physics_window_mean_before_fall, ""),
-    r("Hand gap, window mean after the first fall, physics output", "cm", g.physics_window_mean_after_fall, g.physics_window_mean_after_fall === null ? "" : "measured after a fall"),
+    r("First fall (either robot)", "s", f.first_fall_time_s, f.first_fall_time_s === null ? "no fall by the rule in force" : "frame " + f.first_fall_frame + "; rule: " + f.robot1.rule, th(...fallKeysFor(b))),
+    ...(f.default_rule && f.rule_selected && !f.rule_selected.is_default ? [r("First fall by the default rule A", "s", f.default_rule.first_fall_time_s, f.default_rule.first_fall_time_s === null ? "no fall by rule A" : "frame " + f.default_rule.first_fall_frame + "; rule: " + f.default_rule.text, th("fall.rule_a.pelvis_z_m", "fall.rule_a.min_duration_s"))] : []),
+    ...["robot1", "robot2"].map((k, i) => r("Robot " + (i + 1) + " falls at", "s", f[k].time_s, f[k].fell ? "" : "never (rule " + (f.rule_selected ? f.rule_selected.rule : "A") + ")", th(...fallKeysFor(b)))),
+    r("Hand gap, window mean, physics output", "cm", g.physics_window_mean, [g.mark, g.not_observed_mark, gp].filter(Boolean).join("; ")),
+    r("Hand gap, window mean before the first fall, physics output", "cm", g.physics_window_mean_before_fall, gp),
+    r("Hand gap, window mean after the first fall, physics output", "cm", g.physics_window_mean_after_fall, [g.physics_window_mean_after_fall === null ? "" : "measured after a fall", gp].filter(Boolean).join("; ")),
     ...["robot1", "robot2"].flatMap((k, i) => [
       r("MPJPE, all frames with physics data, robot " + (i + 1), "m", tr.all_frames[k].mpjpe_m, afterAll),
       r("MPJPE before the first fall, robot " + (i + 1), "m", bff && !bff.status ? bff[k].mpjpe_m : null, bff && bff.status ? "not available: " + bff.reason : bff ? "" : "no frame after a fall: see all frames"),
@@ -163,7 +166,13 @@ function pngOf(p, runs) {   // the PNG of one chart (chartPicture)
 function exportModel(m) {
   const sel = m.ex.filter((x) => !rs().off[x.i]), kin = sel.filter((x) => !x.phys), phys = sel.filter((x) => x.phys), runs = kin.map(runMeta), s = summary(vw(), m.on);
   const rows = kin.length ? s.groups.flatMap((g) => g.rows.map((row) => ({ group: g.title, metric: displayName(row), unit: unitText(row), line: s.lineText(row),
-    cells: kin.map((x) => { const c = s.cell(x, row); return { value: c.n, status: c.chip[1] }; }) }))) : [];
+    thr: describeThresholds(row.key, kin[0] && runThresholds(kin[0].run), DATA.threshold_map),       // thresholds this metric depends on, their basis and origin (from the report)
+    defThr: (() => { const d = m.ty && kin.map((x) => lineDetails(m.ty, x, row.key)).find(Boolean); return d ? (d.def && d.def.label ? d.def.label : "no default threshold for this metric") : ""; })(),
+    cells: kin.map((x) => { const c = s.cell(x, row), dt = m.ty ? lineDetails(m.ty, x, row.key) : null, u = dt && dt.rule.value.unit ? " " + dt.rule.value.unit : "", y = dt && dt.yours, d = dt && dt.def && !dt.def.unavailable ? dt.def : null;
+      // your line's detail and the tool's default for this run, as text (table CSV) and as separate values (long CSV)
+      return { value: c.n, status: c.chip[1], thr: describeThresholds(row.key, runThresholds(x.run), DATA.threshold_map), yours: y ? closenessText(y, u) : "", def: dt ? defaultText(dt.def) : "",
+        long: dt ? [y ? y.closest : "", y && y.n !== null ? y.under : "", y ? y.margin : "", d ? (d.success ? "yes" : "no") : "", d ? d.label : (dt.def ? "" : "no default threshold for this metric"),
+          d && d.closest !== null ? d.closest : "", d ? d.under : "", d && d.margin !== null ? d.margin : ""] : null }; }) }))) : [];
   return { sel, kin, phys, runs, rows, s, physRuns: phys.map(runMeta), physRows: phys.flatMap(physicsRows) };
 }
 const csvOf = (em) => (rs().layout === "table" ? tableCsv : longCsv)(em.runs, em.rows);
@@ -171,12 +180,13 @@ const previewOf = (em) => (em.kin.length ? csvOf(em) : em.phys.length ? physicsC
 function flaggedOf(em, m) {
   const v = vw();
   return em.kin.flatMap((x) => { const f = flagsOf({ ...v, from: x.i + 1, replay: "hand_gap" }), c = x.run && x.run.t.curves && x.run.t.curves.candidates[x.run.t.columns[x.run.col]], fps = isRate(f.fps) ? f.fps : x.run && runWin(x.run).fps;   // each run's own frames, at its own frame rate
-    return f.flags.map((fr) => ({ run: runMeta(x), metric: "Hand gap", frame: fr, time_s: (fr / fps).toFixed(3), value: c.values[fr] })); });
+    return f.flags.map((fr) => ({ run: runMeta(x), metric: "Hand gap", frame: fr, time_s: (fr / fps).toFixed(3), value: c.values[fr], threshold_cm: f.lim && f.lim.cm, threshold_source: f.lim && f.lim.src })); });
 }
 async function exportFiles(m) {
   const em = exportModel(m), inc = rs().inc, ty = m.ety, files = [], notes = [];
   if (!em.sel.length) return { files, base: "interactionbench", notes };
-  const first = runMeta(em.sel[0]), base = "interactionbench_" + first.type + "_" + first.clip;
+  const filePart = (value) => String(value).replace(/[^A-Za-z0-9_.-]+/g, "_");
+  const first = runMeta(em.sel[0]), base = "interactionbench_" + filePart(first.type) + "_" + filePart(first.clip);
   if (inc.summary && em.kin.length) files.push({ name: base + "_metrics_summary.csv", data: csvOf(em) });
   if (inc.flagged && em.kin.length) files.push({ name: base + "_flagged_frames.csv", data: flaggedCsv(em.runs, flaggedOf(em, m)) });
   if (inc.charts && em.kin.length && m.ty) for (const p of resultPanels(em.kin, m.ty, em.s.groups.flatMap((g) => g.rows))) files.push({ name: base + "_chart_" + p.key + ".png", data: await pngOf(p, em.runs) });
@@ -195,8 +205,22 @@ async function exportFiles(m) {
     notes.push(...fullMissing(em.sel, groups ? (x) => groups.some((g) => g.records.length && g.from.viewers.some((v) => v.viewer === x.i + 1)) : (x) => records.some(mine(x))));
   }
   if (inc.files) {
-    const A = st.applied && st.applied.clip === first.clip && st.applied.scenarioYaml ? st.applied : null;   // applied numbers: the scenario they were computed with
-    files.push({ name: base + "_scenario.yaml", data: A ? A.scenarioYaml : st.rl && st.rl.type === ty.id ? scenarioText(outDoc(st.rl), "Scenario written by the Rules page for " + ty.name + ".") : ty.scenario });
+    if (DATA.evaluations) {
+      const groups = fullRecords(em.sel), available = groups.filter((g) => g.settings && g.settings.scenario_yaml);
+      const homogeneous = available.length === groups.length && new Set(available.map((g) => JSON.stringify(g.settings))).size === 1;
+      available.forEach((g, i) => {
+        if (homogeneous && i > 0) return;
+        const suffix = homogeneous ? "" : "_evaluation_" + (i + 1), name = base + suffix;
+        files.push({ name: name + "_scenario.yaml", data: g.settings.scenario_yaml });
+        if (g.settings.robot_yaml) files.push({ name: name + "_robot.yaml", data: g.settings.robot_yaml });
+        if (g.settings.thresholds_yaml) files.push({ name: name + "_thresholds.yaml", data: g.settings.thresholds_yaml });
+        files.push({ name: name + "_settings.json", data: JSON.stringify({ ...g.settings, exported_from: homogeneous ? available.map((x) => x.from) : [g.from] }, null, 1) });
+      });
+      groups.filter((g) => !g.settings || !g.settings.scenario_yaml).forEach((g) => notes.push("Evaluation " + g.from.evaluation + ": no kept scoring definition; no substitute scenario was exported."));
+    } else {
+      const A = st.applied && st.applied.clip === first.clip && st.applied.scenarioYaml ? st.applied : null;
+      files.push({ name: base + "_scenario.yaml", data: A ? A.scenarioYaml : ty.scenario });
+    }
     files.push({ name: base + "_rules.yaml", data: RulesCore.dump(linesDoc(ty)) });
   }
   return { files, base, notes };
@@ -239,6 +263,62 @@ function viewerCard(tl, i) {
 }
 // Your passing targets, one row per target and one cell per robot viewer: the state as colour AND text, the value, the target, the hard limit if set, and for a per-frame metric the worst frame
 // with a button that opens the Viewer at that frame. A summary line above counts the states per viewer.
+// ---- the tool's default verdict beside the reader's own line ----------------------------------------------------------------------------------------------
+// A reader's pass/fail line is shown with what the tool's own threshold says for the same run, as PLAIN TEXT labelled "at default threshold X (basis)" and with the closest value,
+// the frames under and the margin for both. The tool has a default only for the hand-gap lines (its built-in success rule); any other metric says so. The default is for comparison:
+// it is never used to colour, order or count runs.
+const sgn = (v, f) => (v >= 0 ? "+" : "-") + f(Math.abs(v));
+const f2 = (v) => (Math.abs(v) >= 1 ? v.toFixed(2) : fmt(v));
+function closenessText(c, unit) {   // {closest, under, n, margin} -> "closest 31.00 cm, 0 of 74 window frames meet it, margin -1.00 cm"
+  if (!c) return "not available";
+  if (c.n === null) return "value " + f2(c.closest) + unit + " (one value for the whole clip: no frames), margin " + sgn(c.margin, f2) + unit;
+  return "closest " + f2(c.closest) + unit + ", " + c.under + " of " + c.n + " window frames meet it, margin " + sgn(c.margin, f2) + unit;
+}
+// the reader's line: the closest window frame, how many window frames meet it and the margin of the closest frame to the target, from the exported per-frame curve when the line's metric has one;
+// otherwise the one value of the clip and its margin. margin > 0: inside the target by that much.
+function readerCloseness(t, rule, col, cell) {
+  const lim = rule.value.value, atMost = rule.must_be === "at_most", cv = t.curves, ser = cv && cv.metric === rule.metric && cv.candidates && cv.candidates[col];
+  if (ser && Array.isArray(ser.values) && Array.isArray(ser.windows)) {
+    const vals = [];
+    for (const w of ser.windows) for (let i = w[0]; i < Math.min(w[1], ser.values.length); i++) vals.push(ser.values[i]);
+    if (vals.length) { const closest = atMost ? Math.min(...vals) : Math.max(...vals); return { closest, under: vals.filter((v) => (atMost ? v <= lim : v >= lim)).length, n: vals.length, margin: atMost ? lim - closest : closest - lim }; }
+  }
+  return typeof cell.value === "number" ? { closest: cell.value, under: null, n: null, margin: atMost ? lim - cell.value : cell.value - lim } : null;
+}
+// the tool's default verdict for the run's column, from the report's stored success block and its recorded threshold; null when the tool has none for this metric
+function defaultVerdict(t, col, metric) {
+  const kind = (DATA.default_verdict_map || {})[metric];
+  if (!kind) return null;
+  const own = t.success_details && t.success_details[col];
+  const rec = !own && DATA.reports.find((x) => String(x.clip_id) === String(t.clip_id) && x.variant === col && x.keypoint_profile === "anatomical"), s = rec && rec.result.in_window && rec.result.in_window.success;
+  const v = own ? own.values : s && (s.distance_std || s.distance_duration || s.box_surface), e = own ? own.threshold : tableThr(t, "success.dist_m");
+  if (!v || !v.threshold_label) return { kind, unavailable: "this report holds no default verdict for it" };
+  const basis = e ? e.basis : "basis not recorded";
+  return { kind, success: v.success, label: v.threshold_label + " (" + basis + ")", closest: v.closest_gap_m === null ? null : v.closest_gap_m * 100, under: v.n_frames_under_threshold, n: v.n_window_frames,
+    margin: v.margin_m === null ? null : v.margin_m * 100 };
+}
+const defaultText = (d) => (!d ? "no default threshold for this metric" : d.unavailable ? "default verdict: " + d.unavailable
+  : "default: " + (d.success ? "yes" : "no") + " " + d.label + "; " + (d.closest === null ? "no finite gap in the window" : "closest " + d.closest.toFixed(2) + " cm, " + d.under + " of " + d.n + " window frames under, margin " + sgn(d.margin, (v) => v.toFixed(2)) + " cm")
+    + (d.kind === "other" ? " [the default hug rule measures the wrist to the partner's torso, not this line's quantity]" : ""));
+// everything for one line and one run: the reader's own detail and the tool's default (used by the card below and by the exports)
+function lineDetails(ty, x, key) {
+  const doc = linesDoc(ty), k = doc.rules.findIndex((r) => r.metric === key);
+  if (k < 0) return null;
+  const t = ty.id === x.run.t.header.scenario ? x.run.t : { ...x.run.t, header: { ...x.run.t.header, scenario: ty.id } }, col = x.run.t.columns[x.run.col];
+  const rule = doc.rules[k], cell = RulesCore.evaluate(doc, t).rows[k].cells[x.run.col];
+  return { rule, cell, yours: cell.status === "not evaluated" ? null : readerCloseness(x.run.t, rule, col, cell), def: defaultVerdict(x.run.t, col, key) };
+}
+// Every threshold the shown report used, with its value, basis (guess / reported / observed / calibrated), source and origin (shipped default or your value). From the report's
+// meta.thresholds; a physics run adds the fall rules from its own block. An older report that recorded none says so.
+function thresholdsCard(t, physBlk, identity) {
+  const rows = [], add = (key, e) => rows.push(h("tr", {}, h("td", { text: e.name || key, title: key }), h("td", { class: "mono", text: thrValue(e) }), h("td", {}, basisChips(e)), h("td", { class: "small muted", text: e.basis_source + " · " + originText(e.origin) })));
+  Object.entries((t && t.thresholds) || {}).forEach(([k, e]) => add(k, e));
+  Object.entries((physBlk && physBlk.thresholds) || {}).forEach(([k, e]) => add(k, e));
+  return h("div", { class: "wcard" }, h("h3", { text: "Thresholds used" + (identity ? " · " + identity : "") }),
+    h("p", { class: "small muted", text: "What each number rests on: guess = picked by us, reported = taken from a source named here (not re-checked), observed = measured on data in hand, calibrated = tuned on clips marked good or bad. Default = read from a shipped file; your value = set by you." }),
+    rows.length ? h("table", { class: "rtab" }, h("thead", {}, h("tr", {}, ["Threshold", "Value", "Basis and origin", "Source"].map((x) => h("th", { text: x })))), h("tbody", {}, rows))
+      : h("p", { class: "small" }, basisChips(null), " This report records no basis for its thresholds."));
+}
 function targetsCard(ty, robots) {
   const doc = linesDoc(ty), live = robots.filter((x) => x.run);
   if (!doc.rules.length || !live.length) return null;
@@ -251,13 +331,16 @@ function targetsCard(ty, robots) {
   const g = geometry(vw()), open = (f, x) => () => { vw().frame = atTimeline(g, f, runWin(x.run).fps); location.hash = "#viewer"; };
   return h("div", { class: "wcard" }, h("h2", { text: "Your passing targets" }),
     h("p", { role: "status", class: "mono", text: line }),
+    h("p", { class: "small muted", text: "Under each verdict: yours (closest value, window frames that meet your target, margin) and the tool's default threshold for the same run, labelled with its basis. The default is shown for comparison only: it never colours, orders or counts the runs." }),
     h("div", { class: "grid small muted", style }, h("span", { text: "Metric" }), h("span", { text: "Target" }), h("span", { text: "Hard limit" }), ...live.map((x) => h("span", { text: candName(x.tl.method) + " (Viewer " + (x.i + 1) + ")" }))),
     doc.rules.map((rule, k) => { const m = rows0[rule.metric];
       return h("div", { class: "grid row", style }, h("span", { text: m ? displayName(m) : rule.metric }),
         h("span", { text: RulesCore.WORDS[rule.must_be] + " " + fmt(rule.value.value) + (rule.value.unit ? " " + rule.value.unit : "") }),
         h("span", { text: rule.hard_limit ? "fails past " + fmt(rule.hard_limit.value) + " " + rule.hard_limit.unit : "none" }),
-        ...results.map(({ x, res }) => { const c = res.rows[k].cells[x.run.col], u = rule.value.unit ? " " + rule.value.unit : "";
+        ...results.map(({ x, res }) => { const c = res.rows[k].cells[x.run.col], u = rule.value.unit ? " " + rule.value.unit : "", dt = lineDetails(ty, x, rule.metric);
           return h("span", {}, statusChip(c), " ", c.status === "not evaluated" ? null : h("span", { class: "mono", text: fmt(c.value) + u }),
+            dt && dt.yours ? h("div", { class: "small muted", "data-kind": "yours" }, "yours: " + closenessText(dt.yours, u)) : null,
+            h("div", { class: "small muted", "data-kind": "default" }, defaultText(dt && dt.def)),
             c.worst_frame !== undefined ? h("div", { class: "small" }, "worst " + fmt(c.worst_value) + u + " at " + frameText(g, c.worst_frame, runWin(x.run).fps) + " ", h("button", { class: "small", onclick: open(c.worst_frame, x), "aria-label": "Open the Viewer at frame " + c.worst_frame + " (" + candName(x.tl.method) + ", " + (m ? displayName(m) : rule.metric) + ")" }, "Open at frame " + c.worst_frame)) : null); })); }));
 }
 function renderResults() {
@@ -279,6 +362,8 @@ function renderResults() {
     r.open ? (ety ? exportPanel(m) : h("p", { class: "small", role: "status", text: "Nothing to export: no viewer shows a run with results." })) : null,
     h("h2", { text: "What each viewer is showing" }), h("div", { class: "vgrid" }, shownTiles(vw()).map((tl, i) => (tl.kind ? viewerCard(tl, i) : null)).filter(Boolean)),
     ty ? targetsCard(ty, robots) : null,
+    ...robots.filter((x) => x.run).map((x) => thresholdsCard({ ...x.run.t, thresholds: runThresholds(x.run) }, null, "Viewer " + (x.i + 1))),
+    ...ex.filter((x) => x.phys).map((x) => thresholdsCard(null, x.phys, "Viewer " + (x.i + 1))),
     ty ? h("div", { class: "rlayout" }, h("div", { class: "wcard" }, h("h3", { text: "Metrics" }), h("p", { class: "small muted", text: on.filter((s) => all.some((x) => x.scope === s)).length + " of " + all.length + " ticked" }),
       CONFIG.bank.groups.filter(([gid]) => gid !== "physical").flatMap(([gid, title]) => [h("p", { class: "glabel", text: title }), ...all.filter((x) => x.group === gid).map((x) => h("label", { class: "xo" },
         h("input", { type: "checkbox", "aria-label": keyName(x.key), checked: on.includes(x.scope), onchange: (e) => set(x.scope, e.target.checked) }), " " + keyName(x.key)))])), h("div", { class: "wcard" }, CONFIG.bank.groups.flatMap(group)))

@@ -62,8 +62,9 @@ function demoGap(x, fp, ended) {   // draw the gap of this pane's run at the pan
 }
 // ---- the embedded InteractionBench viewer (third_party/ib_viewer), DEMO.viewer3d = {method, replays: {clip: {mode: replay name}}, runs: {clip: {n_frames, fps}}, caption} ----
 // A pane is an iframe of the viewer build with ?replay=<name>; the page's frame counter stays in charge: demoFrames(f) sends every frame to it (window.ibViewer.seek)
-// and the viewer's own controls are hidden. The hand-gap line cannot be drawn over this view, so the gap of the current frame is written next to it, from the same
-// series the charts use. A physics pane (Brian's simulator run) says AFTER A FALL from the first fall on. If the viewer does not report ready within V3_WAIT_MS
+// and the viewer's own controls are hidden. The hand-gap line is drawn by the viewer itself (a neutral 3D line between the two wrists with its length in cm; the page
+// tells it which pair, which point and the reader's target through window.ibViewer.setMeasure), and the gap of the current frame is also written under the pane, from the
+// same series the charts use: the two are the same number. A physics pane (Brian's simulator run) says AFTER A FALL from the first fall on. If the viewer does not report ready within V3_WAIT_MS
 // (build missing, served from file://, no WebGL) the pane falls back to the rendered frames when there are some, else to a note.
 const V3_WAIT_MS = (window.EM_DEMO && window.EM_DEMO.v3_wait_ms) || 15000;   // the results page allows longer: its 3D panes are the main view
 const v3Name = (tl) => {   // the replay of this viewer: V.replays[clip][method][mode] (Brian's build), or V.replays[clip][mode] with V.method (the single-run build)
@@ -91,7 +92,10 @@ function demoPane(tl, i, color) {
   const cap = h("p", { class: "small muted", text: "Loading the 3D viewer…" }), gap = h("p", { class: "mono", "aria-live": "off" });
   const box = h("div", { style: "border:3px solid " + color + ";border-radius:6px;overflow:hidden;line-height:0" }, frame);
   const wrap = h("div", {}, box, cap, gap, label ? h("p", { class: "small", style: "color:#b3261e;margin:2px 0", text: label }) : null);
-  const x = { tl, c, s, lim, stats, frame, cap, gap, fallFrame, phys, ready: false, reported: null, sent: null };
+  // the distance line of the viewer: drawn at the point the report measured at, between the same wrists the chart uses
+  const run = phys ? null : runOf(tl), short = phys ? phys.interaction.hand_gap_cm.measurement_point : run && (((run.t.hand_gap_points || {})[run.t.columns[run.col]] || run.t.hand_gap_point || {}).short);
+  const meas = { short: short || "point not recorded", point: measurePointOf(short), scenario: tl.type, vals: s ? s.vals : [], fallFrame };
+  const x = { tl, c, s, lim, stats, frame, cap, gap, fallFrame, phys, meas, ready: false, reported: null, sent: null, measureSent: null, canLine: null };
   x.timer = setTimeout(() => {
     if (x.ready) return;
     const fb = frameInfo(tl) ? framesPane(tl, i, color) : h("p", { class: "small", role: "status", text: "The 3D viewer did not start. It needs the page served by `evalkit serve` (not file://) and WebGL." });
@@ -105,15 +109,29 @@ window.addEventListener("message", (e) => {
   if (!d || (d.type !== "ib-ready" && d.type !== "ib-frame")) return;
   const x = (ui.v3 || []).find((y) => y.frame.contentWindow === e.source);
   if (!x) return;
-  if (d.type === "ib-ready") { x.ready = true; clearTimeout(x.timer); x.sent = null; demoFrames(Math.round(vw().frame)); return; }
+  if (d.type === "ib-ready") {
+    x.ready = true; clearTimeout(x.timer); x.sent = null; x.measureSent = null;
+    try { const info = JSON.parse(x.frame.contentWindow.ibViewer.measureInfo()); x.canLine = !!info.available && (x.meas.point !== "palm" || !!info.palm); } catch (err) { x.canLine = false; }   // an older build has no line
+    demoFrames(Math.round(vw().frame)); return;
+  }
   x.reported = d.frame;
   v3Caption(x, Math.round(vw().frame));
 });
+// tell the viewer what to draw: shown or hidden, which pair, which point, the reader's target (a neutral tick), the fall frame (the label says "after the fall"), how the chart rounds
+function v3Measure(x) {
+  if (!x.ready || !x.canLine) return;
+  const cfg = JSON.stringify(measureConfig({ ...x.meas, show: vw().showGap && !paneAt(x, x.timelineFrame).ended, thresholdCm: x.s ? readerThresholdCm(gapLimit(x.s.cv, typeById(x.tl.type))) : null }));
+  if (cfg === x.measureSent) return;
+  x.measureSent = cfg;
+  try { x.frame.contentWindow.ibViewer.setMeasure(cfg); } catch (err) { x.canLine = false; }
+}
+const pairWords = (type) => (type === "hug" ? "the closest of the four wrist pairs" : "right wrist to right wrist");
 // f: the shared timeline's frame; the caption names the pane's own frame at that time ("run ended" once the time is past the run's last recorded frame's time)
 function v3Caption(x, f) {
   const n = x.c.n_frames, at = paneAt(x, f), p = x.phys;
   x.cap.textContent = (tileRun(x.tl) ? tileRun(x.tl) + " · " : "") + x.c.kind + " · " + n + " frames at " + (isRate(x.c.fps) ? x.c.fps.toFixed(2) : "?") + " fps · " + (at.ended ? "run ended at frame " + (n - 1) : "frame " + at.k + paneTime(x, at.k))
-    + (x.ready ? " · the viewer shows frame " + x.reported : "") + (x.fallFrame !== null && x.fallFrame !== undefined ? " · first fall " + fmt(p.fall.first_fall_time_s) + " s = frame " + x.fallFrame : "");
+    + (x.ready ? " · the viewer shows frame " + x.reported : "") + (x.meas.point === null ? " · no distance line: the report measured at the " + x.meas.short : x.canLine === false ? " · this viewer build has no distance line" : x.canLine && vw().showGap ? " · distance line: " + pairWords(x.tl.type) + " at the " + x.meas.short : "")
+    + (x.fallFrame !== null && x.fallFrame !== undefined ? " · first fall " + fmt(p.fall.first_fall_time_s) + " s = frame " + x.fallFrame : "");
 }
 // The hand-gap value of this frame, with the same flagged / worst / past-the-limit wording as the line on the JPEG panes; a physics pane adds AFTER A FALL.
 // Past the time of the run's last recorded frame (paneAt: ended) the pane holds its last picture and says the run ended: no value, flag or fall mark of its last frame
@@ -134,6 +152,15 @@ const numNA = (v) => (v === null || v === undefined ? "n/a" : fmt(v));   // a va
 // joint effort: a measurement only when the simulation declared per-tick receipts; otherwise the reason
 const effortText = (je) => (!je ? "not reported" : je.status === "available" ? "clamped share " + numNA(je.clamped_fraction[0]) + " / " + numNA(je.clamped_fraction[1]) + "; peak measured " + numNA(je.peak_measured_nm[0]) + " / " + numNA(je.peak_measured_nm[1]) + " N m"
   : "not available: " + je.reason);
+// where the robot's hand gap is measured ("wrist origin", "palm point", ...), from the run's own report; "point not recorded" for an older report
+const gapPoint = (g) => (g && g.measurement_point) || "point not recorded";
+const gapPoints = (blocks) => { const s = [...new Set(blocks.map((b) => gapPoint(b.interaction.hand_gap_cm)))]; return s.length === 1 ? s[0] : "mixed: " + s.join(" / "); };
+// the thresholds behind a block's numbers, each with its basis and origin chips (the block's own `thresholds`; "basis not recorded" for an older block)
+const thrLine = (b, keys) => h("p", { class: "small" }, "Thresholds: ", ...keys.flatMap((k) => [k.replace(/^fall\./, "") + " " + (b.thresholds && b.thresholds[k] ? thrValue(b.thresholds[k]) : "?") + " ", basisChips(b.thresholds && b.thresholds[k]), "  "]));
+// the fall rule in force beside the default rule A's fall time (the default is always computed, so a reader's own rule can be read against it)
+const fallRuleLine = (b) => { const sel = b.fall.rule_selected, d = b.fall.default_rule;
+  return !sel ? null : h("p", { class: "small" }, "Fall rule in force: " + sel.text + (sel.is_default ? " (the default rule)" : " (your rule)"),
+    sel.is_default || !d ? null : " · first fall by the default rule A: " + (d.first_fall_time_s === null ? "none" : fmt(d.first_fall_time_s) + " s = frame " + d.first_fall_frame) + "; the numbers on this card use your rule"); };
 function physicsCard(tl) {
   const b = physBlock(tl), s = b.source, f = b.fall, tr = b.tracking, cf = b.contact_force, g = b.interaction.hand_gap_cm, ft = f.first_fall_time_s, ff = f.first_fall_frame;
   const cov = s.coverage || {};
@@ -145,10 +172,11 @@ function physicsCard(tl) {
     h("p", { class: "small", style: "color:#b3261e", text: humanOf(tl, DEMO.viewer3d && DEMO.viewer3d.label) }),
     line("Run " + s.run_id + " · " + s.status + " · retargeter " + s.retargeter + " · controller " + s.controller + " " + JSON.stringify(s.controller_settings) + " · " + s.ticks + " ticks of " + (s.timestep_ns / 1e6) + " ms · root not pinned · reference " + s.reference_sha256.slice(0, 12) + " · outcome " + s.database_sha256.slice(0, 12)),
     cov.note ? h("p", { class: "small", style: "color:#b3261e;font-weight:600", text: cov.note }) : null,
-    sec("Fall"), line("Robot 1 " + fell("robot1") + "; robot 2 " + fell("robot2") + ". First fall: " + (ft === null ? "none" : fmt(ft) + " s = frame " + ff + " of " + s.kept_frames) + ". Rule: " + f.robot1.rule),
+    sec("Fall"), thrLine(b, [...(b.fall.rule_selected && !(b.fall.rule_selected.rule === "A" && b.fall.rule_selected.is_default) ? ["fall.rule"] : []), "fall.rule_a.pelvis_z_m", "fall.rule_a.min_duration_s", "fall.rule_a.torso_force_n", "fall.rule_c.height_error_m", "fall.rule_c.rotation_error_rad",
+      ...Object.keys(b.thresholds || {}).filter((k) => k.startsWith("fall.custom."))]), fallRuleLine(b), line("Robot 1 " + fell("robot1") + "; robot 2 " + fell("robot2") + ". First fall: " + (ft === null ? "none" : fmt(ft) + " s = frame " + ff + " of " + s.kept_frames) + ". Rule: " + f.robot1.rule),
     line("Pelvis height of robot 1 at 0, 0.1 … 1.0 s (m): " + Object.values(f.robot1.pelvis_m_first_second).map(numNA).join(" ") + " · robot 2: " + Object.values(f.robot2.pelvis_m_first_second).map(numNA).join(" ")),
     sec("Interaction metric beside the fall time"),
-    line("Hand gap, window mean (cm): kinematic reference " + numNA(g.kinematic_reference_window_mean) + " · physics output " + numNA(g.physics_window_mean) + " · before the fall " + numNA(g.physics_window_mean_before_fall) + " · after the fall " + numNA(g.physics_window_mean_after_fall)),
+    line("Hand gap, window mean (cm), robot measured at the " + gapPoint(g) + ": kinematic reference " +numNA(g.kinematic_reference_window_mean) + " · physics output " + numNA(g.physics_window_mean) + " · before the fall " + numNA(g.physics_window_mean_before_fall) + " · after the fall " + numNA(g.physics_window_mean_after_fall)),
     g.mark ? h("p", { class: "small", style: "color:#b3261e;font-weight:600", text: g.mark }) : null,
     g.not_observed_mark ? h("p", { class: "small", style: "color:#b3261e;font-weight:600", text: g.not_observed_mark }) : null,
     sec("Tracking error against the reference (m, rad)"), tr.all_frames_after_a_fall ? line(tr.all_frames_after_a_fall) : null,
@@ -177,10 +205,11 @@ function physicsResults() {
     h("tr", {}, th("Human motion"), ...tiles.map((tl) => td(humanOf(tl, DEMO.viewer3d && DEMO.viewer3d.label) || "not stated"))),
     row("Frames with physics data", frames),
     row("First fall (either robot)", (b) => (b.fall.first_fall_time_s === null ? "none" : fmt(b.fall.first_fall_time_s) + " s = frame " + b.fall.first_fall_frame), true),
+    row("First fall by the default rule A", (b) => (b.fall.default_rule ? (b.fall.default_rule.first_fall_time_s === null ? "none" : fmt(b.fall.default_rule.first_fall_time_s) + " s = frame " + b.fall.default_rule.first_fall_frame) : "not recorded")),
     row("Robot 1 falls at", (b) => (b.fall.robot1.fell ? fmt(b.fall.robot1.time_s) + " s" : "never")), row("Robot 2 falls at", (b) => (b.fall.robot2.fell ? fmt(b.fall.robot2.time_s) + " s" : "never")),
-    row("Hand gap, window mean, kinematic reference (cm)", (b) => numNA(b.interaction.hand_gap_cm.kinematic_reference_window_mean)),
-    row("Hand gap, window mean, physics output (cm)", (b) => numNA(b.interaction.hand_gap_cm.physics_window_mean) + after(b, b.interaction.hand_gap_cm.physics_window_mean) + (b.interaction.hand_gap_cm.mark ? " — " + b.interaction.hand_gap_cm.mark : "")),
-    row("Hand gap before the fall (cm)", (b) => numNA(b.interaction.hand_gap_cm.physics_window_mean_before_fall)),
+    row("Hand gap, window mean, kinematic reference (cm) [" + gapPoints(B) + "]", (b) => numNA(b.interaction.hand_gap_cm.kinematic_reference_window_mean)),
+    row("Hand gap, window mean, physics output (cm) [" + gapPoints(B) + "]", (b) => numNA(b.interaction.hand_gap_cm.physics_window_mean) + after(b, b.interaction.hand_gap_cm.physics_window_mean) + (b.interaction.hand_gap_cm.mark ? " — " + b.interaction.hand_gap_cm.mark : "")),
+    row("Hand gap before the fall (cm) [" + gapPoints(B) + "]", (b) => numNA(b.interaction.hand_gap_cm.physics_window_mean_before_fall)),
     row("MPJPE, all frames (m), robot 1 / robot 2", (b) => numNA(b.tracking.all_frames.robot1.mpjpe_m) + " / " + numNA(b.tracking.all_frames.robot2.mpjpe_m) + allFell(b)),
     row("MPJPE before the first fall (m), robot 1 / robot 2", (b) => (b.tracking.before_first_fall && !b.tracking.before_first_fall.status ? numNA(b.tracking.before_first_fall.robot1.mpjpe_m) + " / " + numNA(b.tracking.before_first_fall.robot2.mpjpe_m) : "n/a")),
     row("Global position error, all frames (m), robot 1 / robot 2", (b) => numNA(b.tracking.all_frames.robot1.global_position_error_m) + " / " + numNA(b.tracking.all_frames.robot2.global_position_error_m) + allFell(b)),
@@ -195,7 +224,8 @@ function demoFrames(f) {   // called by vsync with the shared timeline's frame: 
   for (const x of ui.v3 || []) {
     const k = paneAt(x, f).k;
     if (x.ready && x.sent !== k) { x.sent = k; try { x.frame.contentWindow.ibViewer.seek(k); } catch (e) { x.ready = false; } }
-    v3Caption(x, f); v3Gap(x, f);
+    x.timelineFrame = f;
+    v3Measure(x); v3Caption(x, f); v3Gap(x, f);
   }
   for (const x of ui.imgs || []) {
     const at = paneAt(x, f);
@@ -213,7 +243,7 @@ function framesChoice(s, edit, live) {
 }
 
 // ---- step 6: the ready list of pass/fail lines ---------------------------------------------------------------------------------------
-const LEVELS = [["off", "Off"], ["strict", "Strict"], ["medium", "Medium"], ["lenient", "Lenient"]];
+const LEVELS = [["off", "Off"], ["strict", "Example: strict"], ["medium", "Example: medium"], ["lenient", "Example: lenient"]];
 function stepLinesDemo(ty, r, t, live) {
   const tab = rlTable(ty, r), choices = lineChoices(ty, r), doc = linesDoc(ty), obs = suggestCm(tab);
   const levelOf = (L) => {
@@ -251,7 +281,7 @@ function stepLinesDemo(ty, r, t, live) {
         levels.map(([k, txt]) => h("button", { "aria-pressed": String(cur === k), disabled: !on, title: on ? null : "tick this metric in step 4 first", onclick: () => set(L, k) },
           txt + (k === "off" ? "" : " (" + (k === "observed" ? obs : L[k]) + " " + L.unit + ")")))),
       x ? h("p", { class: "small" }, tab ? ruleSentence(tab, x) : x.metric, " ", sourceTag(x.value.source)) : h("p", { class: "small muted", text: "No line: still measured and shown, without a verdict." }),
-      L.limit_cm ? h("div", { class: "fld" }, h("label", { text: "Hard limit (automatic fail)" }),
+      L.limit_cm ? h("div", { class: "fld" }, h("label", { text: "Hard limit (automatic fail), optional: example values" }),
         h("select", { "aria-label": "Hard limit for " + L.metric, disabled: !x, title: x ? null : "choose a line first", onchange: (e) => setLimit(L, e.target.value) },
           h("option", { value: "", selected: !(x && x.hard_limit) }, "No limit"),
           L.limit_cm.map((v) => { const ok = x && (L.must_be === "at_most" ? v >= x.value.value : v <= x.value.value); return h("option", { value: v, selected: !!(x && x.hard_limit && x.hard_limit.value === v), disabled: !ok, title: ok ? null : "must be past the target" }, v + " " + L.unit + (ok ? "" : " (not past the target)")); })),
@@ -259,14 +289,14 @@ function stepLinesDemo(ty, r, t, live) {
         h("span", { class: "small muted", text: "Past this value the clip fails, whatever the rest looks like." })) : null);
   };
   return card(6, "Your pass/fail lines", "A pass/fail line turns a measured number into \"met\" or \"not met\". You decide which lines are on and how strict each one is. The tool never decides for you.",
-    h("p", { class: "small muted", text: "Not recommendations. Strict, medium and lenient are GUESS values from configs/demo.yaml; \"observed\" is measured on the human clip." }),
+    h("p", { class: "small muted" }, "Example values, not recommendations: strict, medium and lenient ship with the tool (configs/demo.yaml) with the basis ", st_chip("guess", "guess", "a starting value we picked; not checked against anything"), "; \"observed\" is measured on the human clip. The hard-limit choices are examples too."),
     tab ? DEMO.lines[ty.id].map(row) : h("p", { class: "small muted", text: "No report for this type is loaded in the page, so a line cannot be checked yet." }),
     r.errs && r.errs.length ? h("ul", { class: "errs", role: "alert" }, r.errs.map((e) => h("li", { text: e }))) : null,
     r.note ? h("p", { class: "small", role: "status", text: r.note }) : null,
     h("p", { class: "glabel", text: "Where a number comes from" }),
     [["guess", "A starting value we picked. Not checked against anything."], ["reported", "A value taken from a paper or dataset, with the source named."],
      ["observed", "Measured on the human mocap clip, for example the largest hand gap a person showed."], ["calibrated", "Tuned using clips you marked as good or bad."]]
-      .map(([k, txt]) => h("div", { class: "fld" }, st_chip(k === "guess" ? "guess" : "todo", k), h("span", { class: "small", text: txt }))));
+      .map(([k, txt]) => h("div", { class: "fld" }, st_chip(k, k), h("span", { class: "small", text: txt }))), fallRuleCard(ty));
 }
 
 // Demo build only (tools/build_demo.py appends this to demo.js, after window.EM_DEMO): narrows the menus to configs/demo.yaml and adds the footer label.

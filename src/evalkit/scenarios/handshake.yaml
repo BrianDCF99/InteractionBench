@@ -18,3 +18,13 @@ success:                # on the ROBOT, in-window. Values from Beyond Mimicry as
 metric_scope:
   whole_clip: [foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, contact_preservation, f1_whole_clip, f1_wrist_pdf, awd, jpe]
   in_window: [hand_gap, success, f1_in_window]
+basis:                  # what each value rests on (guess | reported | observed | calibrated) and its source; see evalkit/thresholds.py
+  trigger.tau_m: {basis: guess, source: "our own choice; it equals the PDF's contact-preservation tau (0.35 m), which is not a window rule"}
+  trigger.k_frames: {basis: guess, source: "our own choice: 5 frames, about 0.17 s at 29.97 fps (a frame count, not a time)"}
+  trigger.margin_m: {basis: guess, source: "our own choice: the window ends at d > tau + margin"}
+  trigger.k_end_frames: {basis: guess, source: "follows trigger.k_frames when not given"}
+  trigger.hysteresis: {basis: guess, source: "our own choice"}
+  phases.hold_trim_frac: {basis: guess, source: "our own choice: the hold phase is the window minus its first and last 20%"}
+  success.dist_m: {basis: reported, source: "Beyond Mimicry Table 3 as quoted in docs/metrics.pdf (hands closer than 0.3 m); the paper itself is not checked"}
+  success.min_frames: {basis: reported, source: "Beyond Mimicry Table 3 as quoted in docs/metrics.pdf (at least 10 consecutive frames); the paper itself is not checked"}
+  success.max_std_m: {basis: reported, source: "Beyond Mimicry Table 3 as quoted in docs/metrics.pdf (stable contact); as written on distances it cannot fail"}

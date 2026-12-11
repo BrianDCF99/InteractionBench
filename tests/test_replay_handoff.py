@@ -184,7 +184,12 @@ def test_godot_switches_from_live_to_the_saved_replay(tmp_path: Path, setup_file
         ) as viewer,
     ):
         try:
-            assert stream.wait_for_client(20)
+            if not stream.wait_for_client(20):
+                viewer.kill()
+                stdout, stderr = viewer.communicate(timeout=10)
+                pytest.fail(
+                    "Godot did not connect to the live stream within 20s:\n" + stdout + stderr
+                )
             directory, result = execute(
                 prepare(setup_file),
                 "handoff",

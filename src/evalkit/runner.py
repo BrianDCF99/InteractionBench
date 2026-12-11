@@ -12,6 +12,7 @@ import json
 
 import numpy as np
 
+from . import thresholds as TH
 from .adapters.diagnostics import lag_alignment
 from .geometry import estimate_height
 from .geometry import height_ratio as _height_ratio
@@ -34,6 +35,7 @@ from .keypoints import (
     HUMAN_FOOT_JOINTS,
     ROLES,
     check_human_keypoints,
+    hand_point,
     human_keypoints,
     robot_keypoints,
 )
@@ -49,6 +51,7 @@ from .metrics.kinematic import (
     DEFAULT_CONTACT_TOLERANCE_CM,
     DEFAULT_THETA_M_S,
     DEFAULT_THETA_SWEEP_M_S,
+    NEAR_GROUND_M,
     contact_preservation,
     foot_floor_penetration_tol,
     foot_floor_penetration_variants,
@@ -107,13 +110,16 @@ def estimate_clip_height_ratio(clip, cfg) -> float:
     )
 
 
-def _skating_block(fp, sole, fps, theta, floor_height, foot_names=()) -> dict:
+def _skating_block(
+    fp, sole, fps, theta, floor_height, foot_names=(), near_ground=NEAR_GROUND_M
+) -> dict:
     """PDF skating definition (primary) plus labelled secondary diagnostics, for one robot."""
     height_src = "true per-frame sole z" if sole is not None else "link origin z"
     prim = {
-        **foot_skating(fp, fps, theta, floor_height=floor_height, foot_z=sole),
-        "definition": "PDF: frames where a foot below 0.05 m moves horizontally faster "
-        f"than theta, / T; foot height = {height_src}",
+        **foot_skating(
+            fp, fps, theta, floor_height=floor_height, foot_z=sole, near_ground=near_ground
+        ),
+        "definition": f"PDF: frames where a foot below {near_ground} m moves horizontally faster than theta, / T; foot height = {height_src}",  # noqa: E501 (retained literal/expectation)
     }
     z = sole if sole is not None else fp[:, :, 2]
     off = float(
@@ -127,12 +133,25 @@ def _skating_block(fp, sole, fps, theta, floor_height, foot_names=()) -> dict:
         },
         "strict_near_ground_t_and_t1": {
             **foot_skating(
-                fp, fps, theta, floor_height=floor_height, foot_z=sole, strict_both_frames=True
+                fp,
+                fps,
+                theta,
+                floor_height=floor_height,
+                foot_z=sole,
+                strict_both_frames=True,
+                near_ground=near_ground,
             ),
             "note": "diagnostic: near ground at BOTH t and t+1",
         },
         "constant_floor_offset": {
-            **foot_skating(fp, fps, theta, floor_height=floor_height + off, foot_z=sole),
+            **foot_skating(
+                fp,
+                fps,
+                theta,
+                floor_height=floor_height + off,
+                foot_z=sole,
+                near_ground=near_ground,
+            ),
             "floor_offset_m": off,
             "note": "diagnostic: ONE constant per-clip offset (median over frames of "
             "the lower foot's height) "
@@ -140,11 +159,13 @@ def _skating_block(fp, sole, fps, theta, floor_height, foot_names=()) -> dict:
             "that sit below the floor "
             "in every frame",
         },
-        "peak": skating_peak(fp, fps, theta, floor_height=floor_height, foot_z=sole),
+        "peak": skating_peak(
+            fp, fps, theta, floor_height=floor_height, foot_z=sole, near_ground=near_ground
+        ),
     }
     if sole is not None:
         sec["pdf_literal_link_origin"] = {
-            **foot_skating(fp, fps, theta, floor_height=floor_height),
+            **foot_skating(fp, fps, theta, floor_height=floor_height, near_ground=near_ground),
             "note": "link-origin height instead of the true sole",
         }
     if sec["peak"] and foot_names:
@@ -223,6 +244,9 @@ def run_clip(
     height_ratio: float = None,
     height_ratio_source: str = None,
     source_file: str = None,
+    threshold_origins: dict = None,
+    near_ground_m: float = NEAR_GROUND_M,
+    settings: TH.ThresholdSettings = None,
 ) -> dict:
     """height_ratio: ONE fixed robot/human ratio for a whole comparison (so AWD scaling and the
     robot torso-box depth
@@ -271,9 +295,16 @@ def run_clip(
         whole["foot_skating"] = {}
         for i, pos, _ in robots:
             fp = pos[:, cfg.foot_indices(names)]
-            blk = _skating_block(fp, sole[i], clip.fps, theta, floor_height, cfg.foot_links)
+            blk = _skating_block(
+                fp, sole[i], clip.fps, theta, floor_height, cfg.foot_links, near_ground_m
+            )
             blk["theta_sweep"] = foot_skating_theta_sweep(
-                fp, clip.fps, DEFAULT_THETA_SWEEP_M_S, floor_height=floor_height, foot_z=sole[i]
+                fp,
+                clip.fps,
+                DEFAULT_THETA_SWEEP_M_S,
+                floor_height=floor_height,
+                foot_z=sole[i],
+                near_ground=near_ground_m,
             )
             whole["foot_skating"][f"robot{i}"] = blk
         whole["foot_sliding_holosoma_style"] = {}
@@ -421,6 +452,7 @@ def run_clip(
             inwin["f1"] = contact_f1_by_tau(d_h, d_r, f1_taus, mask)
         if wants("hand_gap", "in_window"):
             inwin["hand_gap"] = hand_gap(d_r, d_h, mask, hold)
+            inwin["hand_gap"]["measurement_point"] = hand_point(cfg)["short"]
         if wants("hand_gap", "in_window") and any(q.b == "torso" for q in pairs):
             dc_h = min_distance(pair_distance_series(pairs, h1, h2, *box, torso_distance="center"))
             dc_r = min_distance(
@@ -429,12 +461,14 @@ def run_clip(
                 )
             )
             inwin["hand_gap_torso_center"] = hand_gap(dc_r, dc_h, mask, hold)
+            inwin["hand_gap_torso_center"]["measurement_point"] = hand_point(cfg)["short"]
             inwin["hand_gap_torso_center"]["note"] = (
                 "distance to the torso box centre; 'hand_gap' above is to the "
                 "box surface. Source definition unverified: both reported"
             )
         if wants("success", "in_window") and scn.success["type"] != "none":
             inwin["success"] = _success_variants(scn, series_r, mask, r1, r2, pairs, box, ratio)
+            _label_success(inwin["success"], scn)
         if wants("wrist_in_torso", "in_window"):
             inwin["wrist_in_torso"] = {
                 "robot": wrist_in_torso_share(r1, r2, mask, *box, depth_scale=ratio),
@@ -507,6 +541,21 @@ def run_clip(
             "rate and global tracking error are 0 by construction and are not reported"
         )
 
+    # every threshold this result used, with its basis and where its value came from
+    # (evalkit.thresholds; nothing here changes a value)
+    o, S = threshold_origins or {}, settings or TH.ThresholdSettings()
+    th = {
+        **scn.thresholds(),
+        "skating.theta_m_s": S.entry("skating.theta_m_s", float(theta), o.get("skating.theta_m_s")),
+        "skating.near_ground_m": S.entry(
+            "skating.near_ground_m", float(near_ground_m), o.get("skating.near_ground_m")
+        ),
+        "floor.height_m": S.entry("floor.height_m", float(floor_height), o.get("floor.height_m")),
+        "contact.tolerance_cm": S.entry(
+            "contact.tolerance_cm", float(contact_tolerance_cm), o.get("contact.tolerance_cm")
+        ),
+        "f1.taus_m": S.entry("f1.taus_m", [float(t) for t in f1_taus], o.get("f1.taus_m")),
+    }
     result = {
         "meta": {
             "clip_id": clip.clip_id,
@@ -540,6 +589,9 @@ def run_clip(
             "human_keypoint_check": kcheck,
             "keypoint_profile": cfg.keypoint_profile,
             "keypoint_links": dict(cfg.keypoints),
+            "hand_gap_point": hand_point(cfg),
+            "thresholds": th,
+            "threshold_summary": TH.summary_text(TH.summarize(th)),
             "provenance": prov,
         },
         "scenario": ana.to_dict(),
@@ -648,6 +700,15 @@ def _exclusion_set_block(clip, scn, cfg, radii, cpairs, tol_cm) -> dict:
         "neither set and are counted from depth > 0 in both."
     )
     return blk
+
+
+def _label_success(variants: dict, scn) -> None:
+    """The yes/no's label says whether its distance is the shipped default or a user value
+    (windows.py only knows the number)."""
+    e = scn.thresholds().get("success.dist_m")
+    for v in variants.values():
+        if isinstance(v, dict) and "threshold_label" in v and e:
+            v["threshold_label"] = TH.threshold_phrase(e["value"], e["unit"], e["origin"])
 
 
 def _success_variants(scn, series_r, mask, r1, r2, pairs, box, ratio) -> dict:

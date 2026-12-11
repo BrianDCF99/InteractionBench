@@ -12,20 +12,27 @@ const runsHeader = (runs) => runs.map(runLine).join("");
 
 // like the table: one column pair (value, status) per run
 function tableCsv(runs, rows) {
-  return runsHeader(runs) + csvLine(["group", "metric", "unit", "your line", ...runs.flatMap((r) => ["Viewer " + r.viewer + " value", "Viewer " + r.viewer + " status"])])
-    + rows.map((w) => csvLine([w.group, w.metric, w.unit, w.line, ...w.cells.flatMap((c) => [c.value, c.status])])).join("");
+  const varies = (w) => w.cells.some((c) => c.thr && JSON.stringify(c.thr) !== JSON.stringify(w.thr || ["", "", ""]));
+  const varied = rows.some(varies);
+  const headers = ["thresholds used", "threshold basis", "threshold origin"];
+  return runsHeader(runs) + csvLine(["group", "metric", "unit", "your line", ...headers, "tool default threshold (basis)",
+      ...runs.flatMap((r) => ["Viewer " + r.viewer + " value", "Viewer " + r.viewer + " status", "Viewer " + r.viewer + " yours (closest, window frames, margin)", "Viewer " + r.viewer + " tool default verdict", ...(varied ? headers.map((h) => "Viewer " + r.viewer + " " + h) : [])])])
+    + rows.map((w) => csvLine([w.group, w.metric, w.unit, w.line, ...(varies(w) ? headers.map(() => "varies by viewer") : w.thr || ["", "", ""]), w.defThr || "", ...w.cells.flatMap((c) => [c.value, c.status, c.yours || "", c.def || "", ...(varied ? c.thr || w.thr || ["", "", ""] : [])])])).join("");
 }
 // easier for scripts: one row per metric per run, with the run's settings in the row
 function longCsv(runs, rows) {
-  return runsHeader(runs) + csvLine(["group", "metric", "unit", "your line", "viewer", "source", "type", "clip", "method", "mode", "policy", "value", "status"])
-    + rows.flatMap((w) => runs.map((r, i) => csvLine([w.group, w.metric, w.unit, w.line, "Viewer " + r.viewer, r.source, r.type, r.clip, r.method, r.mode, r.policy || "none", w.cells[i].value, w.cells[i].status]))).join("");
+  return runsHeader(runs) + csvLine(["group", "metric", "unit", "your line", "thresholds used", "threshold basis", "threshold origin", "viewer", "source", "type", "clip", "method", "mode", "policy", "value", "status",
+      "your closest", "your frames meeting it", "your margin", "tool default verdict", "tool default threshold (basis)", "default closest", "default frames under", "default margin"])
+    + rows.flatMap((w) => runs.map((r, i) => csvLine([w.group, w.metric, w.unit, w.line, ...(w.cells[i].thr || w.thr || ["", "", ""]), "Viewer " + r.viewer, r.source, r.type, r.clip, r.method, r.mode, r.policy || "none", w.cells[i].value, w.cells[i].status,
+      ...(w.cells[i].long || ["", "", "", "", "", "", "", ""])]))).join("");
 }
 // flags: [{run, metric, frame, time_s, value}]
-const flaggedCsv = (runs, flags) => runsHeader(runs) + csvLine(["viewer", "metric", "frame", "time_s", "value"]) + flags.map((f) => csvLine(["Viewer " + f.run.viewer, f.metric, f.frame, f.time_s, f.value])).join("");
+const flaggedCsv = (runs, flags) => runsHeader(runs) + csvLine(["viewer", "metric", "frame", "time_s", "value", "flag threshold (cm)", "flag threshold source"])
+  + flags.map((f) => csvLine(["Viewer " + f.run.viewer, f.metric, f.frame, f.time_s, f.value, f.threshold_cm === undefined ? "" : f.threshold_cm, f.threshold_source || ""])).join("");
 // physics results: one row per measurement per physics run, with the run's identity in every row. rows: [{run, metric, unit, value, note}];
 // value null = not available (the note says why), never 0
-const physicsCsv = (runs, rows) => runsHeader(runs) + csvLine(["viewer", "run_id", "retargeter", "controller", "execution_status", "clip", "method", "metric", "unit", "value", "note"])
-  + rows.map((w) => csvLine(["Viewer " + w.run.viewer, w.run.run_id, w.run.retargeter, w.run.controller, w.run.status, w.run.clip, w.run.method, w.metric, w.unit, w.value, w.note])).join("");
+const physicsCsv = (runs, rows) => runsHeader(runs) + csvLine(["viewer", "run_id", "retargeter", "controller", "execution_status", "clip", "method", "metric", "unit", "value", "note", "threshold", "threshold_basis", "threshold_origin"])
+  + rows.map((w) => csvLine(["Viewer " + w.run.viewer, w.run.run_id, w.run.retargeter, w.run.controller, w.run.status, w.run.clip, w.run.method, w.metric, w.unit, w.value, w.note, ...(w.thr || ["", "", ""])])).join("");
 
 // ---- ZIP, "stored" (no compression): enough for a handful of CSV / PNG / JSON files ----------------------------------------------------------
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();

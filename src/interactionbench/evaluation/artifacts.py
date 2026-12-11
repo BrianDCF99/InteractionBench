@@ -352,6 +352,12 @@ def _results_problems(results: Any) -> list[str]:
     physics = results.get("physics")
     if isinstance(physics, dict) and not _optional(physics.get("coverage"), dict):
         problems.append("results.physics.coverage is not an object")
+    if results.get("thresholds") is not None:
+        from .threshold_state import problem
+
+        damage = problem(results["thresholds"])
+        if damage is not None:
+            problems.append("results.thresholds: " + damage)
     options = results.get("options")
     if isinstance(options, dict):
         for name, value in options.items():

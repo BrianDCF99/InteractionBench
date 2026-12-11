@@ -9,9 +9,12 @@ from __future__ import annotations
 import numpy as np
 
 from ..geometry import point_to_box, torso_box
+from ..thresholds import default_value
 from .counts import confusion_counts, prf
 
-DEFAULT_F1_TAUS_M = (0.2, 0.35, 0.5)
+DEFAULT_F1_TAUS_M = tuple(
+    default_value("f1.taus_m")
+)  # the shipped default lives in configs/thresholds.yaml
 
 
 def jpe(pos_robot, pos_human_rescaled, robot_idx=None, human_idx=None) -> dict:

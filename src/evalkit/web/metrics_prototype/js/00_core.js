@@ -12,7 +12,7 @@ const RESULTS_PAGE = !!(DEMO && DEMO.mode === "results");
 const BUILDER_SPEC = window.EM_DATA.spec;
 const PRESETS = window.EM_DATA.presets;   // web/presets/*.json, embedded at build time
 
-const st = { rules: {}, rulesErr: [], rulesNote: "", clip: null, method: 0, frame: 0, play: false, speed: 1, all: false, focus: null, applied: null, applying: false, type: null, add: null };
+const st = { fall: { rule: "A", pelvis: "", min: "", force: "" }, rules: {}, rulesErr: [], rulesNote: "", clip: null, method: 0, frame: 0, play: false, speed: 1, all: false, focus: null, applied: null, applying: false, type: null, add: null };
 const CURVE_KEYS = CONFIG.curveKeys;   // rows that have an exported per-frame curve (handshake hand gap)
 let ui = {}, raf = 0, last = 0;
 
@@ -34,9 +34,53 @@ function fmt(v) {
   const a = Math.abs(v);
   return a >= 1e5 || a < 1e-3 ? v.toPrecision(3) : String(Number(v.toPrecision(3)));
 }
-const dirText = (r) => (r.better === "lower" || r.better === "higher" ? r.better + " is better" : "");
+const dirText = (r) => (r.better === "lower" || r.better === "higher" ? "registry convention: " + r.better + " reads as closer to the human; your line decides" : "");
 const unitText = (r) => (r.unit && r.unit !== "bool" ? r.unit : "");
 const isNum = (c) => c.status === "ok" && typeof c.value === "number";
+// the thresholds that decide the fall time of a physics block, by the rule in force (an older block without rule_selected used rule A at the shipped numbers)
+function fallKeysFor(b) {
+  const sel = b.fall && b.fall.rule_selected, T = b.thresholds || {};
+  if (!sel || (sel.rule === "A" && sel.is_default)) return ["fall.rule_a.pelvis_z_m", "fall.rule_a.min_duration_s"];
+  if (sel.rule === "C") return ["fall.rule", "fall.rule_c.height_error_m", "fall.rule_c.rotation_error_rad"];
+  if (sel.rule === "custom") return ["fall.rule", ...["fall.custom.pelvis_z_m", "fall.custom.min_duration_s", "fall.custom.torso_force_n"].filter((k) => k in T)];
+  return ["fall.rule", "fall.rule_a.pelvis_z_m", "fall.rule_a.min_duration_s"];
+}
+
+// ---- the viewer's distance line: what the page tells the Godot viewer (window.ibViewer.setMeasure), pure so a test can run it ----------------------------------
+// The point is the one the report measured at (meta.hand_gap_point): "wrist origin" -> wrist, "palm point" -> palm, anything else (a hand body) has no line. The reader's target is
+// drawn as a neutral tick; only the reader's own target is ever used, never the tool's default verdict. The label is rounded the way the chart's stored series is.
+const measurePointOf = (short) => (short === "wrist origin" ? "wrist" : short === "palm point" ? "palm" : null);
+const seriesDecimals = (vals) => Math.min(6, Math.max(0, ...(vals || []).map((v) => { const s = String(v), i = s.indexOf("."); return i < 0 || /e/i.test(s) ? 0 : s.length - i - 1; })));
+const readerThresholdCm = (lim) => (lim && lim.src === "your passing target" ? lim.cm : null);
+const nn = (v) => (v === undefined || v === null ? null : v);
+function measureConfig(o) {
+  return { show: !!o.show && nn(o.point) !== null, scenario: o.scenario === "hug" ? "hug" : "handshake", point: o.point || "wrist", threshold_cm: nn(o.thresholdCm), fall_frame: nn(o.fallFrame),
+    round_decimals: seriesDecimals(o.vals) };
+}
+
+// ---- thresholds: the basis and the origin the report recorded for each threshold (meta.thresholds, attached to the table as table.thresholds by evalkit/page_data.py) ----
+// A value is shown the way evalkit.thresholds.format_value writes it (30.0 -> "30"); the metric -> thresholds table is DATA.threshold_map, the one in evalkit.thresholds.
+const fmtThr = (v) => (Array.isArray(v) ? "[" + v.map(fmtThr).join(", ") + "]" : typeof v === "number" && Number.isInteger(v) ? String(v) : String(v));
+const thrValue = (e) => fmtThr(e.value) + (e.unit ? " " + e.unit : "");
+const originText = (o) => (!o ? "origin not recorded"
+  : o.kind === "default" ? "shipped default: " + o.file + " (sha256 " + String(o.sha256).slice(0, 12) + ")"
+  : "user value: " + o.from + (o.file ? " (" + o.file + ")" : "") + (o.equals_shipped_default === true ? "; equals the shipped default" : ""));
+function thresholdKeysFor(metricKey, thresholds, map) {
+  const out = [];
+  for (const k of (map || {})[metricKey] || []) {
+    if (k === "window") out.push("trigger.tau_m", "trigger.k_frames", "trigger.margin_m");
+    else if (k === "success.*") out.push(...Object.keys(thresholds).filter((x) => x.startsWith("success.")));
+    else out.push(k);
+  }
+  return out.filter((k) => thresholds && k in thresholds);
+}
+// [threshold, basis, origin] texts for one metric, item by item, as the CSV exports write them (same as evalkit.thresholds.describe_for_metric)
+function describeThresholds(metricKey, thresholds, map) {
+  if (!(metricKey in (map || {}))) return ["", "", ""];
+  if (!thresholds) return ["not recorded", "not recorded", "not recorded"];
+  const ks = thresholdKeysFor(metricKey, thresholds, map);
+  return [ks.map((k) => k + "=" + thrValue(thresholds[k])).join("; "), ks.map((k) => thresholds[k].basis).join("; "), ks.map((k) => thresholds[k].origin.kind).join("; ")];
+}
 // One chart panel per metric: bars scaled from zero to the larger value in THIS panel only.
 function panelOf(t, r, sel, dup) {
   const vmax = Math.max(0, ...r.cells.filter(isNum).map((c) => Math.abs(c.value)));
@@ -80,31 +124,28 @@ const isRate = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const RATE_TOLERANCE = 1e-6;
 const sameRate = (a, b) => !isRate(a) || !isRate(b) || Math.abs(a - b) <= RATE_TOLERANCE * Math.max(1, a, b);
 // the run's own frame nearest timeline frame f, unclamped: below 0 or past the run's last frame there is no sample (a value reads "no data")
-const ownFrameAt = (f, tf, fps) => { const g = Number.isFinite(f) ? Math.round(f) : 0; return sameRate(tf, fps) ? g : Math.round((g / tf) * fps); };
-// A run of n frames at rate fps covers the timeline up to the time of its last sample, (n - 1) / fps, and no further. The timeline shows that last sample at its
-// own frame nearest that time, round((n - 1) / fps * tf) (as sharedTimeline sizes the timeline and timelineFrame places every frame of a run); every later
-// timeline frame is past the run's end, however the run's nearest frame rounds there. So a 16-frame 15 fps run (last sample 1.0 s) on a 60 fps timeline ends
-// after timeline frame 60: at frame 61 (1.0167 s) it is past its end although round(1.0167 × 15) is its last frame 15, and it never reads that frame's
-// measurement for another half of its own frame. With one rate this is the run's last frame itself.
-const lastShown = (tf, fps, n) => { const top = Math.max(0, (Number.isFinite(n) ? n : 1) - 1); return sameRate(tf, fps) ? top : Math.round((top / fps) * tf); };
+const ownFrameAt = (f, tf, fps) => { const g = Number.isFinite(f) ? f : 0; return sameRate(tf, fps) ? Math.round(g) : Math.round((g / tf) * fps); };
+// Coverage ends at the exact time of the final native sample. Only floating-point noise is tolerated;
+// a nearby shared tick after the endpoint is not another recorded measurement.
+const lastShown = (tf, fps, n) => { const top = Math.max(0, (Number.isFinite(n) ? n : 1) - 1); return sameRate(tf, fps) ? top : (top / fps) * tf; };
 // the same for a picture: {k: the frame to show (0 to n - 1; a run that ended keeps its last frame), raw: unclamped, ended: the time is past its last sample}
 const ownFrame = (f, tf, fps, n) => {
-  const g = Number.isFinite(f) ? Math.round(f) : 0, raw = ownFrameAt(f, tf, fps), top = Math.max(0, (Number.isFinite(n) ? n : 1) - 1);
-  return { k: Math.min(Math.max(0, raw), top), raw, ended: g > lastShown(tf, fps, n) };
+  const g = Number.isFinite(f) ? f : 0, raw = ownFrameAt(f, tf, fps), top = Math.max(0, (Number.isFinite(n) ? n : 1) - 1);
+  return { k: Math.min(Math.max(0, raw), top), raw, ended: g > lastShown(tf, fps, n) + 1e-6 * Math.max(1, Math.abs(g)) };
 };
 // timeline frame f as the frame of a series of n samples at rate fps, or null where the series has no sample at that time (before it, or past its last one):
 // a value there reads "no data", never the nearest sample's
 const ownSampleAt = (f, tf, fps, n) => { const o = ownFrame(f, tf, fps, n); return o.ended || o.raw < 0 ? null : o.raw; };
 // a run's own frame k (rate fps) as the nearest frame of a timeline at rate tf with n frames
-const timelineFrame = (k, fps, tf, n) => clampFrame(sameRate(tf, fps) ? Math.round(k) : Math.round((k / fps) * tf), n);
+const timelineFrame = (k, fps, tf, n) => { const t = sameRate(tf, fps) ? k : (k / fps) * tf, near = Math.round(t); return clampFrame(Math.abs(t - near) <= 1e-6 * Math.max(1, Math.abs(t)) ? near : t, n); };
 // the timeline that shows runs of {fps, n} timings: its rate (the highest; of timings at that one rate, the first listed, so a run's report comes before a
 // pane's rounded index) and its frame count (it covers the longest run, last frame at (n - 1) / fps). mixed: the timings are not all at one rate.
 function sharedTimeline(timings) {
   const ok = timings.filter((x) => x && isRate(x.fps) && Number.isInteger(x.n) && x.n > 0);
   if (!ok.length) return null;
   const tf = ok.reduce((b, x) => (b === null || (x.fps > b && !sameRate(x.fps, b)) ? x.fps : b), null);
-  return { fps: tf, n: Math.max(...ok.map((x) => (sameRate(x.fps, tf) ? x.n : Math.round(((x.n - 1) / x.fps) * tf) + 1))), mixed: ok.some((x) => !sameRate(x.fps, tf)) };
+  return { fps: tf, n: Math.max(...ok.map((x) => (sameRate(x.fps, tf) ? x.n : Math.ceil(((x.n - 1) / x.fps) * tf - 1e-6) + 1))), mixed: ok.some((x) => !sameRate(x.fps, tf)) };
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { panelOf, phaseAt, fmt, HEADLINE, CONFIG, sharedFrames, clampFrame, sampleAt, frameStep, isRate, sameRate, ownFrameAt, ownFrame, timelineFrame, sharedTimeline, lastShown, ownSampleAt };
+  module.exports = { panelOf, phaseAt, fmt, HEADLINE, CONFIG, sharedFrames, clampFrame, sampleAt, frameStep, isRate, sameRate, ownFrameAt, ownFrame, timelineFrame, sharedTimeline, lastShown, ownSampleAt, describeThresholds, thrValue, originText, measureConfig, measurePointOf, seriesDecimals, readerThresholdCm };
 }

@@ -61,6 +61,52 @@ function stepApplies(ty, r, t, live) {
     r.msg ? h("p", { class: "small", role: "alert", text: r.msg }) : null, count);
 }
 
+// ---- the fall rule (physics runs): the reader picks InteractionBench's rule A, the PDF's rule C or their own, the way they set a hand-gap line --------------------------------
+// Live on this page: the choice, its numbers, the basis chips and the exported thresholds file. NOT live: the fall time and the "after a fall" marks (and every number computed before or
+// after the fall): they are made from the simulator's recorded states, which the page does not hold, so they update when the report is rerun with the exported file.
+const allPhysBlocks = () => (DEMO && DEMO.physics ? Object.values(DEMO.physics).flatMap((m) => Object.values(m).flatMap((c) => Object.values(c))) : []);
+function fallMatches(f, b) {   // does this report's block already use the reader's rule?
+  const sel = b && b.fall && b.fall.rule_selected;
+  if (!sel) return f.rule === "A";
+  if (f.rule !== sel.rule) return false;
+  if (f.rule !== "custom") return true;
+  return Number(f.pelvis) === sel.values.pelvis_z_m && Number(f.min) === sel.values.min_duration_s && (f.force === "" ? sel.values.torso_force_n === null : Number(f.force) === sel.values.torso_force_n);
+}
+function fallRuleCard(ty) {
+  const f = st.fall, D = DATA.fall_defaults || { A: {}, C: {} }, b0 = allPhysBlocks()[0] || null, A = D.A, C = D.C;
+  if (RESULTS_PAGE && !f.edited && b0 && b0.fall && b0.fall.rule_selected) {
+    const sel = b0.fall.rule_selected, v = sel.values || {};
+    Object.assign(f, { rule: sel.rule, pelvis: v.pelvis_z_m === undefined ? "" : String(v.pelvis_z_m), min: v.min_duration_s === undefined ? "" : String(v.min_duration_s), force: v.torso_force_n == null ? "" : String(v.torso_force_n) });
+  }
+  const label = { A: "Rule A (default): InteractionBench's, pelvis below " + A.pelvis_z_m + " m for " + A.min_duration_s + " s", C: "Rule C: the PDF's (3.4), height error above " + C.height_error_m + " m or rotation above " + C.rotation_error_rad + " rad", custom: "My own rule" };
+  const errs = h("ul", { class: "errs", role: "alert" }), chips = h("div", { class: "small" }), status = h("div", { class: "small", role: "status" });
+  const mine = { basis: USER_BASIS.basis, basis_source: USER_BASIS.source, origin: { kind: "user", from: "Rules page" } };
+  const refresh = () => {
+    errs.replaceChildren(...fallErrors(f).map((x) => h("li", { text: x })));
+    const keys = f.rule === "A" ? ["fall.rule_a.pelvis_z_m", "fall.rule_a.min_duration_s"] : f.rule === "C" ? ["fall.rule_c.height_error_m", "fall.rule_c.rotation_error_rad"] : [];
+    chips.replaceChildren(...(f.rule === "custom" ? [["pelvis height", f.pelvis, "m"], ["minimum time", f.min, "s"], ["floor-contact force", f.force, "N"]].filter(([, v]) => v !== "").flatMap(([n, v, u]) => [n + " " + v + " " + u + " ", basisChips(mine), "  "])
+      : keys.flatMap((k) => [k.replace(/^fall\./, "") + " " + (b0 && b0.thresholds && b0.thresholds[k] ? thrValue(b0.thresholds[k]) : "?") + " ", basisChips(b0 && b0.thresholds && b0.thresholds[k]), "  "])));
+    const same = fallMatches(f, b0), d = b0 && b0.fall && b0.fall.default_rule;
+    const nodes = [];
+    if (!b0) nodes.push("No physics runs are loaded in this page: the choice goes into the exported file only.");
+    else {
+      const sel = b0.fall.rule_selected;
+      nodes.push("In this report: first fall " + fmt(b0.fall.first_fall_time_s) + " s by rule " + (sel ? sel.rule + (sel.is_default ? "" : " (your rule)") : "A") + (d ? "; by the default rule A: " + fmt(d.first_fall_time_s) + " s." : "."), " ");
+      nodes.push(same ? "The numbers on this page were made with the rule you picked."
+        : [st_chip("todo", "needs a rerun", "the page cannot recompute a fall from the states it holds"), " The numbers on this page were made with a different rule. " + (RESULTS_PAGE ? "Use Apply to clip to recompute the selected fall rule with the scenario. " : "") + "Updated live: your choice, its numbers, the basis chips and the exported file. Needs a rerun: the fall time, the AFTER A FALL marks and every number computed before or after the fall (whole-clip numbers do not change). Rerun the report with the file the Export button writes: evalkit report ... --thresholds thresholds_" + ty.id + ".yaml"]);
+    }
+    status.replaceChildren(...nodes.flat());
+  };
+  const num = (aria, key, unit) => h("div", { class: "fld" }, h("label", { text: aria }), h("input", { type: "number", min: 0, step: "any", value: f[key], "aria-label": aria, oninput: (e) => { f[key] = e.target.value; f.edited = true; refresh(); } }), h("span", { class: "small muted", text: unit }));
+  refresh();
+  return h("div", { class: "wcard" }, h("h3", { text: "Fall rule (physics runs)" }),
+    h("p", { class: "small muted", text: "Which rule decides when a robot has fallen. The fall time and the AFTER A FALL marks follow it; the default rule A is always shown beside yours. Choosing never changes a number on this page by itself." }),
+    h("div", { class: "btns", role: "group", "aria-label": "Fall rule" }, ["A", "C", "custom"].map((k) => h("button", { "aria-pressed": String(f.rule === k), onclick: () => { f.rule = k; f.edited = true; render(); } }, label[k]))),
+    f.rule === "custom" ? h("div", {}, num("Pelvis height (m)", "pelvis", "m: the pelvis below this height counts as down"), num("Minimum time below it (s)", "min", "s: how long it must stay below"),
+      num("Floor-contact force (N), optional", "force", "N: a pelvis or torso floor contact above this force also counts as a fall; leave empty to ignore floor contact")) : null,
+    chips, errs, status);
+}
+
 // ---- step 2: when the interaction is happening ------------------------------------------------------------------------------------
 // "Suggest": the largest gap between the human wrists inside the window the report found, rounded up to a whole cm. It is an observed number, not a rule.
 function suggestCm(t) {
@@ -68,6 +114,16 @@ function suggestCm(t) {
   if (!w) return null;
   const fps = t.curves.fps, vals = t.curves.human_raw.slice(Math.round(w.start_s * fps), Math.round(w.end_s * fps));
   return vals.length ? Math.ceil(Math.max(...vals)) : null;
+}
+// The chip beside a threshold this page edits: a value you changed is a stated guess of yours (the file records that this page wrote it); otherwise what the
+// report recorded for it (basis and origin), or "basis not recorded".
+function thrChip(d, t, key, live) {
+  const box = h("div", { class: "small" });
+  live.add(() => {
+    const mine = d.basis && d.basis[key] && d.provenance && d.provenance.created_by === "rules_page", rec = tableThr(t, key);
+    box.replaceChildren(mine ? basisChips({ basis: d.basis[key].basis, basis_source: d.basis[key].source, origin: { kind: "user", from: "Rules page" } }) : basisChips(rec));
+  });
+  return box;
 }
 function stepWhen(ty, r, t, live) {
   if (noContact(r)) return notApplicable(2, "When the interaction is happening");
@@ -90,17 +146,18 @@ function stepWhen(ty, r, t, live) {
       pairs.length > 1 ? h("button", { "aria-label": "Remove pair " + (i + 1), onclick: () => { pairs.splice(i, 1); render(); } }, "Remove") : null)),
     h("div", { class: "btns" }, h("button", { onclick: () => { pairs.push({ a: "right_wrist", b: "right_wrist", symmetric: true }); render(); } }, "Add another pair")),
     h("p", { class: "sq", text: "How close do they have to get?" }),
-    slider("How close", 1, 60, Math.round(d.trigger.tau_m * 100), (v) => v + " cm", (v) => { d.trigger.tau_m = v / 100; }, live),
-    h("div", { class: "btns" }, h("button", { disabled: cm === null, title: cm === null ? "needs the exported gap curve of this clip (tools/export_gap_curves.py)" : null,
-      onclick: () => { d.trigger.tau_m = cm / 100; render(); } }, "Suggest from the human clip"),
-      cm === null ? null : h("span", { class: "small muted", text: "Sets " + cm + " cm: the largest gap between the human wrists inside the window. GUESS: this rule is not confirmed." })),
+    slider("How close", 1, 60, Math.round(d.trigger.tau_m * 100), (v) => v + " cm", (v) => { d.trigger.tau_m = v / 100; markUser(d, ["trigger.tau_m"]); }, live), thrChip(d, t, "trigger.tau_m", live),
+    h("div", { class: "btns" }, h("button", { disabled: cm === null, "aria-pressed": String(!!r.showObs), title: cm === null ? "needs the exported gap curve of this clip (tools/export_gap_curves.py)" : "shows a number; changes nothing",
+      onclick: () => { r.showObs = !r.showObs; render(); } }, "Show the human's largest gap"),
+      r.showObs && cm !== null ? h("span", { class: "small muted" }, "Observed on the human clip: the largest gap between the human wrists inside the window is " + cm + " cm. Nothing was changed; it is a measurement, not a recommended value. ",
+        st_chip("observed", "observed", "measured on the human clip loaded here")) : null),
     h("p", { class: "sq", text: "How long must they stay that close before it counts?" }),
-    slider("How long", 1, 90, d.trigger.k_frames, (v) => (v / fps).toFixed(2) + " s (" + v + " frames)", (v) => { d.trigger.k_frames = v; }, live),
+    slider("How long", 1, 90, d.trigger.k_frames, (v) => (v / fps).toFixed(2) + " s (" + v + " frames)", (v) => { d.trigger.k_frames = v; markUser(d, ["trigger.k_frames"]); }, live), thrChip(d, t, "trigger.k_frames", live),
     h("p", { class: "sq", text: "How forgiving should the end be?" }),
-    slider("Leniency at the end", 0, 2, len, (v) => CONFIG.leniencyNames[v] + " (" + CONFIG.leniencyCm[v] + " cm of slack)", (v) => { d.trigger.margin_m = CONFIG.leniencyCm[v] / 100; }, live),
+    slider("Leniency at the end", 0, 2, len, (v) => CONFIG.leniencyNames[v] + " (" + CONFIG.leniencyCm[v] + " cm of slack)", (v) => { d.trigger.margin_m = CONFIG.leniencyCm[v] / 100; markUser(d, ["trigger.margin_m"]); }, live), thrChip(d, t, "trigger.margin_m", live),
     h("p", { class: "small muted", text: "Strict ends the moment the hands part. Lenient lets them drift a little first. GUESS: only 5 cm matches the shipped scenarios; 0 and 10 cm are placeholders." }),
     h("p", { class: "sq", text: "Ignore the edges of the window" }),
-    slider("Trim", 0, 40, Math.round(d.phases.hold_trim_frac * 100), (v) => v + "%", (v) => { d.phases.hold_trim_frac = v / 100; }, live),
+    slider("Trim", 0, 40, Math.round(d.phases.hold_trim_frac * 100), (v) => v + "%", (v) => { d.phases.hold_trim_frac = v / 100; markUser(d, ["phases.hold_trim_frac"]); }, live), thrChip(d, t, "phases.hold_trim_frac", live),
     h("p", { class: "small muted", text: "Skips the first and last part of the window so the scored part is the steady middle." }), win);
 }
 
@@ -110,7 +167,7 @@ function stepHolds(ty, r, t, live) {
   const d = r.doc, s = d.success, fps = (t && t.header.fps) || CONFIG.fps, W = t ? t.header.windows.reduce((a, w) => a + w.frames, 0) : 0;
   if (s.type === "none") return card(3, "How long it holds", "This type has no success task, and this page cannot add one yet.");
   // the scenario format keeps one success rule: a distance held for a number of frames in a row. Editing turns the type's rule into that one.
-  const edit = (patch) => { const keep = { dist_m: s.dist_m, min_frames: s.min_frames }; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, { type: "distance_duration", pairs: "any", agents: "any", ...keep, ...patch }); };
+  const edit = (patch) => { const keep = { dist_m: s.dist_m, min_frames: s.min_frames }; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, { type: "distance_duration", pairs: "any", agents: "any", ...keep, ...patch }); markUser(d, Object.keys(s).filter((k) => k !== "type").map((k) => "success." + k), ["success.max_std_m", "success.wrists", "success.std_of"]); };
   const secs = h("span", { class: "small muted" }), frames = h("span", { class: "small muted" });
   live.add(() => { secs.textContent = s.min_frames + " frames is about " + (s.min_frames / fps).toFixed(2) + " s"; frames.textContent = W ? "about " + sharedFrames(r.share, W) + " of " + W + " frames, not counted in a row (rounded up)" : ""; });
   return card(3, "How long it holds", "What counts as the interaction succeeding on the robots, inside the window.",
@@ -118,8 +175,8 @@ function stepHolds(ty, r, t, live) {
     r.how === "share" ? h("div", {}, st_chip("notmet", "not saved yet"), slider("Share of window", 1, 100, r.share, (v) => v + "%", (v) => { r.share = v; }, live), frames,
       h("p", { class: "small muted", text: "The scenario format has no share-of-window field yet, so this choice is not written to the file. evalkit would need a success.share_of_window value and the check that uses it." })) : null,
     h("div", { class: "fld" }, h("label", { text: "Frames in a row" }), DEMO_MENUS ? framesChoice(s, edit, live) : null, h("input", { hidden: DEMO_MENUS, type: "number", min: 1, step: 1, value: s.min_frames, "aria-label": "Frames in a row",
-      oninput: (e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= 1) { edit({ min_frames: v }); live(); } } }), secs),
+      oninput: (e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= 1) { edit({ min_frames: v }); live(); } } }), secs), thrChip(d, t, "success.min_frames", live),
     h("p", { class: "sq", text: "How close must the hands stay?" }),
-    slider("Success distance", 1, 100, Math.round(s.dist_m * 100), (v) => v + " cm", (v) => { edit({ dist_m: v / 100 }); }, live),
+    slider("Success distance", 1, 100, Math.round(s.dist_m * 100), (v) => v + " cm", (v) => { edit({ dist_m: v / 100 }); }, live), thrChip(d, t, "success.dist_m", live),
     s.type === "distance_duration" ? null : h("p", { class: "small muted", text: "Changing these turns this type's success rule into a distance held for a number of frames, the rule this page writes." }));
 }

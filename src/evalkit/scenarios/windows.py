@@ -130,6 +130,27 @@ def handshake_success(
         "min_frames": min_frames,
         "max_std_m": max_std_m,
         "std_criterion_can_fail": bool(std_of == "position" or dist_m / 2 > max_std_m),
+        **_closeness(d, np.asarray(mask, dtype=bool), ok, dist_m),
+    }
+
+
+def _closeness(d, mask, ok, dist_m: float) -> dict:
+    """How near the yes/no was, beside it (added information only; it does not enter the success
+    logic). d: per-frame distance, mask: window,
+    ok: frames of the window that meet the per-frame criterion. margin_m = threshold - closest
+    gap: positive = the closest frame is that far
+    inside the threshold, negative = it misses the threshold by that much, None when the window
+    holds no finite value."""
+    inwin = np.asarray(d, dtype=np.float64)[mask]
+    inwin = inwin[np.isfinite(inwin)]
+    closest = float(inwin.min()) if inwin.size else None
+    return {
+        "closest_gap_m": closest,
+        "n_window_frames": int(mask.sum()),
+        "n_frames_under_threshold": int(np.asarray(ok).sum()),
+        "margin_m": None if closest is None else float(dist_m - closest),
+        "margin_note": "threshold minus the closest gap in the window: positive = inside the threshold by that much, negative = misses it by that much",  # noqa: E501 (retained literal/expectation)
+        "threshold_label": f"at default threshold {dist_m:g} m",
     }
 
 
@@ -153,6 +174,7 @@ def hug_success(
     frame = per_agent.any(axis=0) if agents == "any" else per_agent.all(axis=0)
     rs = runs(frame & np.asarray(mask, dtype=bool))
     longest = max((e - s for s, e in rs), default=0)
+    m = np.asarray(mask, dtype=bool)
     return {
         "success": longest >= min_frames,
         "longest_run_frames": longest,
@@ -160,6 +182,9 @@ def hug_success(
         "min_frames": min_frames,
         "wrists": wrists,
         "agents": agents,
+        **_closeness(
+            np.min(np.asarray(wrist_d, dtype=np.float64), axis=(0, 1)), m, frame & m, dist_m
+        ),
     }
 
 

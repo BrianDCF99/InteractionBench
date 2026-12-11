@@ -28,7 +28,34 @@ VAL_W = 8
 BAR_W = 12
 PRIMARY_PROFILE = "anatomical"
 BUILTIN_TITLE = "Built-in rule (not yours)"
-BUILTIN_ROW = "built-in v1 rule (guessed thresholds)"
+BUILTIN_ROW = (
+    "built-in rule"  # the row's name; the basis of its thresholds is appended (builtin_row_title)
+)
+
+
+def builtin_row_title(h) -> str:
+    """The built-in success row's name, with what its thresholds rest on (from the report's
+    recorded basis), not a blanket 'guessed'."""
+    st = (h or {}).get("success_thresholds")
+    if not st:
+        return f"{BUILTIN_ROW} (basis not recorded)"
+    from .thresholds import BASES
+
+    n = {b: sum(1 for v in st.values() if v["basis"] == b) for b in BASES}
+    return f"{BUILTIN_ROW} (" + ", ".join(f"{b} {n[b]}" for b in BASES if n[b]) + ")"
+
+
+def builtin_thresholds_line(h) -> str:
+    """One line naming each success threshold with its basis and whether its value is the shipped
+    default."""
+    st = (h or {}).get("success_thresholds")
+    if not st:
+        return ""
+    return "  thresholds: " + "; ".join(
+        f"{k.split('.', 1)[1]} {v['value']}{(' ' + v['unit']) if v['unit'] else ''} [{v['basis']}, {v['origin_kind']}]"  # noqa: E501 (retained literal/expectation)
+        for k, v in st.items()
+    )
+
 
 GROUPS_PATH = CONFIG_DIR / "metric_groups.yaml"
 GROUP_ORDER = ("success", "matches_human", "contact_cost", "motion_quality", "physical", "other")
@@ -239,9 +266,22 @@ def _header(runs, labels) -> dict:
                 warns.append({"candidates": [lab], "text": w})
             elif lab not in e["candidates"]:
                 e["candidates"].append(lab)
+    th = m.get("thresholds") or {}
+    succ = {
+        k: {
+            "value": v["value"],
+            "unit": v["unit"],
+            "basis": v["basis"],
+            "origin_kind": (v.get("origin") or {}).get("kind"),
+        }
+        for k, v in th.items()
+        if k.startswith("success.")
+    }
     return {
         "scenario": m["scenario"],
         "tuned": sc.get("tuned"),
+        "basis_summary": sc.get("basis_summary"),
+        "success_thresholds": succ,
         "robot": m.get("robot"),
         "source": m.get("source"),
         "scale": [
@@ -383,13 +423,15 @@ def render(table, st: Style, verbose: bool = False) -> str:
             vals = [c["value"] for c in row["cells"] if c["value"] is not None]
             vmax = max((abs(v) for v in vals), default=0)
             if grp["group"] == "success":
-                title, texts = BUILTIN_ROW, []
+                title, texts = builtin_row_title(h), []
                 for c in row["cells"]:
-                    texts.append(
-                        "n/a" if c["value"] is None else ("pass" if c["value"] else "miss")
-                    )
-                line = f"  {title:<{NAME_W - 2}}" + "".join(f"{t:<{cw}}" for t in texts)
+                    texts.append("n/a" if c["value"] is None else ("yes" if c["value"] else "no"))
+                line = f"  {title[: NAME_W - 3]:<{NAME_W - 2}}" + "".join(
+                    f"{t:<{cw}}" for t in texts
+                )
                 L.append(line)
+                if builtin_thresholds_line(h):
+                    L.append(st.paint(builtin_thresholds_line(h), "dim"))
             else:
                 unit = ", ".join(
                     x
@@ -530,7 +572,9 @@ def format_pretty(r: dict, st: Style) -> str:
     checks.append(
         (
             "warn" if not r["tuned"] else "ok",
-            "untuned: every threshold is a guess" if not r["tuned"] else "scenario marked tuned",
+            f"untuned: no threshold is calibrated ({r['params'].get('basis_summary', 'basis not recorded')})"  # noqa: E501 (retained literal/expectation)
+            if not r["tuned"]
+            else "every threshold is calibrated",
         )
     )
     checks.append(("todo", "robot side not checked here (human reference only)"))

@@ -33,6 +33,35 @@ DEFAULT_HUMAN_KEYPOINTS = {
 }
 
 
+def hand_point(cfg) -> dict:
+    """What the robot side of every hand gap and hand-based success measures: the link (or derived
+    point) the wrist roles map to, plus any
+    palm offset in `cfg.hand_offset_m`. `short` is the label printed next to a hand-gap value. The
+    default config maps the wrist roles to the
+    wrist_yaw_link origins, so `short` is "wrist origin". The human side is always the SMPL wrist
+    joint (the human data have no hand joint)."""
+    links = {r: cfg.keypoints.get(r) for r in ("left_wrist", "right_wrist")}
+    offset = {
+        r: [float(x) for x in v]
+        for r, v in (cfg.hand_offset_m or {}).items()
+        if r in links and any(float(x) != 0.0 for x in v)
+    }
+    names = [n or "" for n in links.values()]
+    if offset or any("palm" in n for n in names):
+        short, point = "palm point", "palm point"
+    elif any("hand" in n and "wrist" not in n for n in names):
+        short, point = "hand body origin", "hand body origin"
+    else:
+        short, point = "wrist origin", "wrist link origin"
+    return {
+        "point": point,
+        "short": short,
+        "links": links,
+        "offset_m": offset,
+        "human": "SMPL wrist joint (the human data have no hand joint)",
+    }
+
+
 def human_keypoints(pos_h, mapping=None) -> dict:
     """role -> (T,3) from a (T,Jh,3) human array."""
     mapping = mapping or DEFAULT_HUMAN_KEYPOINTS

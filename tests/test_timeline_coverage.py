@@ -143,9 +143,8 @@ def test_a_run_is_past_its_end_once_the_time_is_past_its_last_sample():
     15 (the reported defect: raw 15, k 15, not ended), and far after (frame 90, raw 23). One rate,
     a page without rates, and a 2:1 ratio (30 and 15 fps, where nearest rounding already ended
     the run at its last sample) are unchanged. At rates that do not divide each other (30 and
-    25 fps), the timeline frame nearest the run's last sample shows it, as the timeline places
-    every frame of a run (timelineFrame) and sizes itself (sharedTimeline): the run that sets the
-    timeline's length is not "ended" on the timeline's own last frame."""
+    25 fps), only times at or before the exact native endpoint have measurements; a native
+    frame jump can seek its exact fractional shared position."""
     stored = (59.99999880000002, 14.999999700000005)  # what the evaluations of `boundary` store
     pairs = ((60, 15), stored, (stored[0], 15.0))  # 15.0: the rendered-frame index
     cases: list[tuple[Any, ...]] = []
@@ -179,11 +178,11 @@ def test_a_run_is_past_its_end_once_the_time_is_past_its_last_sample():
         own = next(got)
         k = nearest(f, 30, 15)
         assert own["ended"] is (k > 15) and own["k"] == min(k, 15) and own["raw"] == k, (f, own)
-    for f in range(40):  # 30 and 25 fps: last sample 0.96 s, nearest timeline frame 29 (0.967 s)
+    for f in range(40):  # 30 and 25 fps: last sample 0.96 s; tick 29 (0.967 s) has no measurement
         own = next(got)
         k = nearest(f, 30, 25)
-        assert own["ended"] is (f > 29), (f, own)
-        assert own["sample"] == (None if f > 29 else k) and (f > 29 or k <= 24), (f, own)
+        assert own["ended"] is (f > 28), (f, own)
+        assert own["sample"] == (None if f > 28 else k) and (f > 28 or k <= 24), (f, own)
     alone, beside = shown["timelines"]
     assert alone == {"fps": 25, "n": 25, "mixed": False}
     assert beside == {"fps": 30, "n": 31, "mixed": True}
@@ -450,3 +449,37 @@ def test_the_page_data_keeps_each_runs_own_length_and_rate(boundary: dict[str, A
     assert candidates["b"]["values"] == _values(b) and len(candidates["b"]["values"]) == 16
     frames = next(iter(demo["frames"].values()))
     assert frames["b"]["n_frames"] == 16 and frames["a"]["n_frames"] == 91
+
+
+@needs_node
+def test_nondividing_rates_have_strict_coverage_and_exact_native_seeks():
+    shown = _rule([(28.8, 30, 25, 25), (29, 30, 25, 25), (28.799999999999997, 30, 25, 25)], [])
+    exact, later, rounding = shown["frames"]
+    assert exact["sample"] == 24 and not exact["ended"]
+    assert later["sample"] is None and later["ended"]
+    assert rounding["sample"] == 24 and not rounding["ended"]
+    from evalkit.resources import PROTOTYPE_DIR
+
+    code = (
+        RULE_STUB[: RULE_STUB.index("console.log")]
+        + "console.log(JSON.stringify(C.timelineFrame(24, 25, 30, 31)));"
+    )
+    folder = Path(__import__("tempfile").mkdtemp(prefix="ib-exact-seek-"))
+    try:
+        (folder / "seek.js").write_text(code)
+        (folder / "cases.json").write_text("{}")
+        done = subprocess.run(
+            [
+                "node",
+                str(folder / "seek.js"),
+                str(PROTOTYPE_DIR / "js" / "00_core.js"),
+                str(folder / "cases.json"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert done.returncode == 0, done.stderr
+        assert json.loads(done.stdout) == pytest.approx(28.8, abs=1e-12)
+    finally:
+        shutil.rmtree(folder)

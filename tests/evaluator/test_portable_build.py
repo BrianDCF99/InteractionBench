@@ -7,6 +7,7 @@ download, no InteractionBench file.
 The viewer.gd used here is MADE from the checked-in patch itself (its old-side lines at the right
 line numbers, filler elsewhere)."""
 
+import importlib.util
 import io
 import json
 import os
@@ -26,6 +27,11 @@ from evaluator_paths import PKG as ROOT
 from evalkit.tools import ib_godot as GW
 
 PATCH = ROOT / "third_party" / "ib_viewer" / "viewer.patch"
+_MISSING = [m for m in ("trimesh", "scipy") if importlib.util.find_spec(m) is None]
+needs_web_extra = pytest.mark.skipif(
+    bool(_MISSING),
+    reason=f'the ib-web extra is not installed (missing: {", ".join(_MISSING)}); pip install -e ".[ib-web]"',  # noqa: E501 (retained literal/expectation)
+)
 SPACES = "dir with spaces #1 %20"  # spaces, a hash and a percent sign in every path below
 
 
@@ -335,6 +341,7 @@ def launcher_args(base: Path, **over):
     return ["check", *[str(x) for kv in args.items() for x in kv]]
 
 
+@needs_web_extra
 def test_check_mode_passes_on_good_inputs_and_writes_nothing(tmp_path, monkeypatch, capsys):
     from evalkit.tools import ib_demo
 
@@ -387,6 +394,7 @@ def test_check_mode_lists_every_failure(tmp_path, monkeypatch, capsys):
     assert not (base / "work area").exists()
 
 
+@needs_web_extra
 def test_godot_is_resolved_once_from_the_callers_folder_for_every_step(
     tmp_path, monkeypatch, capsys
 ):

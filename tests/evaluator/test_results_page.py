@@ -91,20 +91,28 @@ def test_export_core_writes_csv_with_run_lines_and_a_zip_python_can_open():
             and "policy=Policy 1" in text
         )
     t = list(csv.reader(line for line in r["table"].splitlines() if not line.startswith("#")))
+    assert t[0] == [
+        "group",
+        "metric",
+        "unit",
+        "your line",
+        "thresholds used",
+        "threshold basis",
+        "threshold origin",
+        "tool default threshold (basis)",
+        "Viewer 2 value",
+        "Viewer 2 status",
+        "Viewer 2 yours (closest, window frames, margin)",
+        "Viewer 2 tool default verdict",
+        "Viewer 3 value",
+        "Viewer 3 status",
+        "Viewer 3 yours (closest, window frames, margin)",
+        "Viewer 3 tool default verdict",
+    ]
     assert (
-        t[0]
-        == [
-            "group",
-            "metric",
-            "unit",
-            "your line",
-            "Viewer 2 value",
-            "Viewer 2 status",
-            "Viewer 3 value",
-            "Viewer 3 status",
-        ]
-        and t[1][4:] == ["29.4", "met", "15.4", "met"]
-        and t[2][-2:] == ["", "no data"]
+        t[1][8:10] == ["29.4", "met"]
+        and t[1][12:14] == ["15.4", "met"]
+        and t[2][12:14] == ["", "no data"]
     )
     long = list(csv.DictReader(line for line in r["long"].splitlines() if not line.startswith("#")))
     assert (
@@ -114,7 +122,9 @@ def test_export_core_writes_csv_with_run_lines_and_a_zip_python_can_open():
         and long[1]["value"] == "15.4"
         and long[2]["status"] == "no line"
     )
-    assert r["flagged"].splitlines()[-1] == "Viewer 2,Hand gap,68,2.269,32.1"
+    assert (
+        r["flagged"].splitlines()[-1] == "Viewer 2,Hand gap,68,2.269,32.1,,"
+    )  # the two new threshold columns are empty when the flag carries none
     import base64
 
     z = zipfile.ZipFile(io.BytesIO(base64.b64decode(r["zip"])))

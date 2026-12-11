@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 from . import summary as S
+from . import thresholds as TH
 
 SUCCESS_VARIANTS = (
     "distance_std",
@@ -63,6 +64,18 @@ def report_fields(records, tables) -> None:
                 }
         if found:
             t["success_runs"] = found
+        t["success_details"] = {}
+        for r in runs:
+            success = (r["result"].get("in_window") or {}).get("success") or {}
+            variant = next(
+                (key for key in SUCCESS_VARIANTS if isinstance(success.get(key), dict)), None
+            )
+            t["success_details"][r["variant"]] = {
+                "values": success.get(variant) if variant else None,
+                "threshold": ((r["result"].get("meta") or {}).get("thresholds") or {}).get(
+                    "success.dist_m"
+                ),
+            }
         # a run's own frame count, rate and window [start, end): the runs of one clip can differ
         # (clip 377: GMR 141 frames at 29.97 fps, OmniRetarget 142 at 30.0)
         own = {}
@@ -76,10 +89,26 @@ def report_fields(records, tables) -> None:
         if own:
             t["run_frames"] = own
         if runs:
+            t["thresholds_by_column"] = {
+                r["variant"]: (r["result"].get("meta") or {}).get("thresholds") for r in runs
+            }
+            t["hand_gap_points"] = {
+                r["variant"]: (r["result"].get("meta") or {}).get("hand_gap_point") for r in runs
+            }
             sc = runs[0]["result"].get("scenario") or {}
             trig = {k: sc[k] for k in TRIGGER_KEYS if k in sc}
             if trig:
                 t["trigger"] = trig
+            hp = (runs[0]["result"].get("meta") or {}).get("hand_gap_point")
+            if hp:
+                t["hand_gap_point"] = (
+                    hp  # where the report measured the hand gap: the viewer's distance line is drawn at the same point  # noqa: E501 (retained literal/expectation)
+                )
+            th = (runs[0]["result"].get("meta") or {}).get("thresholds")
+            if th:
+                t["thresholds"] = (
+                    th  # basis and origin of every threshold the report used (evalkit.thresholds)
+                )
             chk = runs[0]["result"].get("checks")
             if isinstance(chk, dict):
                 t["checks"] = chk
@@ -102,4 +131,19 @@ def page_data_from_records(records) -> dict:
     report_fields(records, tables)
     for t in tables:
         del t["profile"]
-    return {"tables": tables, "labels": web_labels()}
+    return {
+        "tables": tables,
+        "labels": web_labels(),
+        "threshold_map": {k: list(v) for k, v in TH.METRIC_THRESHOLDS.items()},
+        "default_verdict_map": dict(TH.DEFAULT_VERDICT_FOR),
+        "fall_defaults": {
+            "A": {
+                "pelvis_z_m": TH.default_value("fall.rule_a.pelvis_z_m"),
+                "min_duration_s": TH.default_value("fall.rule_a.min_duration_s"),
+            },
+            "C": {
+                "height_error_m": TH.default_value("fall.rule_c.height_error_m"),
+                "rotation_error_rad": TH.default_value("fall.rule_c.rotation_error_rad"),
+            },
+        },
+    }

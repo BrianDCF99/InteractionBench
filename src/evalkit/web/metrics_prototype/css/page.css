@@ -53,6 +53,9 @@ h2 { font-size: 15px; margin: 0 0 6px; } h3 { font-size: 13px; margin: 0 0 4px; 
 .rtab thead th { border-top: 0; font-weight: 700; } .errs { color: var(--miss); margin: 6px 0 0; padding-left: 18px; }
 .st-guess { background: var(--amber-bg); color: var(--amber-fg); }
 .st-todo { color: var(--muted); border: 1px dashed var(--muted); background: transparent; font-weight: 600; }
+.st-reported { color: var(--focus); border-color: var(--focus); } .st-observed { color: var(--pass); border-color: var(--pass); border-style: dashed; }
+.st-calibrated { color: var(--pass); border-color: var(--pass); background: transparent; } .st-user { color: var(--amber-fg); border: 1px solid var(--amber-fg); background: var(--amber-bg); }
+.st-default { color: var(--muted); border: 1px solid var(--border); background: transparent; font-weight: 600; } .bchips { white-space: nowrap; }
 .badge { display: inline-block; font-size: 11px; border: 1px solid var(--border); border-radius: 6px; padding: 0 5px; margin-left: 4px; color: var(--muted); }
 .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 520px) { .panes { grid-template-columns: 1fr; } }

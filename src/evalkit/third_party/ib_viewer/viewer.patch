@@ -1,15 +1,34 @@
 --- a/integrations/godot/viewer.gd
 +++ b/integrations/godot/viewer.gd
-@@ -64,6 +64,8 @@
+@@ -67,6 +67,27 @@
  var actor_rigs: Dictionary = {}
  var avatars: Dictionary = {}
  var autoplay := false
 +var user_zoom := false
 +var start_frame := -1   # experiment patch: --start-frame N
++# experiment patch: the metric distance line (a 3D line between two named bodies of the two actors, with its length in cm)
++var measure_info: Dictionary = {}   # res://measure.json, written by the build from the model: the wrist bodies and the palm sites
++var measure_on := false
++var measure_scenario := "handshake"   # handshake: right wrist to right wrist; hug: the closest of the four wrist pairs, per frame
++var measure_point := "wrist"   # wrist (the wrist body origin) or palm (the model's palm site)
++var measure_threshold := -1.0   # the reader's target in cm, drawn as a neutral tick; negative: none
++var measure_fall_frame := -1   # from this frame on the label says "(after the fall)"
++var measure_decimals := -1   # round the value to this many decimals before the 3 significant digits, like the series the page's chart shows (-1: not at all)
++var measure_spec := ""
++var measure_dump := false
++var measure_root: Node3D
++var measure_line: MeshInstance3D
++var measure_halo: MeshInstance3D   # a darker, thicker copy behind the line so it stays readable over the white robots
++var measure_halos: Array[MeshInstance3D] = []
++var measure_ends: Array[MeshInstance3D] = []
++var measure_label: Label3D
++var measure_tick: MeshInstance3D
++var measure_tick_label: Label3D
++var measure_last: Dictionary = {}
  var exit_at_end := false
  var follow := false
  var fixed_camera := false
-@@ -107,6 +109,15 @@
+@@ -112,6 +133,15 @@
  	_make_camera()
  	_make_controls()
  	var args := OS.get_cmdline_user_args()
@@ -25,17 +44,23 @@
  	if args.size() < 2 or args[0] != "--source":
  		_set_status("Pass --source with a replay file or local WebSocket URL.")
  		return
-@@ -124,6 +135,9 @@
+@@ -128,6 +158,15 @@
+ 			follow = follow or option == "--follow"
  			if option == "--no-controls":
  				row.visible = false
- 			rest = rest.slice(1)
++			rest = rest.slice(1)
 +		elif option == "--start-frame" and rest.size() >= 2:
 +			start_frame = int(rest[1])
 +			rest = rest.slice(2)
++		elif option == "--measure" and rest.size() >= 2:
++			measure_spec = rest[1]   # SCENARIO[:POINT[:DECIMALS[:FALL_FRAME]]], e.g. handshake:wrist or hug:palm:3:19
++			rest = rest.slice(2)
++		elif option == "--measure-dump":
++			measure_dump = true   # print the measurement of every frame and quit (no window needed)
+ 			rest = rest.slice(1)
  		elif option == "--caption" and rest.size() >= 2:
  			caption.text = rest[1]
- 			caption.visible = true
-@@ -183,12 +197,15 @@
+@@ -188,12 +227,27 @@
  	if location.begins_with("ws://127.0.0.1:"):
  		mode = "live"
  		_set_status("Live   waiting for simulation")
@@ -46,13 +71,25 @@
  	else:
  		mode = "replay"
  		_open_replay()
++		_load_measure_file()
++		if not measure_spec.is_empty():
++			var spec_parts := measure_spec.split(":")
++			measure_scenario = spec_parts[0]
++			measure_point = spec_parts[1] if spec_parts.size() > 1 else "wrist"
++			measure_decimals = int(spec_parts[2]) if spec_parts.size() > 2 else -1
++			measure_fall_frame = int(spec_parts[3]) if spec_parts.size() > 3 else -1
++			measure_on = true
 +		_register_bridge()
++		if measure_dump:
++			_dump_measure()
++			get_tree().quit()
++			return
 +		if start_frame >= 0 and start_frame < frames.size():
 +			_seek(float(frames[start_frame].time_s))
  
  
  func _warn(text: String) -> void:
-@@ -403,6 +420,7 @@
+@@ -448,6 +502,7 @@
  	index = maxi(0, low - 1)
  	_draw_sample(frames[index])
  	timeline.set_value_no_signal(playhead)
@@ -60,7 +97,7 @@
  	_set_status("Replay   %.2f / %.2f s   tick %d" % [
  		playhead, float(frames.back().time_s), last_tick
  	])
-@@ -413,6 +431,7 @@
+@@ -458,6 +513,7 @@
  		_seek(float(frames[0].time_s))
  	playing = value
  	play.text = "Pause" if value else "Play"
@@ -68,16 +105,18 @@
  
  
  func _draw_sample(sample: Dictionary) -> void:
-@@ -437,6 +456,8 @@
+@@ -482,7 +538,10 @@
  		_frame_view()
  	elif follow:
  		_follow_actors(sample)
 +	elif not fixed_camera and not user_zoom:
 +		_frame_view()   # fit the camera to the two robots at every frame, until the user zooms
  	last_tick = int(sample.tick)
++	_update_measure(sample)
  
  
-@@ -474,7 +495,7 @@
+ func _follow_actors(sample: Dictionary) -> void:
+@@ -519,7 +578,7 @@
  	if not actor_mesh.is_empty() and FileAccess.file_exists(actor_mesh):
  		var model := GLTFDocument.new()
  		var state := GLTFState.new()
@@ -86,7 +125,7 @@
  		var scene: Node = model.generate_scene(state) if loaded == OK else null
  		if scene == null:
  			_warn("Mesh file could not be loaded for actor %s: %s (error %d). Bodies are drawn as markers." % [
-@@ -608,7 +629,7 @@
+@@ -653,7 +712,7 @@
  		box = box.expand(point)
  	focus = box.get_center()
  	if not fixed_camera:
@@ -95,7 +134,7 @@
  	_position_camera()
  
  
-@@ -622,6 +643,7 @@
+@@ -667,6 +726,7 @@
  		angle -= event.relative.x * 0.009
  		_position_camera()
  	elif event is InputEventMouseButton and event.pressed:
@@ -103,7 +142,7 @@
  		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
  			distance = maxf(0.35, distance * 0.88)
  		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-@@ -629,6 +651,7 @@
+@@ -674,6 +734,7 @@
  		_position_camera()
  	elif event is InputEventKey and event.pressed and not event.echo:
  		if event.keycode == KEY_F:
@@ -111,7 +150,7 @@
  			_frame_view()
  		elif not frames.is_empty():
  			if event.keycode == KEY_SPACE:
-@@ -1001,3 +1024,47 @@
+@@ -1046,3 +1107,349 @@
  	timeline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  	timeline.value_changed.connect(_seek)
  	row.add_child(timeline)
@@ -121,6 +160,7 @@
 +var _cb_seek: JavaScriptObject
 +var _cb_play: JavaScriptObject
 +var _cb_frame: JavaScriptObject
++var _cb_measure: JavaScriptObject
 +
 +
 +func _register_bridge() -> void:
@@ -134,8 +174,13 @@
 +	api.seek = _cb_seek
 +	api.play = _cb_play
 +	api.frame = _cb_frame
++	_cb_measure = JavaScriptBridge.create_callback(_js_set_measure)
++	api.setMeasure = _cb_measure
 +	window.ibViewer = api
 +	row.visible = false   # embedded: the host page owns play, pause and the timeline
++	# a Godot callback cannot return a value to JavaScript: the viewer publishes the measurement as a property, measureInfo() hands it out
++	JavaScriptBridge.eval("window.ibViewer.measureInfo=function(){return window.ibViewer.measureJson||'{}'}")
++	_publish_measure()
 +	JavaScriptBridge.eval("window.parent.postMessage({type:'ib-ready',frames:%d},'*')" % frames.size())
 +	_publish_frame()
 +
@@ -159,3 +204,299 @@
 +	if OS.has_feature("web") and _cb_seek != null:
 +		var pl := "true" if playing else "false"
 +		JavaScriptBridge.eval("window.ibViewer.currentFrame=%d;window.ibViewer.isPlaying=%s;window.parent.postMessage({type:'ib-frame',frame:%d,playing:%s},'*')" % [index, pl, index, pl])
++
++
++# ---- experiment patch: the metric distance line ------------------------------------------------------------
++# A neutral 3D line between a body of the first actor and a body of the second, and its length in cm, from the poses of the replay frame being shown.
++# handshake: right wrist to right wrist. hug: the closest of the four wrist pairs, chosen again for every frame. The point is the wrist body origin or the
++# model's palm site (res://measure.json, written by the build from the MJCF). The host page sets all of it with window.ibViewer.setMeasure(JSON) and reads the
++# current measurement with window.ibViewer.measureInfo() (the page checks that the label equals the number under the pane).
++func _load_measure_file() -> void:
++	var path := "res://measure.json"
++	if not FileAccess.file_exists(path):
++		return
++	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
++	if parsed is Dictionary and str(parsed.get("schema", "")) == "ib.measure.v1" and parsed.get("wrist") is Dictionary:
++		measure_info = parsed
++
++
++func _measure_endpoint(poses: Dictionary, side: String) -> Variant:
++	# plain 64-bit floats, not Vector3 (32-bit): the label has to equal the number computed from the same replay poses elsewhere
++	var wrist: Dictionary = measure_info.get("wrist", {})
++	var body := str(wrist.get(side, ""))
++	if body.is_empty() or not poses.has(body):
++		return null
++	var p: Array = poses[body]
++	if measure_point != "palm":
++		return [float(p[0]), float(p[1]), float(p[2])]
++	var palm: Variant = measure_info.get("palm")
++	if not palm is Dictionary or not palm.has(side):
++		return null
++	var offset: Array = palm[side].offset
++	# rotate the offset by the stored unit quaternion (w, x, y, z): v + 2w(q x v) + 2 q x (q x v), in the Z-up world frame
++	var w := float(p[3])
++	var qx := float(p[4])
++	var qy := float(p[5])
++	var qz := float(p[6])
++	var norm := sqrt(w * w + qx * qx + qy * qy + qz * qz)
++	w /= norm
++	qx /= norm
++	qy /= norm
++	qz /= norm
++	var vx := float(offset[0])
++	var vy := float(offset[1])
++	var vz := float(offset[2])
++	var tx := qy * vz - qz * vy
++	var ty := qz * vx - qx * vz
++	var tz := qx * vy - qy * vx
++	var rx := vx + 2.0 * (w * tx + qy * tz - qz * ty)
++	var ry := vy + 2.0 * (w * ty + qz * tx - qx * tz)
++	var rz := vz + 2.0 * (w * tz + qx * ty - qy * tx)
++	return [float(p[0]) + rx, float(p[1]) + ry, float(p[2]) + rz]
++
++
++func _measure_sample(sample: Dictionary) -> Dictionary:
++	var names: Array = sample.actors.keys()
++	names.sort()
++	if names.size() < 2:
++		return {}
++	var first: Variant = sample.actors[names[0]].get("body_poses")
++	var second: Variant = sample.actors[names[1]].get("body_poses")
++	if not first is Dictionary or not second is Dictionary:
++		return {}
++	var sides := ["left", "right"]
++	var pairs: Array = []
++	if measure_scenario == "hug":
++		for i in 2:
++			for j in 2:
++				pairs.append([sides[i], sides[j]])   # pair k = 2 * (wrist of actor 1) + (wrist of actor 2), the order evalkit uses
++	else:
++		pairs.append(["right", "right"])
++	var best := {}
++	for k in pairs.size():
++		var a: Variant = _measure_endpoint(first, pairs[k][0])
++		var b: Variant = _measure_endpoint(second, pairs[k][1])
++		if a == null or b == null:
++			return {}
++		var dx: float = float(a[0]) - float(b[0])
++		var dy: float = float(a[1]) - float(b[1])
++		var dz: float = float(a[2]) - float(b[2])
++		var d: float = sqrt(dx * dx + dy * dy + dz * dz) * 100.0
++		if best.is_empty() or d < float(best.value_cm):   # strict: the first of equal pairs wins, as numpy's argmin does
++			best = {"value_cm": d, "pair": k, "a": a, "b": b}
++	return best
++
++
++func _sig3(value: float) -> String:   # the page's fmt(): 3 significant digits, no trailing zeros
++	var magnitude := absf(value)
++	if magnitude == 0.0:
++		return "0"
++	var digits := 2 - int(floor(log(magnitude) / log(10.0) + 1e-12))
++	var text := ""
++	if digits > 0:
++		text = String.num(magnitude, digits)   # rounds the exact decimal value of the stored number, as JavaScript's toPrecision does
++	else:
++		var step := pow(10.0, -digits)
++		text = String.num(floorf(magnitude / step + 0.5) * step, 0)
++	if "." in text:
++		text = text.rstrip("0").rstrip(".")
++	return ("-" if value < 0.0 else "") + text
++
++
++func _measure_label(value_cm: float) -> String:
++	# the page's chart shows a stored series: round the value the way that series was rounded (the page says how), then 3 significant digits like the number under the pane
++	var shown := value_cm
++	if measure_decimals >= 0:
++		var scale := pow(10.0, measure_decimals)
++		shown = floorf(value_cm * scale + 0.5) / scale
++	var text := _sig3(shown) + " cm"
++	if measure_fall_frame >= 0 and index >= measure_fall_frame:
++		text += " (after the fall)"
++	return text
++
++
++func _to_godot(v: Vector3) -> Vector3:
++	return Vector3(v.x, v.z, -v.y)
++
++
++func _segment_transform(a: Vector3, b: Vector3, thickness: float) -> Transform3D:
++	var d := b - a
++	var length := d.length()
++	if length < 0.0001:
++		return Transform3D(Basis.IDENTITY.scaled(Vector3(0.0001, 0.0001, 0.0001)), a)
++	var y := d / length
++	var x := y.cross(Vector3.UP if absf(y.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT).normalized()
++	var z := x.cross(y)
++	return Transform3D(Basis(x * thickness, y * length, z * thickness), (a + b) * 0.5)
++
++
++func _measure_material() -> StandardMaterial3D:
++	var material := StandardMaterial3D.new()
++	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
++	material.albedo_color = Color("#dfe3ea")   # neutral: never green, amber or red
++	material.no_depth_test = true
++	return material
++
++
++func _measure_text(size: int) -> Label3D:
++	var label := Label3D.new()
++	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
++	label.no_depth_test = true
++	label.pixel_size = 0.0022
++	label.font_size = size
++	label.outline_size = 12
++	label.modulate = Color("#f4f6f8")
++	label.outline_modulate = Color("#10151f")
++	measure_root.add_child(label)
++	return label
++
++
++func _measure_make_nodes() -> void:
++	if measure_root != null:
++		return
++	measure_root = Node3D.new()
++	measure_root.name = "MeasureLine"
++	add_child(measure_root)
++	var material := _measure_material()
++	var cylinder := CylinderMesh.new()
++	cylinder.top_radius = 0.5
++	cylinder.bottom_radius = 0.5
++	cylinder.height = 1.0
++	cylinder.radial_segments = 8
++	cylinder.rings = 1
++	cylinder.material = material
++	var shade := _measure_material()
++	shade.albedo_color = Color("#0f1420")   # neutral dark outline, like the label's
++	shade.render_priority = -1
++	var halo_cylinder: CylinderMesh = cylinder.duplicate()
++	halo_cylinder.material = shade
++	measure_halo = MeshInstance3D.new()
++	measure_halo.mesh = halo_cylinder
++	measure_root.add_child(measure_halo)
++	measure_line = MeshInstance3D.new()
++	measure_line.mesh = cylinder
++	measure_root.add_child(measure_line)
++	measure_tick = MeshInstance3D.new()
++	measure_tick.mesh = cylinder
++	measure_root.add_child(measure_tick)
++	var ball := SphereMesh.new()
++	ball.radius = 0.016
++	ball.height = 0.032
++	ball.radial_segments = 12
++	ball.rings = 6
++	ball.material = material
++	for i in 2:
++		var end := MeshInstance3D.new()
++		end.mesh = ball
++		measure_root.add_child(end)
++		measure_ends.append(end)
++		var halo_ball: SphereMesh = ball.duplicate()
++		halo_ball.material = shade
++		var halo := MeshInstance3D.new()
++		halo.mesh = halo_ball
++		measure_root.add_child(halo)
++		measure_halos.append(halo)
++	measure_label = _measure_text(44)
++	measure_tick_label = _measure_text(28)
++
++
++func _measure_hide() -> void:
++	if measure_root != null:
++		measure_root.visible = false
++
++
++func _update_measure(sample: Dictionary) -> void:
++	_update_measure_nodes(sample)
++	_publish_measure()
++
++
++func _publish_measure() -> void:
++	if OS.has_feature("web") and _cb_measure != null:
++		JavaScriptBridge.eval("window.ibViewer.measureJson=%s" % JSON.stringify(_measure_info_json()))
++
++
++func _update_measure_nodes(sample: Dictionary) -> void:
++	measure_last = {}
++	if measure_info.is_empty():
++		return
++	var m := _measure_sample(sample)
++	if m.is_empty():
++		_measure_hide()
++		return
++	m["frame"] = index
++	m["label"] = _measure_label(float(m.value_cm))
++	measure_last = m
++	if not measure_on or measure_dump:
++		_measure_hide()
++		return
++	_measure_make_nodes()
++	var a := _to_godot(Vector3(m.a[0], m.a[1], m.a[2]))
++	var b := _to_godot(Vector3(m.b[0], m.b[1], m.b[2]))
++	measure_root.visible = true
++	var unit := maxf(distance, 0.5)   # everything scales with the camera distance, so the line and its label read the same at any zoom and in a small pane
++	measure_line.global_transform = _segment_transform(a, b, 0.0085 * unit)
++	measure_halo.global_transform = _segment_transform(a, b, 0.0165 * unit)
++	for k in 2:
++		measure_ends[k].scale = Vector3.ONE * (unit / 2.7) * 1.4
++		measure_halos[k].scale = Vector3.ONE * (unit / 2.7) * 2.3
++		measure_ends[k].global_position = a if k == 0 else b
++		measure_halos[k].global_position = a if k == 0 else b
++	measure_label.text = str(m.label)
++	measure_label.pixel_size = unit * 0.0019
++	measure_label.global_position = (a + b) * 0.5 + Vector3(0, 0.05 * unit, 0)
++	var length := (b - a).length()
++	var show_tick := measure_threshold > 0.0 and length > 0.0001
++	measure_tick.visible = show_tick
++	measure_tick_label.visible = show_tick
++	if show_tick:
++		# a tick where the reader's target distance reaches from the first wrist along the line: past the second wrist when the hands are closer than the target.
++		# Neutral like the line; it says nothing about pass or fail.
++		var dir := (b - a) / length
++		var side := dir.cross(Vector3.UP)
++		if side.length() < 0.2:
++			side = dir.cross(Vector3.RIGHT)
++		side = side.normalized()
++		var at := a + dir * (measure_threshold / 100.0)
++		measure_tick.global_transform = _segment_transform(at - side * 0.025 * unit, at + side * 0.025 * unit, 0.0035 * unit)
++		measure_tick_label.text = "target %s cm" % _sig3(measure_threshold)
++		measure_tick_label.pixel_size = unit * 0.0013
++		measure_tick_label.global_position = at + side * 0.045 * unit
++
++
++func _dump_measure() -> void:
++	for i in frames.size():
++		index = i
++		_draw_sample(frames[i])
++		var m := measure_last
++		if m.is_empty():
++			print("MEASURE ", JSON.stringify({"frame": i, "value_cm": null}))
++		else:
++			print("MEASURE ", JSON.stringify({"frame": i, "value_cm": m.value_cm, "label": m.label, "pair": m.pair,
++				"a": m.a, "b": m.b}))
++
++
++func _js_set_measure(args: Array) -> void:
++	var config: Variant = JSON.parse_string(str(args[0]))
++	if not config is Dictionary:
++		return
++	measure_on = bool(config.get("show", false))
++	measure_scenario = str(config.get("scenario", "handshake"))
++	measure_point = str(config.get("point", "wrist"))
++	measure_decimals = int(config["round_decimals"]) if config.get("round_decimals") != null else -1
++	measure_threshold = float(config["threshold_cm"]) if config.get("threshold_cm") != null else -1.0
++	measure_fall_frame = int(config["fall_frame"]) if config.get("fall_frame") != null else -1
++	if not frames.is_empty():
++		_update_measure(frames[index])
++
++
++func _measure_info_json() -> String:
++	var out := {"available": not measure_info.is_empty(), "palm": measure_info.get("palm") != null, "on": measure_on, "scenario": measure_scenario, "point": measure_point,
++		"visible": measure_root != null and measure_root.visible, "threshold_cm": measure_threshold if measure_threshold > 0.0 else null}
++	if not measure_last.is_empty():
++		out["value_cm"] = measure_last.value_cm
++		out["label"] = measure_last.label
++		out["pair"] = measure_last.pair
++		out["frame"] = measure_last.frame
++		out["a"] = measure_last.a
++		out["b"] = measure_last.b
++	return JSON.stringify(out)

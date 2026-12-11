@@ -46,7 +46,7 @@ from .engine import untyped
 # The keys of the scenario file the Rules tab writes (41_scenario.js SCENARIO_KEYS).
 SCENARIO_KEYS = (
     "name", "tuned", "expect_contact", "contact_pairs", "trigger", "phases", "success",
-    "torso_box", "sanity", "metric_scope", "hard_limits",
+    "torso_box", "sanity", "metric_scope", "hard_limits", "basis", "provenance",
 )  # fmt: skip
 CURVED = ("handshake", "hug")
 
@@ -123,6 +123,24 @@ def _primary(runs: list[Any]) -> Any:
     return "anatomical" if "anatomical" in profiles else (profiles[0] if profiles else None)
 
 
+def unit_thresholds(unit: dict[str, Any]) -> Any:
+    """Effective settings from this evaluation; legacy records retain their numerical options."""
+    from evalkit.thresholds import ThresholdSettings
+
+    from .engine import THRESHOLD_OPTIONS
+
+    if unit.get("thresholds") is not None:
+        return untyped(ThresholdSettings.from_snapshot)(unit["thresholds"])
+    options = unit.get("options") or {}
+    return ThresholdSettings.load(
+        cli={
+            threshold: (options[key], "saved evaluation option " + key)
+            for key, threshold in THRESHOLD_OPTIONS.items()
+            if options.get(key) is not None
+        }
+    )
+
+
 def run_job(job: dict[str, Any]) -> None:
     """Compute the applied evaluations described by `job` (see `ResultsApp.apply`)."""
     import dataclasses
@@ -148,6 +166,15 @@ def run_job(job: dict[str, Any]) -> None:
         robot = untyped(load_robot_config)(unit["robot"])
         clip = dataclasses.replace(untyped(load_npz)(unit["npz"]), method=unit["column"])
         options = unit.get("options") or {}
+        settings = unit_thresholds(unit)
+        from .engine import THRESHOLD_OPTIONS
+
+        options = dict(options)
+        options.update(
+            {key: settings.value(threshold) for key, threshold in THRESHOLD_OPTIONS.items()}
+        )
+        unit["options"] = options
+        unit["thresholds"] = settings.snapshot()
         recorded = list(unit.get("profiles") or [])
         profiles = [p for p in robot.profile_names() if p in recorded] or None
         runs = untyped(run_report)(
@@ -157,13 +184,12 @@ def run_job(job: dict[str, Any]) -> None:
             profiles,
             height_ratio=options.get("height_ratio"),
             source_files=[f"outcome {unit['run']}"],
-            floor_height=float(options.get("floor_height_m") or 0.0),
-            theta=float(0.2 if options.get("theta_m_s") is None else options["theta_m_s"]),
-            contact_tolerance_cm=float(
-                2.0
-                if options.get("contact_tolerance_cm") is None
-                else options["contact_tolerance_cm"]
-            ),
+            floor_height=settings.value("floor.height_m"),
+            theta=settings.value("skating.theta_m_s"),
+            contact_tolerance_cm=settings.value("contact.tolerance_cm"),
+            near_ground_m=settings.value("skating.near_ground_m"),
+            f1_taus=settings.value("f1.taus_m"),
+            settings=settings,
         )
         if unit.get("outcome"):
             attach_outcomes(
@@ -172,6 +198,7 @@ def run_job(job: dict[str, Any]) -> None:
                 [(unit["outcome"], unit["model"])],
                 lambda profile, robot=robot: robot.with_profile(profile),
                 lambda _clip: scenario,
+                settings=settings,
             )
             primary = _primary(runs)
             blocks = next((r.result.get("physics_ib") or {}) for r in runs if r.profile == primary)
@@ -184,6 +211,8 @@ def run_job(job: dict[str, Any]) -> None:
             if keys is None and unit.get("metrics"):
                 keys = tuple(unit["metrics"])
         computed.append((unit, runs, clip))
+    from .definitions import normalization, thresholds_yaml
+
     selected = keys or tuple(resolve(DEFAULT_SELECTION))
     text = report_text(
         shown,
@@ -201,6 +230,18 @@ def run_job(job: dict[str, Any]) -> None:
             "column": unit["column"],
             "mode": unit["mode"],
             "run": unit["run"],
+            "thresholds": unit["thresholds"],
+            "settings": {
+                "schema": "interactionbench.scored-settings.v1",
+                "scenario_yaml": Path(job["scenario"]).read_text(encoding="utf-8"),
+                "robot_yaml": Path(unit["robot"]).read_text(encoding="utf-8"),
+                "options": unit.get("options") or {},
+                "profiles": unit.get("profiles") or [],
+                "metrics": unit.get("metrics") or [],
+                "thresholds": unit["thresholds"],
+                "thresholds_yaml": thresholds_yaml(unit["thresholds"]),
+                "normalization": normalization(untyped(json_records)(runs)),
+            },
             "representative": bool(unit.get("representative")),
             "physics": bool(unit.get("outcome")),
             "records": untyped(json_records)(runs),

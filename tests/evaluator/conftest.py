@@ -9,5 +9,6 @@ from test_adapters import mjcf
 from test_apply import page_report
 from test_library import user_dir
 from test_metrics_page import report
+from test_physics_export_page import blocks
 
-__all__ = ["mjcf", "page_report", "report", "user_dir"]
+__all__ = ["mjcf", "page_report", "report", "user_dir", "blocks"]

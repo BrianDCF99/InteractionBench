@@ -22,3 +22,16 @@ success:                # REPORTED (Beyond Mimicry via the PDF): wrists < 0.45 m
 metric_scope:
   whole_clip: [foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, contact_preservation, f1_whole_clip, f1_wrist_pdf, awd, jpe]
   in_window: [hand_gap, success, wrist_in_torso, f1_in_window]
+basis:                  # what each value rests on (guess | reported | observed | calibrated) and its source; see evalkit/thresholds.py
+  trigger.tau_m: {basis: guess, source: "our own choice: distance to the partner's torso box surface, not to a torso centre"}
+  trigger.k_frames: {basis: guess, source: "our own choice: 5 frames (a frame count, not a time)"}
+  trigger.margin_m: {basis: guess, source: "our own choice: the window ends at d > tau + margin"}
+  trigger.k_end_frames: {basis: guess, source: "follows trigger.k_frames when not given"}
+  trigger.hysteresis: {basis: guess, source: "our own choice"}
+  phases.hold_trim_frac: {basis: guess, source: "our own choice: the hold phase is the window minus its first and last 20%"}
+  torso_box.depth_m: {basis: guess, source: "our own choice: front-to-back thickness of the torso box on the human, scaled by the height ratio for robots"}
+  torso_box.margin_m: {basis: guess, source: "our own choice: no inflation of the box"}
+  success.dist_m: {basis: reported, source: "Beyond Mimicry as quoted in docs/metrics.pdf (wrists within 0.45 m of the partner's torso); measured here to the box surface, the source may mean a torso centre"}
+  success.min_frames: {basis: reported, source: "Beyond Mimicry as quoted in docs/metrics.pdf (at least 3 consecutive frames); the paper itself is not checked"}
+  success.wrists: {basis: guess, source: "our own choice: any wrist of an agent counts"}
+  success.agents: {basis: guess, source: "our own choice: either agent counts"}

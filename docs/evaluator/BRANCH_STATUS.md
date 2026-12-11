@@ -4,41 +4,42 @@ Branch: `codex/integrated-evaluation-results`
 Base: `main` at `c5a12faf6160fb44ef0d88616393bd0aacd69777`
 Status: work-in-progress review snapshot. Publishing this branch does not approve a merge or release.
 
-## Implemented in this snapshot
+## Current working tree
 
-- Evaluator code, configurations, tools and website resources included in the InteractionBench package.
-- Evaluation of finalized outcomes, including `run --evaluate`.
-- Local saved-run catalogue and the evaluator's Library, Rules, Viewer and Results pages.
-- Native live-to-saved-replay handoff and a reusable browser replay runtime with saved scenes/assets.
-- Original evaluator commands, legacy adapters and regression coverage from the imported revision.
+The evaluator and four-tab UI are integrated into InteractionBench. The local update imports
+`papaya830/evaluation-metrics` `v1.handoff` at `cb234b908e4677ad204c33e7db40420b3a6b2fc8`:
+186 mapped files, 19 commands and 12 tools. It adds threshold basis/origin, selectable fall rules,
+success details, wrist/palm metadata and the neutral 3D measurement line.
 
-## Required before merge
+The update also implements per-run scoring definitions and exports, set-specific Library refresh
+and saved custom types, automatic discovery of terminal-launched runs, strict mixed-rate coverage
+and exact native-frame seeks, canonical Windows JSON output and browser navigation synchronization.
 
-- Correct Results settings exports: a kept custom scenario can export packaged defaults, and an unapplied Rules draft can replace the scored settings.
-- Correct the end-of-coverage boundary for recordings with different frame rates; a last value can remain current briefly after its recording ends.
-- Keep actual source clips and custom evaluated types when Library refreshes or saves types; the refresh currently restores demo catalogue entries.
-- Discover terminal-launched completed trials automatically in the open catalogue. Manual Refresh/reload works; automatic refresh currently follows only server-submitted evaluation jobs.
-- Incorporate and reconcile the newer evaluator `v1.handoff` work. This snapshot imports `papaya830/evaluation-metrics` at `e7c8c2c63f65c5235831c17cc8cbf770af298421`, not the newer handoff at `cb234b908e4677ad204c33e7db40420b3a6b2fc8`. Pending additions include threshold basis/origin, selectable fall rules, success details, wrist/palm measurement metadata, the 3D measurement line and the additional regression tests. Existing integration fixes must be preserved.
-- Repeat final tests on the corrected source, finish manual browser/Rules/export/other-page checks and verify hosted macOS/Linux/Windows CI.
-- Complete manual native Godot UI acceptance. Automated native checks passed; they do not substitute for manual UI verification.
+This is a **work-in-progress review branch under verification**. A push updates that review
+branch only. Nothing is merged into main.
 
-## Verification of the current code checkpoint
+## Verification and remaining work
 
-On macOS, before this documentation-only publication change:
+- Ruff and formatting pass; mypy passes on 70 sources.
+- 14,374 synthetic numeric/Boolean values match the new upstream oracle.
+- Targeted real HTTP and Chrome checks cover Library persistence, custom fall-rule Apply,
+  retained/heterogeneous scoring exports, external-run discovery with preserved drafts/panes,
+  3D measurements and a real downloaded 30/25 fps flagged-frame CSV.
+- The first full update run had 1,785 passes and six failures. Those failures were addressed;
+  the second run passed 1,818 tests with one source-API compatibility failure, subsequently fixed.
+  Final complete checkout and extracted-source runs are in progress; no final acceptance is claimed.
+- Fresh wheel, minimal-extra and extracted-source acceptance, repeated real-input/manual checks,
+  privacy/inventory audits and hosted macOS/Linux/Windows CI still require final verification.
+- The earlier Windows native handoff connection failure still needs hosted diagnostics and a
+  verified resolution. The 20-second connection requirement has not been relaxed.
+- Manual native Godot UI acceptance remains blocked by the computer-use app selection failure.
+  Automated native live-to-replay checks do not substitute for that manual check.
 
-| Check | Result |
-| --- | --- |
-| Complete checkout suite | 1,612 passed; 25 external-asset/Docker cases deselected; 12 CDP deprecation warnings |
-| Extracted source archive, installed own wheel | 1,454 passed; 5 external-asset/Docker cases deselected; 12 CDP deprecation warnings |
-| Ruff, formatting, fresh mypy | Passed; mypy checked 68 source files |
-| Original imported coverage | All 167 mapped files, 408 original test functions and 1,263 assertions retained |
-| Installed interfaces | All 19 evaluator commands and 12 tool interfaces exercised; core-only and minimal page/video installs checked |
-| Numeric parity with imported evaluator | 14,008 synthetic and 16,868 real report numeric/Boolean values plus 223,792 FK/NPZ values matched at 1e-12 |
-| Real prepared-reference trials | Four GMR/Omni × PD/YAHMP runs completed; this does not establish interaction success |
-| Native/browser replay | Automated real native live-to-replay and synthetic Godot/Chrome checks passed; bounded manual browser replay/scene/download checks performed |
-| Actual downloaded bundle | ZIP CRC, CSV values, selected evaluation identities, full report values and six PNGs checked |
-
-Passing these checks does not resolve the known bugs above. Final acceptance remains incomplete. The new `v1.handoff` comparison was read-only; its features are not claimed as imported or fully tested here.
+Historical pre-update checks passed 1,612 checkout and 1,454 extracted-source tests, all 19
+commands/12 tools, four prepared-reference GMR/Omni × PD/YAHMP trials, report/NPZ parity and
+bounded browser/download checks. Those results apply to the earlier snapshot, not final acceptance
+of this update. Successful execution does not establish successful interaction or controller
+support for arbitrary motions.
 
 ## What a fresh clone can run
 

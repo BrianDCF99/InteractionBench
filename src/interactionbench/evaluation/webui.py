@@ -110,6 +110,7 @@ class Page:
     frames: dict[tuple[str, str], tuple[Item, str]] = field(default_factory=dict)
     clips: dict[str, list[Item]] = field(default_factory=dict)
     fingerprint: str = ""
+    snapshot: dict[str, Any] = field(default_factory=dict)
 
 
 def collect(catalog: Catalog, name: str) -> list[Item]:
@@ -263,6 +264,15 @@ def item_problem(item: Item) -> str | None:
             if problem is not None:
                 return problem
         _frames_info(item)
+        from .definitions import saved_settings
+
+        settings = saved_settings(item.folder, item.results)
+        if settings.get("scenario_yaml"):
+            import yaml
+
+            from evalkit.scenarios.scenario import scenario_from_dict
+
+            scenario_from_dict(yaml.safe_load(settings["scenario_yaml"]))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as error:
         return f"its files are malformed ({type(error).__name__})"
     return None
@@ -457,6 +467,8 @@ def evaluation_entries(
     column's, in `reports`) names them instead of holding a second copy (`records_in`); every
     other evaluation (an older run of the column, a repeat of the same controller) keeps its own,
     so a physics viewer of that run exports that run's report, never the column's newest."""
+    from .definitions import saved_settings
+
     shown = {item.key for item in representative.values()}
     entries = []
     for item in items:
@@ -469,6 +481,7 @@ def evaluation_entries(
             "run": run_labels[item.key],
             "evaluation_id": item.record.get("evaluation_id"),
             "representative": item.key in shown,
+            "settings": saved_settings(item.folder, item.results),
         }
         if entry["representative"]:
             entry["records_in"] = "reports"
@@ -622,54 +635,13 @@ def _points(frame: Any) -> bool:
     )
 
 
-def build_page(
-    catalog: Catalog,
-    name: str,
-    user_dir: Path,
-    *,
-    web_viewer: bool,
-    viewer_note: str = "",
-    roots: tuple[Path, ...] = (),
-    items: list[Item] | None = None,
-    library: dict[str, Any] | None = None,
-    left_out: list[dict[str, str]] | None = None,
-) -> Page:
-    """The page of one evaluation set (see the module docstring). `items`, `library` and
-    `left_out` are the collected evaluations, the interaction library and the results of the set
-    that were left out (`collect_set`) when the caller already has them; the page's fingerprint is
-    made from exactly these inputs (`page_fingerprint`)."""
+def library_for_items(items: list[Item], library: dict[str, Any]) -> dict[str, Any]:
+    """Annotate a library with this set's saved clips, including kept custom scenarios."""
     import copy
 
     import yaml
 
-    from evalkit.data_sources import data_sources
-    from evalkit.library import library_data
-    from evalkit.page_data import page_data_from_records
-    from evalkit.resources import CONFIG_DIR, PRESETS_DIR, SCENARIOS_DIR
-    from evalkit.viewer_options import viewer_options
-
-    if items is None:
-        items, left_out = collect_set(catalog, name)
-    left_out = list(left_out or [])
-    if library is None:
-        library = library_data(user_dir=user_dir)
-    stamp = page_fingerprint(items, library, left_out)
     library = copy.deepcopy(library)
-    columns = _columns(items)
-    run_labels = _run_labels(items)
-    by_clip: dict[str, list[Item]] = {}
-    for item in items:
-        by_clip.setdefault(item.clip, []).append(item)
-    representative: dict[tuple[str, str], Item] = {}
-    for item in sorted(items, key=lambda i: str(i.record.get("finished_at")), reverse=True):
-        representative.setdefault((item.clip, columns[item.key]), item)
-    records: list[dict[str, Any]] = []
-    for (_clip, column), item in sorted(representative.items()):
-        records += _records(item, column)
-    data = page_data_from_records(records) if records else {"tables": [], "labels": {}}
-    scenarios = sorted({str(item.results.get("scenario")) for item in items})
-    config = page_config(scenarios)
-    demo_menu = yaml.safe_load((CONFIG_DIR / "demo.yaml").read_text(encoding="utf-8"))
     clips_by_type: dict[str, list[str]] = {}
     for item in items:
         kind = str(item.results.get("scenario"))
@@ -702,6 +674,60 @@ def build_page(
                 }
             )
     library["sources"] = [SOURCE]
+    return library
+
+
+def build_page(
+    catalog: Catalog,
+    name: str,
+    user_dir: Path,
+    *,
+    web_viewer: bool,
+    viewer_note: str = "",
+    roots: tuple[Path, ...] = (),
+    items: list[Item] | None = None,
+    library: dict[str, Any] | None = None,
+    left_out: list[dict[str, str]] | None = None,
+) -> Page:
+    """The page of one evaluation set (see the module docstring). `items`, `library` and
+    `left_out` are the collected evaluations, the interaction library and the results of the set
+    that were left out (`collect_set`) when the caller already has them; the page's fingerprint is
+    made from exactly these inputs (`page_fingerprint`)."""
+    import yaml
+
+    from evalkit.data_sources import data_sources
+    from evalkit.library import library_data
+    from evalkit.page_data import page_data_from_records
+    from evalkit.resources import CONFIG_DIR, PRESETS_DIR, SCENARIOS_DIR
+    from evalkit.viewer_options import viewer_options
+
+    if items is None:
+        items, left_out = collect_set(catalog, name)
+    left_out = list(left_out or [])
+    if library is None:
+        library = library_data(user_dir=user_dir)
+    stamp = page_fingerprint(items, library, left_out)
+    columns = _columns(items)
+    run_labels = _run_labels(items)
+    by_clip: dict[str, list[Item]] = {}
+    for item in items:
+        by_clip.setdefault(item.clip, []).append(item)
+    representative: dict[tuple[str, str], Item] = {}
+    for item in sorted(items, key=lambda i: str(i.record.get("finished_at")), reverse=True):
+        representative.setdefault((item.clip, columns[item.key]), item)
+    records: list[dict[str, Any]] = []
+    for (_clip, column), item in sorted(representative.items()):
+        records += _records(item, column)
+    data = page_data_from_records(records) if records else {"tables": [], "labels": {}}
+    scenarios = sorted({str(item.results.get("scenario")) for item in items})
+    config = page_config(scenarios)
+    demo_menu = yaml.safe_load((CONFIG_DIR / "demo.yaml").read_text(encoding="utf-8"))
+    library = library_for_items(items, library)
+    clips_by_type = {
+        kind["id"]: [clip["clip"] for clip in kind["clips"]]
+        for kind in library["types"]
+        if kind["clips"]
+    }
     fps = next((float(i.results.get("clip", {}).get("fps", 30.0)) for i in items), 30.0)
     sources = [
         {
@@ -919,6 +945,7 @@ def build_page(
         "physics": physics,
         "banner": banner,
         "left_out": left_out,
+        "fingerprint": stamp,
         "footer": f"InteractionBench results: evaluation set {name}, {len(items)} outcomes",
         "text": TEXT,
         "howto": HOWTO,
@@ -944,6 +971,12 @@ def build_page(
     page.scripts = page_scripts(
         config, redact(page_data, roots), spec, presets, redact(demo, roots)
     )
+    page.snapshot = {
+        "fingerprint": stamp,
+        "config": config,
+        "data": redact(page_data, roots),
+        "demo": redact(demo, roots),
+    }
     page.fingerprint = stamp
     return page
 
@@ -1008,10 +1041,14 @@ def page_index() -> str:
     from evalkit.resources import PROTOTYPE_DIR
 
     html = (PROTOTYPE_DIR / "index.html").read_text(encoding="utf-8")
-    return html.replace(
-        '<script defer src="data.js"></script>',
-        '<script defer src="data.js"></script>\n<script defer src="demo.js"></script>',
-    ).replace("<title>Metrics prototype</title>", "<title>InteractionBench results</title>")
+    return (
+        html.replace(
+            '<script defer src="data.js"></script>',
+            '<script defer src="data.js"></script>\n<script defer src="demo.js"></script>',
+        )
+        .replace("</body>", '<script defer src="discovery.js"></script>\n</body>')
+        .replace("<title>Metrics prototype</title>", "<title>InteractionBench results</title>")
+    )
 
 
 def page_asset(name: str) -> bytes | None:

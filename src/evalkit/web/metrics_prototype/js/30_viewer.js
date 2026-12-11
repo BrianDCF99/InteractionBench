@@ -79,6 +79,8 @@ function runsUnder(vals, thr) {
 // key: the candidate of the run the chart is for (the viewer chosen for the flags); its own scaled human is drawn and named in the legend.
 // at: the time of the shared timeline's current frame, in seconds (default: frame st.frame at the curves' rate).
 function curveCard(t, lim, mode, key, at) {
+  const own = key && t.curves.candidates[key];
+  if (own) t = { ...t, thresholds: (t.thresholds_by_column || {})[key] || t.thresholds, curves: { ...t.curves, ...Object.fromEntries(["threshold_cm", "threshold_source", "rule", "metric"].filter((k) => k in own).map((k) => [k, own[k]])) } };
   const far = mode === "far_human";   // the difference-from-the-human view: no threshold, no human curves
   const cv = t.curves, hs = humanScaledOf(cv, key), hsFps = humanScaledFps(cv, key), thr = lim ? lim.cm : cv.threshold_cm, srcWord = lim ? lim.src : "stored default", hard = !far && lim && lim.hard != null ? lim.hard : null, sc = chartScale(t, far ? null : thr, hard, hs, hsFps), y = (v) => CH.T + sc.plotH * (1 - v / sc.ymax), xs = (s) => chartXt(sc, s);
   const svg = sv("svg", { viewBox: "0 0 " + CH.W + " " + CH.H, role: "img", "aria-label": far ? "Difference from the human's hand gap per frame, cm" : "Hand gap per frame, cm", style: "width:100%;height:auto" });
@@ -140,6 +142,6 @@ function curveCard(t, lim, mode, key, at) {
     DEMO && DEMO.viewer3d && DEMO.viewer3d.label ? h("div", { class: "legend", style: "color:#b3261e", text: DEMO.viewer3d.label + "." }) : null,
     sc.fitted ? h("div", { class: "legend", text: "The vertical axis fits the interaction window (" + (sc.win ? "frames " + sc.win[0] + " to " + (sc.win[1] - 1) : sc.winS[0].toFixed(2) + " to " + sc.winS[1].toFixed(2) + " s") + "); the curve above it, where the people are far apart, is cut off." }) : null,
     sc.mixed ? h("div", { class: "legend", text: "The runs were evaluated at different frame rates: the horizontal axis is time, and each curve is drawn at its own run's rate (frame numbers are each run's own)." }) : null,
-    !far && r.min_frames && !(lim && lim.src === "your passing target") ? h("div", { class: "legend", text: "Stored success rule: under " + fmt(r.dist_m * 100) + " cm for at least " + r.min_frames + " consecutive window frames." }) : null,
+    !far && r.min_frames && !(lim && lim.src === "your passing target") ? h("div", { class: "legend" }, "Stored success rule: under " + fmt(r.dist_m * 100) + " cm for at least " + r.min_frames + " consecutive window frames. ", basisChips(tableThr(t, "success.dist_m"))) : null,
     h("div", { class: "legend", text: "Robot and human frames are aligned by an assumption (frame 0)." }));
 }

@@ -96,7 +96,12 @@ def library_data(types_path=None, clips_path=None, user_dir=None) -> dict:
                 f"{d / 'interaction_types.yaml'}: user type {t['id']!r} needs an "
                 f"id of letters, digits and _ and a file scenarios/{t['id']}.yaml"
             )
-        if t.get("based_on") not in {x["id"] for x in defaults}:
+        custom_base = (
+            t.get("evaluated_base") is True
+            and isinstance(t.get("based_on"), str)
+            and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", t["based_on"])
+        )
+        if t.get("based_on") not in {x["id"] for x in defaults} and not custom_base:
             raise ValueError(
                 f"user type {t['id']} is based on {t.get('based_on')!r}, which is "
                 "not a shipped type"
@@ -118,7 +123,7 @@ def library_data(types_path=None, clips_path=None, user_dir=None) -> dict:
     return {"types": defaults + users, "sources": [cfg["clip_source"]], "roles": [*ROLES, "torso"]}
 
 
-def add_user_type(name, based_on, user_dir=None) -> dict:
+def add_user_type(name, based_on, user_dir=None, *, evaluated_types=()) -> dict:
     """Copy the shipped scenario `based_on` to <user_dir>/scenarios/<id>.yaml and list the type in
     <user_dir>/interaction_types.yaml.
     Writes nothing unless every check passes; never overwrites a file. Returns the new entry {id,
@@ -139,7 +144,18 @@ def add_user_type(name, based_on, user_dir=None) -> dict:
         raise ValueError(f"{tid} is already an interaction type")
     base = next(
         (t for t in types if t["id"] == based_on and t["scenario"] and not t["based_on"]), None
-    )  # shipped types only
+    )  # standalone shipped types; evaluated standalone custom scenarios are explicit inputs
+    evaluated_base = False
+    if base is None:
+        base = next(
+            (
+                t
+                for t in evaluated_types
+                if t["id"] == based_on and t.get("scenario") and not t.get("based_on")
+            ),
+            None,
+        )
+        evaluated_base = base is not None
     if base is None:
         raise ValueError(
             f"cannot copy from {based_on!r}: pick a shipped type that has a scenario file"
@@ -147,6 +163,8 @@ def add_user_type(name, based_on, user_dir=None) -> dict:
     text = copy_scenario(base["scenario"], tid, base["id"])
     scenario_from_dict(yaml.safe_load(text))
     entry = {"id": tid, "name": name, "based_on": base["id"]}
+    if evaluated_base:
+        entry["evaluated_base"] = True
     (d / "scenarios").mkdir(parents=True, exist_ok=True)
     sc = d / "scenarios" / f"{tid}.yaml"
     with open(sc, "x", encoding="utf-8") as fh:

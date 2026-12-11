@@ -48,8 +48,10 @@ class Browser:
         self.events: list[dict[str, Any]] = []
         for domain in ("Runtime", "Page", "Log"):
             self.call(f"{domain}.enable")
+        self.call("Page.setLifecycleEventsEnabled", enabled=True)
 
     def call(self, method: str, **params: Any) -> dict[str, Any]:
+        event_start = len(self.events)
         number = next(self.ids)
         self.socket.send(json.dumps({"id": number, "method": method, "params": params}))
         while True:
@@ -57,8 +59,32 @@ class Browser:
             if message.get("id") == number:
                 if "error" in message:
                     raise RuntimeError(message["error"])
-                return dict(message.get("result", {}))
+                result = dict(message.get("result", {}))
+                if method == "Page.navigate" and result.get("loaderId"):
+                    self._document_ready(result, event_start)
+                return result
             self.events.append(message)
+
+    def _document_ready(self, navigation: dict[str, Any], start: int) -> None:
+        # A navigate RPC acknowledges starting navigation, before the new DOM exists. Match
+        # its document, including events received before the acknowledgement, instead of
+        # allowing a previous document or an iframe to satisfy readiness.
+        deadline = time.monotonic() + 60
+        while True:
+            for event in self.events[start:]:
+                p = event.get("params", {})
+                if (
+                    event.get("method") == "Page.lifecycleEvent"
+                    and p.get("frameId") == navigation["frameId"]
+                    and p.get("loaderId") == navigation["loaderId"]
+                    and p.get("name") == "DOMContentLoaded"
+                ):
+                    return
+            start = len(self.events)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("The requested main document did not become ready")
+            self.events.append(json.loads(self.socket.recv(timeout=remaining)))
 
     def eval(self, expression: str) -> Any:
         result = self.call(

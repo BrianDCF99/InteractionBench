@@ -1,7 +1,7 @@
 # interaction-eval
 
 > **Upstream reference.** This is the evaluator's own guide, kept as written for its repository
-> (`papaya830/evaluation-metrics` at `e7c8c2c`). Its install commands (`pip install -e ".[ib-web]"`),
+> (`papaya830/evaluation-metrics` `v1.handoff` at `cb234b9`). Its install commands (`pip install -e ".[ib-web]"`),
 > `tools/*.py` paths and `python tools/...` or `python3 tools/...` invocations work only in a
 > clone of that repository. In InteractionBench (installed from a wheel or a source checkout):
 >
@@ -350,21 +350,21 @@ All local only. Nothing here changes an existing metric; new keys are secondary.
   the builder page shows (`name, interaction, contact_pair, trigger_cm, trigger_min_frames, success{cm,min_frames,pairs,agents}, forbidden_pairs`).
 - `evalkit check-scenarios --clips 377,1137 --scenario my.yaml`: try any scenario on the HUMAN clips (needs `data/common`).
 - ONE definition: `evalkit/scenarios/builder_spec.json` (YAML template, sentence templates, options, limits), read by Python (`builder.py`) and
-  the page (`evalkit/web/builder_core.js`); `tests/test_builder_js.py` requires identical output under node.
+  the page (`evalkit/web/builder_core.js`); `tests/evaluator/test_builder_js.py` requires identical output under node.
 - `evalkit export-site ... --runs-root <runs_fixed> --charts charts --composites <dir with .mp4 + .panels.json>` now also writes `builder.html`,
   `overview.html` (+ `overview_data.js`, `builder_spec.js`, `builder_presets.js`). `overview.html#det=377` opens a clip's drill-down.
 - `python -m evalkit serve --site site/ [--port 8765]`: 127.0.0.1 only; `/api/validate` runs the human check for edited builder values.
 - `make_composites2.py` (run in evalkit env; `OUT=<dir>`) writes a `.panels.json` next to each composite; page captions are derived from it.
 - `docs/live_view_contract.md`: what the web view would send to the 3D viewer. Not connected.
 - PD results are root-pinned: fall rate, mutual fall rate and global tracking error are not applicable (never 0). PD per-frame series are not exported.
-- Not committed (live outside the repo): `~/evalmet/scripts/pd_table.py` (reads runs_fixed pd_*/physics_stats.json), `~/evalmet/demo_page/*`.
+- Not committed (live outside the repo): a PD table script (reads runs_fixed pd_*/physics_stats.json) and the demo page sources, kept on the lab machine.
 
 ## Report (step 6)
 ```
 evalkit report --clip 1137 --methods gmr,omni,omni_partner,omni_sticking-off \
-  --runs-root ~/isaac/interhuman/runs_fixed \
-  --mjcf-gmr ~/isaac/GMR/assets/unitree_g1/g1_mocap_29dof.xml \
-  --mjcf-omni ~/isaac/holosoma/src/holosoma_retargeting/holosoma_retargeting/models/g1/g1_29dof.xml \
+  --runs-root <runs_fixed folder> \
+  --mjcf-gmr <GMR g1_mocap_29dof.xml> \
+  --mjcf-omni <holosoma g1_29dof.xml> \
   --scenario hug --ratio-from gmr --out results/1137
 ```
 (or `--clips a.npz b.npz ...` for converted clips). It converts each variant with its own MJCF, runs every variant under
@@ -629,6 +629,10 @@ robots, mixed embodiments, scene objects and external effects need their own ada
 **Inputs you provide (private, never in git).** None of these ship with the repository:
 - `manifest.json`: `{"retargeters": [...], "controllers": [...], "missing": {id: reason}, "runs": [{"clip", "retargeter", "import", "model", "outcomes": [...]}]}`.
   Relative paths are relative to the manifest's folder. Names of the retargeter and controllers are read from the runs' own metadata (`tools/ib_manifest.py`).
+  A complete example with fake values is `docs/manifest.example.json`. No tool in this repository writes a manifest: it is written by hand, one entry
+  per clip and retargeter, listing the folders that InteractionBench's workflow produced (its motion import, the staged model folder, and one saved
+  outcome per controller). `tools/ib_demo.py check` then verifies each entry from the recorded hashes (reference, model bundle, import, outcome
+  database) and names the first mismatch, so a wrong entry is reported before anything is built.
 - per run: the import folder (`joint-motion.json`, `import-receipt.json`), the model folder exactly as staged (the MJCF and its mesh files: its
   identity is InteractionBench's bundle digest over every file in the folder, so an extra `.DS_Store` or a line-ending conversion changes it), and
   one outcome folder per controller (`run.sqlite3` and the `reference.json` it ran).
@@ -641,10 +645,10 @@ robots, mixed embodiments, scene objects and external effects need their own ada
 macOS (verified as above) / Linux (intended, not yet verified end to end):
 ```
 python3 -m venv .venv && .venv/bin/python -m pip install -e ".[ib-web]"
-.venv/bin/python tools/ib_demo.py check --manifest "$HOME/ib runs/manifest.json" --work "$HOME/ib runs" --ib-repo ~/src/InteractionBench \
+.venv/bin/python tools/ib_demo.py check --manifest "<runs folder>/manifest.json" --work "<work folder>" --ib-repo "<InteractionBench checkout>" \
     --godot /Applications/Godot.app --web-template "$HOME/Library/Application Support/Godot/export_templates/4.4.1.stable/web_nothreads_release.zip"
 .venv/bin/python tools/ib_demo.py build ...same arguments... --serve --port 8766      # then open http://127.0.0.1:8766/index.html
-.venv/bin/python tools/ib_demo.py serve --site "$HOME/ib runs/build/<stamp>/page"       # a page built earlier: no Godot, MuJoCo or checkout needed
+.venv/bin/python tools/ib_demo.py serve --site "<work folder>/build/<stamp>/page"       # a page built earlier: no Godot, MuJoCo or checkout needed
 ```
 Windows (PowerShell; intended, not yet verified end to end):
 ```
@@ -654,6 +658,19 @@ py -3.12 -m venv .venv; .venv\Scripts\python -m pip install -e ".[ib-web]"
 .venv\Scripts\python tools\ib_demo.py build ...same arguments... --serve --port 8766
 .venv\Scripts\python tools\ib_demo.py serve --site "D:\ib runs\build\<stamp>\page"
 ```
+**Running the tests.** The full suite needs the `dev` and `ib-web` extras, Node.js (the page's JavaScript is run under `node`), and Playwright with
+Chrome (the browser tests). Tests that need something missing skip with a reason; the browser tests and the tests on real runs are skipped unless their
+settings are given. Settings (all required for the tests that use them; there are no defaults): `IB_RUNS` (the folder holding `manifest.json`, the run
+folders and `reports/<clip>/report.json`), `IB_REPO` and `GODOT` (an InteractionBench checkout and the Godot 4.4.1 program, for the viewer-line tests),
+`IB_LINES_PAGE` (the URL of a served page) and `IB_CHROME` (the Chrome program) for the browser tests, `HOLOSOMA_G1_XML` and `GMR_G1_XML` (two G1 MJCFs).
+```
+python3 -m venv .venv && .venv/bin/python -m pip install -e ".[dev,ib-web]"     # pytest, mujoco, trimesh, scipy
+.venv/bin/python -m pip install playwright                                         # browser tests only (Chrome itself is installed separately)
+# Node.js 20 or newer: https://nodejs.org (or your package manager); check with `node --version`
+.venv/bin/python -m pytest -q -rs                                                  # -rs prints why each test was skipped
+IB_LINES_PAGE=http://127.0.0.1:<port>/index.html IB_CHROME=<Chrome program> IB_RUNS=<runs folder> .venv/bin/python -m pytest -q tests/evaluator/test_rules_to_viewer_browser.py
+```
+
 To only serve built pages, `pip install -e .` is enough. `check` lists every problem and writes nothing (no work folder, no output); `build` runs the same
 checks before writing anything. Outputs: `<work>/common`, `<work>/reports/<clip>`, `<work>/build/<stamp>/{viewer3d,page,*.log}` (or `--out`).
 `tools/build_ib_demo.sh` is kept as a legacy macOS/Linux wrapper (inputs as environment variables, no defaults under a home folder), and

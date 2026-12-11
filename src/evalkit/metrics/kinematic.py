@@ -12,11 +12,14 @@ from collections.abc import Mapping, Sequence
 
 import numpy as np
 
+from ..thresholds import default_value
 from .counts import confusion_counts
 
-DEFAULT_THETA_M_S = 0.2  # GUESS: not stated in the PDF or the OmniRetarget paper
+DEFAULT_THETA_M_S = default_value(
+    "skating.theta_m_s"
+)  # GUESS: not stated in the PDF or the OmniRetarget paper (the shipped default lives in configs/thresholds.yaml)  # noqa: E501 (retained literal/expectation)
 DEFAULT_THETA_SWEEP_M_S = (0.05, 0.1, 0.2, 0.5)
-NEAR_GROUND_M = 0.05  # PDF section 2.1
+NEAR_GROUND_M = default_value("skating.near_ground_m")  # PDF section 2.1 (configs/thresholds.yaml)
 M_TO_CM = 100.0
 
 
@@ -359,7 +362,9 @@ def foot_sliding_holosoma_style(
     }
 
 
-DEFAULT_CONTACT_TOLERANCE_CM = 2.0  # GUESS: how deep an intended-contact overlap may be
+DEFAULT_CONTACT_TOLERANCE_CM = default_value(
+    "contact.tolerance_cm"
+)  # GUESS: how deep an intended-contact overlap may be (configs/thresholds.yaml)
 
 
 def _depth_summary(depth: np.ndarray) -> dict:

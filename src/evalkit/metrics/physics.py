@@ -12,10 +12,11 @@ from __future__ import annotations
 import numpy as np
 
 from ..schema import ClipData, PinnedRootError, SourceError
+from ..thresholds import default_value
 
-FALL_Z_M = 0.25  # PDF 3.4
-FALL_ROT_RAD = 0.8  # PDF 3.4
-LARGE_ANGLE_RAD = 0.5  # PDF 3.5
+FALL_Z_M = default_value("fall.rule_c.height_error_m")  # PDF 3.4 (configs/thresholds.yaml)
+FALL_ROT_RAD = default_value("fall.rule_c.rotation_error_rad")  # PDF 3.4
+LARGE_ANGLE_RAD = default_value("large_angle.threshold_rad")  # PDF 3.5
 
 
 def _pair(ref: ClipData, sim: ClipData, metric: str, needs_free_root: bool) -> None:
@@ -55,7 +56,15 @@ def global_tracking_error(ref: ClipData, sim: ClipData, agent: int = 1) -> dict:
     }
 
 
-def fall_check(ref: ClipData, sim: ClipData, agent: int, anchor_link: str, ee_links) -> dict:
+def fall_check(
+    ref: ClipData,
+    sim: ClipData,
+    agent: int,
+    anchor_link: str,
+    ee_links,
+    z_m: float = FALL_Z_M,
+    rot_rad: float = FALL_ROT_RAD,
+) -> dict:
     """PDF 3.4: a frame falls if the z error of the anchor or any end effector exceeds 0.25 m, or
     the anchor
     (root) rotation error exceeds 0.8 rad. An episode (one clip) fell if any frame did."""
@@ -71,7 +80,7 @@ def fall_check(ref: ClipData, sim: ClipData, agent: int, anchor_link: str, ee_li
     dz = np.abs(ps[:, idx_sim, 2] - pr[:, idx_ref, 2]).max(axis=1)
     dot = np.clip(np.abs((qr[:, 3:7] * qs[:, 3:7]).sum(axis=1)), 0.0, 1.0)
     rot = 2 * np.arccos(dot)
-    fell = (dz > FALL_Z_M) | (rot > FALL_ROT_RAD)
+    fell = (dz > z_m) | (rot > rot_rad)
     return {
         "fell": bool(fell.any()),
         "first_fall_frame": int(np.argmax(fell)) if fell.any() else None,

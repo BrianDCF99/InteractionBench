@@ -85,7 +85,7 @@ function renderOverview() {
   for (const [id, c] of Object.entries(D.clips)) {
     const k = c.check, st = k.status, label = st === "ok" ? "scenario check OK" : st === "flag" ? "scenario check FLAGGED" : "no check";
     h += `<div class="card"><h2>${esc(c.scenario)} &middot; clip ${esc(id)} <span class="badge ${st}">${label}</span></h2>
-      <div class="muted">${k.status === "missing" ? "" : `${k.n_frames} frames at ${k.fps.toFixed(2)} fps &middot; ${k.tuned ? "" : "untuned stub &middot; "}${esc(k.origin)}`}</div>
+      <div class="muted">${k.status === "missing" ? "" : `${k.n_frames} frames at ${k.fps.toFixed(2)} fps &middot; ${k.tuned ? "" : "untuned (no calibrated threshold) &middot; "}${esc(k.origin)}`}</div>
       <div>Window: ${windowText(c)}</div><div>Success: ${successText(k)}</div>
       ${(k.flags || []).map(f => `<div class="warnbox">${esc(f)}</div>`).join("")}
       <h3>What exists</h3><table><tr><th></th><th>Kinematic</th><th><i class="sw pd"></i>${esc(PHYS)}</th></tr>`;

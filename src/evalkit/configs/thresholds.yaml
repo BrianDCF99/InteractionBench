@@ -1,0 +1,130 @@
+# Basis of every threshold the tool uses that is NOT part of a scenario file (a scenario's own thresholds carry their basis in the scenario YAML, `basis:`).
+# basis: guess      a starting value we picked; not checked against anything
+#        reported   taken from a paper, dataset or document, named in `source`; the source itself is NOT re-checked here
+#        observed   measured on the data in hand (named in `source`)
+#        calibrated tuned using clips somebody marked good or bad
+# `value` is the SHIPPED DEFAULT: the code reads its defaults from here (evalkit.thresholds.default_value), so there is one place for them. The value a run
+# actually used (default or the user's) is recorded in report.json (meta.thresholds, and `thresholds` of every physics block) with its origin.
+# A user changes a value with a thresholds config file (`--thresholds FILE`, see evalkit.thresholds.ThresholdSettings) or a CLI flag; `changeable` says which.
+# tests/test_thresholds.py checks that this file covers every threshold the code reports.
+thresholds:
+  skating.theta_m_s:
+    value: 0.2
+    name: Foot skating speed threshold
+    unit: m/s
+    basis: guess
+    source: "not stated in docs/metrics.pdf 2.1 or in the OmniRetarget paper: our own choice; the report sweeps 0.05, 0.1, 0.2, 0.5"
+    defined_in: "evalkit/metrics/kinematic.py DEFAULT_THETA_M_S"
+    changeable: "CLI --theta, or `skating.theta_m_s` in a thresholds config file (--thresholds)"
+  skating.near_ground_m:
+    value: 0.05
+    name: Near-ground foot height (skating and its stance denominator)
+    unit: m
+    basis: reported
+    source: "docs/metrics.pdf 2.1 (foot height h_t < 0.05 m)"
+    defined_in: "evalkit/metrics/kinematic.py NEAR_GROUND_M"
+    changeable: "CLI --near-ground, or `skating.near_ground_m` in a thresholds config file (--thresholds)"
+  floor.height_m:
+    value: 0.0
+    name: Floor height for penetration and skating
+    unit: m
+    basis: guess
+    source: "the floor is assumed at z = 0 and no floor snap is applied; not read from the scene"
+    defined_in: "evalkit/cli.py --floor-height default"
+    changeable: "CLI --floor-height, or `floor.height_m` in a thresholds config file (--thresholds)"
+  contact.tolerance_cm:
+    value: 2.0
+    name: Inter-robot intended-contact tolerance
+    unit: cm
+    basis: guess
+    source: "how deep an overlap on an intended contact pair may be before it counts; our own choice"
+    defined_in: "evalkit/metrics/kinematic.py DEFAULT_CONTACT_TOLERANCE_CM"
+    changeable: "CLI --tolerance-cm, or `contact.tolerance_cm` in a thresholds config file (--thresholds)"
+  f1.taus_m:
+    value: [0.2, 0.35, 0.5]
+    name: Contact distance thresholds of precision / recall / F1
+    unit: m
+    basis: reported
+    source: "docs/metrics.pdf 4.3 (tau in {0.2, 0.35, 0.5} m, Beyond Mimicry Table 1); contact preservation uses 0.35 m (PDF 2.5)"
+    defined_in: "evalkit/metrics/interaction.py DEFAULT_F1_TAUS_M"
+    changeable: "CLI --f1-taus, or `f1.taus_m` in a thresholds config file (--thresholds)"
+  fall.rule_a.pelvis_z_m:
+    value: 0.45
+    name: Fall rule A, pelvis height
+    unit: m
+    basis: reported
+    source: "InteractionBench docs/scope.md (Brian Del Carpio): pelvis below 0.45 m for at least 0.2 s; he calls these 'diagnostic criteria chosen for this investigation'"
+    defined_in: "evalkit/ib_physics.py FALL_Z_M"
+    changeable: "`<key>` in a thresholds config file (--thresholds); the Rules page exports one"
+  fall.rule_a.min_duration_s:
+    value: 0.2
+    name: Fall rule A, time below the height
+    unit: s
+    basis: reported
+    source: "InteractionBench docs/scope.md (Brian Del Carpio), same sentence as the 0.45 m"
+    defined_in: "evalkit/ib_physics.py FALL_MIN_S"
+    changeable: "`<key>` in a thresholds config file (--thresholds); the Rules page exports one"
+  fall.rule_a.torso_force_n:
+    value: 0.01
+    name: Fall rule B (torso or pelvis on the floor), contact force
+    unit: N
+    basis: guess
+    source: "our own choice; InteractionBench's docs say 'any contact between the pelvis or torso and the floor' and give no force"
+    defined_in: "evalkit/ib_physics.py TORSO_FORCE_N"
+    changeable: "`<key>` in a thresholds config file (--thresholds); the Rules page exports one"
+  fall.rule_c.height_error_m:
+    value: 0.25
+    name: Fall rule C, height error of the anchor or an end effector
+    unit: m
+    basis: reported
+    source: "docs/metrics.pdf 3.4 (Fall Rate): z error above 0.25 m"
+    defined_in: "evalkit/metrics/physics.py FALL_Z_M"
+    changeable: "`<key>` in a thresholds config file (--thresholds); the Rules page exports one"
+  fall.rule_c.rotation_error_rad:
+    value: 0.8
+    name: Fall rule C, anchor rotation error
+    unit: rad
+    basis: reported
+    source: "docs/metrics.pdf 3.4 (Fall Rate): rotation error above 0.8 rad"
+    defined_in: "evalkit/metrics/physics.py FALL_ROT_RAD"
+    changeable: "`<key>` in a thresholds config file (--thresholds); the Rules page exports one"
+  large_angle.threshold_rad:
+    value: 0.5
+    name: Large joint angle
+    unit: rad
+    basis: reported
+    source: "docs/metrics.pdf 3.5 (BeyondMimic Table 2): joint angle above 0.5 rad"
+    defined_in: "evalkit/metrics/physics.py LARGE_ANGLE_RAD"
+    changeable: "`<key>` in a thresholds config file (--thresholds); the Rules page exports one"
+  fall.rule:
+    value: A
+    name: Fall rule used for the fall time and the "after a fall" marks
+    unit: ""
+    basis: reported
+    source: "rule A is the rule InteractionBench's docs/scope.md use for these trials; rule C is the PDF's (docs/metrics.pdf 3.4); `custom` is the reader's own. A rule the user picks is recorded as their choice (guess)"
+    defined_in: "this file"
+    changeable: "CLI --fall-rule A|C|custom, or `fall_rule` in a thresholds config file; the Rules page picks it and exports the file"
+  fall.custom.pelvis_z_m:
+    value: null
+    name: Your fall rule, pelvis height
+    unit: m
+    basis: guess
+    source: "set by the user; no source given (give one with `basis:` and `source:` in the config file)"
+    defined_in: "no shipped default: a custom rule is the user's"
+    changeable: "CLI --fall-pelvis-z, or `fall.custom.pelvis_z_m` in a thresholds config file"
+  fall.custom.min_duration_s:
+    value: null
+    name: Your fall rule, minimum time below the height
+    unit: s
+    basis: guess
+    source: "set by the user; no source given (give one with `basis:` and `source:` in the config file)"
+    defined_in: "no shipped default: a custom rule is the user's"
+    changeable: "CLI --fall-min-seconds, or `fall.custom.min_duration_s` in a thresholds config file"
+  fall.custom.torso_force_n:
+    value: null
+    name: Your fall rule, torso or pelvis floor-contact force (optional)
+    unit: N
+    basis: guess
+    source: "set by the user; no source given; empty means a floor contact does not count as a fall"
+    defined_in: "no shipped default: a custom rule is the user's"
+    changeable: "CLI --fall-force-n, or `fall.custom.torso_force_n` in a thresholds config file"

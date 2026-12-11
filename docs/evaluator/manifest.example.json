@@ -1,0 +1,12 @@
+{
+  "note": "EXAMPLE with fake values. Paths are relative to this file; none of these folders exist. Names of the retargeter and controller are read from each run's saved metadata, not from here.",
+  "retargeters": ["gmr", "omni"],
+  "controllers": ["pd", "yahmp"],
+  "runs": [
+    {"clip": "111", "retargeter": "gmr",  "import": "outputs/111/import", "model": "outputs/111/g1/g1.xml",
+     "outcomes": ["outputs/111-gmr/runs/pd", "outputs/111-gmr/runs/yahmp"]},
+    {"clip": "111", "retargeter": "omni", "import": "outputs/111/import", "model": "outputs/111-omni/g1/g1.xml",
+     "outcomes": ["outputs/111-omni/runs/pd", "outputs/111-omni/runs/yahmp"]}
+  ],
+  "missing": {"222 gmr yahmp": "reason this combination has no run, shown on the page"}
+}

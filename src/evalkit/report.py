@@ -17,9 +17,10 @@ from pathlib import Path
 import numpy as np
 
 from .cli_util import to_jsonable
-from .metric_tags import origin_for_key, result_origins, result_tags, tag_for_key, tags_str
+from .metric_tags import _record, origin_for_key, result_origins, result_tags, tag_for_key, tags_str
 from .observations import observation_lines
 from .runner import estimate_clip_height_ratio, run_clip, variant_label
+from .thresholds import describe_for_metric
 
 PRIMARY_PROFILE = "anatomical"
 NAN = float("nan")
@@ -166,18 +167,47 @@ def _f1_cell(res, scope, tau="tau_0.35") -> str:
     return f1_cell_text(f)
 
 
+def _point(runs) -> str:
+    """The hand-gap measurement point the runs of one table share ('wrist origin', 'palm point',
+    ...), from meta.hand_gap_point; 'mixed' when they
+    differ and 'point not recorded' for a report made before it was recorded."""
+    pts = {
+        (get(r.result, "meta", "hand_gap_point", "short", default=None) or "point not recorded")
+        for r in runs
+    }
+    return pts.pop() if len(pts) == 1 else "mixed"
+
+
+def _closeness_text(v) -> str:
+    """'at default threshold 0.3 m; closest 30.19 cm, 0 of 74 window frames under, margin -0.19
+    cm' (from the success block's added fields)."""
+    if not v or "threshold_label" not in v:
+        return ""
+    if v.get("closest_gap_m") is None:
+        return f"{v['threshold_label']}; no finite gap in the window"
+    return (
+        f"{v['threshold_label']}; closest {v['closest_gap_m'] * 100:.2f} cm, {v['n_frames_under_threshold']} of {v['n_window_frames']} "  # noqa: E501 (retained literal/expectation)
+        f"window frames under, margin {v['margin_m'] * 100:+.2f} cm"
+    )
+
+
 def _success_cell(res) -> str:
     s = get(res, "in_window", "success", default=None)
     if not s:
         return "n/a"
     if "distance_std" in s:
+        extra = _closeness_text(s["distance_std"])
         return (
-            f"dist-std {fmt(s['distance_std']['success'])}, "
-            f"pos-std {fmt(s['position_std']['success'])}"
+            f"dist-std {fmt(s['distance_std']['success'])}, pos-std {fmt(s['position_std']['success'])}"  # noqa: E501 (retained literal/expectation)
+            + (f" ({extra})" if extra else "")
         )
     if "distance_duration" in s:
         return f"distance-duration {fmt(s['distance_duration']['success'])}"
-    return f"surface {fmt(s['box_surface']['success'])}, centre {fmt(s['torso_center']['success'])}"
+    extra = _closeness_text(s["box_surface"])
+    return (
+        f"surface {fmt(s['box_surface']['success'])}, centre {fmt(s['torso_center']['success'])}"
+        + (f" ({extra})" if extra else "")
+    )
 
 
 def _table(title: str, header: list, rows: list) -> str:
@@ -329,20 +359,17 @@ def summary_table(runs, primary: str = PRIMARY_PROFILE) -> str:
                 f"SUMMARY  clip {cid}  scenario {m0['scenario']}  keypoint "
                 f"profile: {primary}  height ratio {m0['height_ratio_robot_over_human']:.3f} "
                 f"({m0['height_ratio_source']})\n"
-                "F1 cells are value (n_contact_frames/n_frames); 'degenerate' "
-                "replaces the value when n_contact_frames is 0 or all frames (an "
-                "always-touching robot would also score 1.0); whole = whole "
-                "clip, win = inside the human contact window; penetration = max depth "
-                "of the true sole, worse robot; HAND GAP columns: hug = min over "
-                "the four wrist pairs, handshake = right-right; wrist-link and hand-body "
-                "origins are two labelled definitions, NEITHER is a palm point "
-                "(details: HAND GAP DEFINITIONS; the PDF wrist definition is secondary)",
+                "F1 cells are value (n_contact_frames/n_frames); 'degenerate' replaces the value when n_contact_frames is 0 or all frames (an "  # noqa: E501 (retained literal/expectation)
+                "always-touching robot would also score 1.0); whole = whole clip, win = inside the human contact window; penetration = max depth "  # noqa: E501 (retained literal/expectation)
+                "of the true sole, worse robot; HAND GAP columns: hug = min over the four wrist pairs, handshake = right-right; wrist-link and hand-body "  # noqa: E501 (retained literal/expectation)
+                f"origins are two labelled definitions, NEITHER is a palm point (details: HAND GAP DEFINITIONS; the PDF wrist definition is secondary). "  # noqa: E501 (retained literal/expectation)
+                f"Hand gap measured at the robot's {_point(P)} (human: SMPL wrist joint)",
                 [
                     "variant",
                     "source",
-                    "wrist-to-box gap m (win)",
-                    "hand-to-hand gap m (win) [wrist link, min4, hug only]",
-                    "hand-to-hand gap m (human-closest) [wrist link, min4, hug only]",
+                    f"wrist-to-box gap m (win) [{_point(P)}]",
+                    f"hand-to-hand gap m (win) [{_point(P)}, min4, hug only]",
+                    f"hand-to-hand gap m (human-closest) [{_point(P)}, min4, hug only]",
                     "HAND GAP m (win) WRIST-link origin",
                     "HAND GAP m (win) HAND-BODY (rubber_hand) origin",
                     "HAND GAP m (human-closest) WRIST link",
@@ -470,7 +497,10 @@ def hug_diagnostics_text(runs, existing: dict = None, primary: str = PRIMARY_PRO
                     fmt(v["median_m"]),
                     fmt(v["max_m"]),
                     f"{v['closest_frame']} ({v['closest_t_s']:.2f} s)",
-                    *[f"{b[t]}/{v['n_frames']}" for t in ("tau_0.2", "tau_0.35", "tau_0.5")],
+                    *[
+                        (f"{b[t]}/{v['n_frames']}" if t in b else "n/a (tau not computed)")
+                        for t in ("tau_0.2", "tau_0.35", "tau_0.5")
+                    ],
                 ]
             )
         out.append(
@@ -678,15 +708,13 @@ def hug_diagnostics_text(runs, existing: dict = None, primary: str = PRIMARY_PRO
             )
         out.append(
             _table(
-                "H4. HAND-TO-HAND GAP (min over LL, RR, LR, RL wrist pairs; "
-                "wrist link origins), cm unless stated. "
-                "First column is the existing wrist-to-BOX gap in m (win), "
-                "labelled as such. Last five columns are the existing metrics.json "
+                f"H4. HAND-TO-HAND GAP (min over LL, RR, LR, RL wrist pairs; measured at the {_point(P)}), cm unless stated. "  # noqa: E501 (retained literal/expectation)
+                "First column is the existing wrist-to-BOX gap in m (win), labelled as such. Last five columns are the existing metrics.json "  # noqa: E501 (retained literal/expectation)
                 "hand_gap (REPORTED, definition not verified; its n_samples is small)",
                 [
                     "variant",
-                    "wrist-to-box gap m (win)",
-                    "hand-to-hand robot mean (win)",
+                    f"wrist-to-box gap m (win) [{_point(P)}]",
+                    f"hand-to-hand robot mean (win) [{_point(P)}]",
                     "|robot - scaled human| (win)",
                     "|robot - human| (win)",
                     "human-closest t s",
@@ -720,6 +748,11 @@ def pdf_wrist_text(
         P = _primary_runs(runs, cid, primary)
         if not P or not get(P[0].result, "whole_clip", "f1_wrist_pdf", default=None):
             continue
+        if key not in next(iter(P[0].result["whole_clip"]["f1_wrist_pdf"]["by_pair"].values()), {}):
+            out.append(
+                f"PDF WRIST-TO-WRIST F1  clip {cid}: tau {tau:g} m was not computed (the F1 taus in use are {P[0].result['meta']['f1_taus_m']}); this section is skipped"  # noqa: E501 (retained literal/expectation)
+            )
+            continue
         out.append(
             "=" * 110 + f"\nPDF WRIST-TO-WRIST F1  clip {cid}  tau {tau:g} m  (whole "
             f"clip, profile {primary})\n" + "=" * 110
@@ -747,7 +780,11 @@ def pdf_wrist_text(
                         fmt(v["human"]["min_m"]),
                         f"frame {v['human']['closest_frame']} ({v['human']['closest_t_s']:.2f} s)",
                         fmt(v["human"]["median_m"]),
-                        f"{v['human']['n_frames_below'][key]}/{v['human']['n_frames']}",
+                        (
+                            f"{v['human']['n_frames_below'][key]}/{v['human']['n_frames']}"
+                            if key in v["human"]["n_frames_below"]
+                            else "n/a (tau not computed)"
+                        ),
                     ]
                     for n, v in st.items()
                 ],
@@ -995,8 +1032,8 @@ def comparison_tables(runs, primary: str = PRIMARY_PROFILE) -> str:
                 f"A. IN-WINDOW (human contact window)   profile: {primary}   scope: in_window",
                 [
                     "variant",
-                    "wrist-to-box gap mean m",
-                    "wrist-to-box gap hold m",
+                    f"wrist-to-box gap mean m [{_point(P)}]",
+                    f"wrist-to-box gap hold m [{_point(P)}]",
                     "|gap-human| m",
                     "wrist-in-torso robot",
                     "(human)",
@@ -1237,7 +1274,7 @@ def comparison_tables(runs, primary: str = PRIMARY_PROFILE) -> str:
                         "variant",
                         "profile",
                         "AWD cross m",
-                        "hand gap mean m (in-window)",
+                        f"hand gap mean m (in-window) [{_point(P)}]",
                         "F1@0.35 whole (n)",
                         "PDF wrist F1@0.2 (n)",
                         "wrist-in-torso",
@@ -1344,6 +1381,9 @@ CSV_COLUMNS = [
     "tags",
     "origin",
     "verified",
+    "threshold",
+    "threshold_basis",
+    "threshold_origin",
 ]
 
 
@@ -1374,6 +1414,10 @@ def csv_rows(runs, primary: str = PRIMARY_PROFILE) -> list:
             "observations",
         ):
             for path, val in flat_scalars(r.result.get(scope) or {}):
+                rec = _record(scope, path)
+                th, tb, to = (
+                    describe_for_metric(rec["key"], m.get("thresholds")) if rec else ("", "", "")
+                )  # the thresholds this value depends on, their basis and origin
                 rows.append(
                     {
                         **base,
@@ -1381,6 +1425,9 @@ def csv_rows(runs, primary: str = PRIMARY_PROFILE) -> list:
                         "metric": path,
                         "value": val,
                         "unit": unit_of(path),
+                        "threshold": th,
+                        "threshold_basis": tb,
+                        "threshold_origin": to,
                         "tags": tags_str(tag_for_key(scope, path)),
                         "origin": (origin_for_key(scope, path) or {}).get("origin", ""),
                         "verified": ""

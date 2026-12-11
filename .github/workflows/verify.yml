@@ -83,9 +83,22 @@ jobs:
 
           tracked = subprocess.check_output(["git", "ls-files", "-z"], text=True).split("\0")
           check_public_paths(name for name in tracked if name)
+          wheels = sorted(glob.glob("dist/*.whl"))
+          by_distribution = {}
+          for wheel in wheels:
+              # A wheel file name is {distribution}-{version}(-{build})?-{python}-{abi}-{platform}.whl;
+              # the distribution part never contains "-" (PEP 427), so it is matched exactly.
+              distribution = PurePosixPath(wheel).name.split("-", 1)[0]
+              by_distribution.setdefault(distribution, []).append(wheel)
+
+          def wheel_of(distribution):
+              found = by_distribution.get(distribution, [])
+              assert len(found) == 1, f"expected one {distribution} wheel in dist, found {found}"
+              return found[0]
+
           required = {
               # The evaluator and the viewers read every resource from the installed package.
-              "interactionbench-0": [
+              "interactionbench": [
                   "evalkit/configs/robots/g1_mjlab.yaml",
                   "evalkit/configs/metric_registry.yaml",
                   "evalkit/scenarios/builder_spec.json",
@@ -113,11 +126,12 @@ jobs:
               ],
           }
           for name, members in required.items():
-              (wheel,) = glob.glob(f"dist/{name}-*.whl")
+              wheel = wheel_of(name)
               names = zipfile.ZipFile(wheel).namelist()
               for member in members:
                   assert member in names, f"{wheel} lacks {member}"
-          for wheel in glob.glob("dist/*.whl"):
+          assert wheels, "no wheel was built into dist"
+          for wheel in wheels:
               names = zipfile.ZipFile(wheel).namelist()
               check_public_paths(names)
               assert any(n.endswith("licenses/LICENSE") for n in names), f"{wheel} lacks LICENSE"

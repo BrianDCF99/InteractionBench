@@ -117,6 +117,7 @@ From Python, `interactionbench.evaluation.evaluate(outcome_directory, evaluation
 | `setup`, `models` | Where the trial's models are when the recorded setup path is not on this machine. |
 | `metrics`, `keypoint_profiles` | A preset (`quick`, `full`, `feet`, `interaction`, `physics`) or metric keys; profiles of the robot profile. |
 | `statuses` | Finalized execution statuses to evaluate (default `completed`, `terminated`; `failed` and `cancelled` can be added for the kinematic metrics). |
+| `thresholds` | Optional YAML/JSON thresholds file, resolved relative to this evaluation configuration. Selects A/C/custom fall rules and the supported scoring thresholds; its contents enter the evaluation identity and are kept with the results. |
 | `options` | `floor_height_m`, `theta_m_s`, `contact_tolerance_cm`, `height_ratio`, `plot_tau_m` (the `evalkit report` options; thresholds may be zero), `plots`, `frames`, `theme`, `expect_f1`, `viewer_mesh_group`. |
 
 A bare name is always a packaged profile or scenario, even when a file of that name exists beside the configuration; write files with their suffix or a folder (`robots/mine.yaml`, `./handshake.yaml`). Relative paths are relative to the configuration file. Unknown fields, names, metric keys and profiles are rejected before anything runs.
@@ -134,6 +135,26 @@ The evaluation ID is the SHA-256 of the evaluator's code and configuration files
 
 The evaluator's own commands remain available as `evalkit COMMAND` or `interactionbench metrics COMMAND` (for example `report`, `convert-ib`, `export-site`), and its tools as `evalkit-tool NAME`; the [capability matrix](evaluator/capabilities.md) lists them, and the [evaluator guide](evaluator/README.md) describes its metrics and legacy workflows.
 
+### Thresholds and scored exports
+
+For example, add `thresholds: study-thresholds.yaml` to the evaluation configuration, then create:
+
+```yaml
+thresholds_version: 1
+fall_rule: custom
+values:
+  fall.custom.pelvis_z_m: {value: 0.45, basis: guess, source: "my study definition"}
+  fall.custom.min_duration_s: {value: 0.2, basis: guess, source: "my study definition"}
+```
+
+These are example values, not validated recommendations. The shipped file lists the supported
+thresholds and their bases: [thresholds.yaml](../src/evalkit/configs/thresholds.yaml).
+On the results server, changing a fall rule takes effect after **Apply to clip**; each run keeps
+its other scoring settings. Results exports include the scored scenario, robot, runnable threshold
+file and settings/provenance JSON. Different selected definitions get separate evaluation files.
+An unapplied Rules draft remains available through the Rules download and does not replace the
+scored definitions in Results exports.
+
 ## Evaluate after a trial
 
 ```sh
@@ -148,7 +169,7 @@ The configuration, the evaluator's dependencies, the robot profile, scenario and
 interactionbench results --runs runs/yahmp/runs --runs runs/codance-waltz/runs --open
 ```
 
-The server lists every outcome below the given folders (up to `--max-depth` levels, default 8; deeper folders are reported, not silently omitted) with its classification, execution status, coverage and evaluations, and serves for each evaluation set (all completed evaluations with one `name`) the evaluator's four-tab page: Library, Rules (metric selection, pass/fail lines and the scenario, with Apply: see [Apply a scenario](#apply-a-scenario)), Viewer (human motion, kinematic reference and physics runs on one timeline, with the hand gap and flagged frames) and Results (charts, physics comparison, export). It also serves the scenario builder, the static results site with its overview, the saved replays and every evaluation file. With `--evaluation-config FILE` (repeatable) the catalogue can evaluate runs. New runs appear on refresh; nothing is written into the run folders to list them. The server's own files (exported replays, applied reports, your interaction types, `logs/server.log`) go into `--state` (default: a per-user cache folder).
+The server lists every outcome below the given folders (up to `--max-depth` levels, default 8; deeper folders are reported, not silently omitted) with its classification, execution status, coverage and evaluations, and serves for each evaluation set (all completed evaluations with one `name`) the evaluator's four-tab page: Library, Rules (metric selection, pass/fail lines and the scenario, with Apply: see [Apply a scenario](#apply-a-scenario)), Viewer (human motion, kinematic reference and physics runs on one timeline, with the hand gap and flagged frames) and Results (charts, physics comparison, export). It also serves the scenario builder, the static results site with its overview, the saved replays and every evaluation file. With `--evaluation-config FILE` (repeatable) the catalogue can evaluate runs. The catalogue automatically checks for terminal-launched runs, and open metrics pages update while preserving edited Rules and selected panes; nothing is written into the run folders to list them. The server's own files (exported replays, applied reports, your interaction types, `logs/server.log`) go into `--state` (default: a per-user cache folder).
 
 Evaluations of one clip may be made at different frame rates (`human.fps`). Each keeps its own rate, frame count and stored per-frame values; nothing is resampled, interpolated or extended. The Viewer's timeline runs at the highest rate of the shown runs and covers the longest run in time. Every pane (rendered frames, 3D replay) shows its own recorded frame nearest the timeline's time, so at 0.5 s a 15 fps run shows its frame 7 or 8, not frame 15. A run counts as ended once the time is past its last recorded sample: from the timeline frame after the one nearest that sample (on a 60 fps timeline a 16-frame 15 fps run ends after frame 60, 1.0 s, although at frame 61, 1.0167 s, its nearest frame still rounds to its last), its pane holds its last picture and says the run ended, and no hand-gap value, line, flag or fall mark of it is shown as current; readouts say "no data" and where its values end. When rates differ, captions and readouts name each run's own frame and time; flagged ticks, jumps and the hand-gap chart (drawn against time) place each run's frames by time; the flagged-frames export lists each run's own frames with their times. The static site and its overview read each run the same way. A result whose files are consistent with its record but malformed where the page reads them (for example its `gap_curves.json`) is left out of the set with the reason, and the other results are still shown.
 

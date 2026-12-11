@@ -675,13 +675,13 @@ def test_cli_report_writes_tables_json_csv_and_plots(tmp_path, capsys):
 # The two retargeters' own G1 MJCFs (third-party model files, not shipped): GMR's g1_mocap_29dof.xml
 # and holosoma's g1_29dof.xml.
 HOLO = (
-    Path(os.environ.get("EVALKIT_HOLOSOMA_G1_MJCF", ""))
-    if os.environ.get("EVALKIT_HOLOSOMA_G1_MJCF")
+    Path(os.environ.get("EVALKIT_HOLOSOMA_G1_MJCF", os.environ.get("HOLOSOMA_G1_XML", "")))
+    if os.environ.get("EVALKIT_HOLOSOMA_G1_MJCF", os.environ.get("HOLOSOMA_G1_XML"))
     else None
 )
 GMR_XML = (
-    Path(os.environ.get("EVALKIT_GMR_G1_MJCF", ""))
-    if os.environ.get("EVALKIT_GMR_G1_MJCF")
+    Path(os.environ.get("EVALKIT_GMR_G1_MJCF", os.environ.get("GMR_G1_XML", "")))
+    if os.environ.get("EVALKIT_GMR_G1_MJCF", os.environ.get("GMR_G1_XML"))
     else None
 )
 

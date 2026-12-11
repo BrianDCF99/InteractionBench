@@ -225,6 +225,7 @@ def write_trial(
     root: Path,
     *,
     frames: int = 61,
+    step_ns: int = STEP_NS,
     ticks: int | None = None,
     sample_every: int = 2,
     stand_in: bool = False,
@@ -245,7 +246,7 @@ def write_trial(
     bundle = directory_hash(model)
     imported = root / "imports" / "handshake"
     imported.mkdir(parents=True)
-    times = [k * STEP_NS for k in range(frames)]
+    times = [k * step_ns for k in range(frames)]
     people = human_motion(frames)
     motion = {
         "schema": "interactionbench.joint-motion.v1",
@@ -305,7 +306,7 @@ def write_trial(
     }
     trial = root
     (trial / "reference.json").write_text(json.dumps(reference), encoding="utf-8")
-    duration_ticks = (frames - 1) * STEP_NS // 5_000_000
+    duration_ticks = (frames - 1) * step_ns // 5_000_000
     setup = trial / "setup.json"
     setup.write_text(
         json.dumps(

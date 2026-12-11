@@ -1,8 +1,9 @@
 "use strict";
 // Side panel: a terminal-style report, text only, no bars.
 function sourceChip(t) {
-  if (t.header.tuned === true) return st_chip("todo", "not calibrated", "header.tuned is true; no provenance record exists yet");
-  if (t.header.tuned === false) return st_chip("guess", "guess", "the report marks this scenario untuned");
+  const bs = t.header.basis_summary ? " (" + t.header.basis_summary + ")" : "";
+  if (t.header.tuned === true) return st_chip("calibrated", "calibrated", "every threshold of this scenario is marked calibrated" + bs);
+  if (t.header.tuned === false) return st_chip("guess", "untuned", "no threshold of this scenario is calibrated" + bs + "; the basis of each is on the Results tab");
   return null;
 }
 function headerBlock(t) {

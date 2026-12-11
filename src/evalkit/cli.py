@@ -128,13 +128,17 @@ def _cmd_run(a) -> int:
     cfg = (
         load_robot_config(a.robot_config) if a.robot_config else find_robot_config(clip.robot)
     ).with_profile(a.keypoint_profile)
+    S = a.settings
     result = run_clip(
         clip,
         scn,
         cfg,
-        floor_height=a.floor_height,
-        theta=a.theta,
-        contact_tolerance_cm=a.tolerance_cm,
+        floor_height=S.value("floor.height_m"),
+        theta=S.value("skating.theta_m_s"),
+        contact_tolerance_cm=S.value("contact.tolerance_cm"),
+        f1_taus=tuple(S.value("f1.taus_m")),
+        near_ground_m=S.value("skating.near_ground_m"),
+        settings=S,
     )
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -435,9 +439,12 @@ def _cmd_report(a) -> int:
         ratio_from=a.ratio_from,
         height_ratio=a.height_ratio,
         source_files=sources,
-        floor_height=a.floor_height,
-        theta=a.theta,
-        contact_tolerance_cm=a.tolerance_cm,
+        floor_height=a.settings.value("floor.height_m"),
+        theta=a.settings.value("skating.theta_m_s"),
+        contact_tolerance_cm=a.settings.value("contact.tolerance_cm"),
+        f1_taus=tuple(a.settings.value("f1.taus_m")),
+        near_ground_m=a.settings.value("skating.near_ground_m"),
+        settings=a.settings,
     )
     physics_part = ""
     if a.ib_outcome:
@@ -450,6 +457,7 @@ def _cmd_report(a) -> int:
             pairs,
             lambda prof: cfg.with_profile(prof),
             lambda cid: scn[cid] if isinstance(scn, dict) else scn,
+            a.settings,
         )
         physics_part = physics_text(runs)
     out = Path(a.out)
@@ -643,6 +651,96 @@ def _cmd_synth(a) -> int:
     return 0
 
 
+THRESHOLD_FLAGS = {
+    "--theta": "skating.theta_m_s",
+    "--floor-height": "floor.height_m",
+    "--tolerance-cm": "contact.tolerance_cm",
+}
+
+
+def threshold_origins(argv) -> dict:
+    """threshold key -> 'CLI flag --x' for each threshold flag given on the command line (even
+    when it repeats the default: the user set it)."""
+    given = {t.split("=", 1)[0] for t in argv if str(t).startswith("--")}
+    return {k: f"CLI flag {flag}" for flag, k in THRESHOLD_FLAGS.items() if flag in given}
+
+
+# flag, argparse attribute, threshold key: every flag that sets a threshold (an explicitly given
+# flag is a user value even when it repeats the default)
+THRESHOLD_ARGS = (
+    ("--theta", "theta", "skating.theta_m_s"),
+    ("--floor-height", "floor_height", "floor.height_m"),
+    ("--tolerance-cm", "tolerance_cm", "contact.tolerance_cm"),
+    ("--near-ground", "near_ground", "skating.near_ground_m"),
+    ("--f1-taus", "f1_taus", "f1.taus_m"),
+    ("--fall-pelvis-z", "fall_pelvis_z", "fall.custom.pelvis_z_m"),
+    ("--fall-min-seconds", "fall_min_seconds", "fall.custom.min_duration_s"),
+    ("--fall-force-n", "fall_force_n", "fall.custom.torso_force_n"),
+)
+
+
+def build_settings(a, argv):
+    """The ThresholdSettings of a command: shipped defaults, then --thresholds FILE, then the
+    flags given (a flag given outranks the file)."""
+    from .thresholds import ThresholdSettings
+
+    given = {t.split("=", 1)[0] for t in argv if str(t).startswith("--")}
+    cli = {}
+    for flag, attr, key in THRESHOLD_ARGS:
+        if flag in given and getattr(a, attr, None) is not None:
+            v = getattr(a, attr)
+            cli[key] = (
+                [float(x) for x in v.split(",")] if key == "f1.taus_m" else v,
+                f"CLI flag {flag}",
+            )
+    try:
+        return ThresholdSettings.load(
+            getattr(a, "thresholds", None),
+            cli,
+            getattr(a, "fall_rule", None) if "--fall-rule" in given else None,
+        )
+    except ValueError as e:
+        raise SystemExit(f"thresholds: {e}") from e
+
+
+def add_threshold_args(sp, physics=False):
+    sp.add_argument(
+        "--thresholds",
+        metavar="FILE",
+        help="thresholds config file (YAML/JSON): fall_rule and values, see evalkit.thresholds.ThresholdSettings; flags outrank it",  # noqa: E501 (retained literal/expectation)
+    )
+    sp.add_argument(
+        "--near-ground",
+        type=float,
+        help="near-ground foot height for skating, m (default 0.05, PDF 2.1)",
+    )
+    sp.add_argument(
+        "--f1-taus",
+        help="contact F1 distance thresholds, m, comma separated (default 0.2,0.35,0.5, PDF 4.3)",
+    )
+    if physics:
+        sp.add_argument(
+            "--fall-rule",
+            choices=("A", "C", "custom"),
+            help="fall rule for the fall time and the 'after a fall' marks: A = InteractionBench's (default), C = the PDF's, custom = yours",  # noqa: E501 (retained literal/expectation)
+        )
+        sp.add_argument(
+            "--fall-pelvis-z",
+            type=float,
+            help="custom fall rule: pelvis height below which the robot is falling, m",
+        )
+        sp.add_argument(
+            "--fall-min-seconds",
+            type=float,
+            help="custom fall rule: how long it must stay below, s",
+        )
+        sp.add_argument(
+            "--fall-force-n",
+            type=float,
+            help="custom fall rule, optional: a pelvis or torso floor contact above this force, N, also counts as a fall",  # noqa: E501 (retained literal/expectation)
+        )
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="evalkit", description="Interaction retargeting metrics")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -671,6 +769,7 @@ def main(argv=None) -> int:
         default="anatomical",
         help="anatomical | gmr_targets | omni_targets (see configs/robots/g1.yaml)",
     )
+    add_threshold_args(r)
     r.set_defaults(fn=_cmd_run)
     c = sub.add_parser("convert", help="convert a runs_fixed method directory to the common npz")
     c.add_argument("--clip", required=True)
@@ -786,6 +885,7 @@ def main(argv=None) -> int:
         rp.add_argument("--theta", type=float, default=0.2),
         rp.add_argument("--tolerance-cm", type=float, default=2.0),
     )
+    add_threshold_args(rp, physics=True)
     (
         rp.add_argument("--plot-tau", type=float, default=0.35),
         rp.add_argument("--theme", choices=("light", "dark"), default="light"),
@@ -1020,6 +1120,9 @@ def main(argv=None) -> int:
     s.add_argument("--out", required=True)
     s.set_defaults(fn=_cmd_synth)
     a = p.parse_args(argv)
+    a.threshold_origins = threshold_origins(sys.argv[1:] if argv is None else argv)
+    if hasattr(a, "near_ground"):
+        a.settings = build_settings(a, sys.argv[1:] if argv is None else argv)
     return a.fn(a)
 
 

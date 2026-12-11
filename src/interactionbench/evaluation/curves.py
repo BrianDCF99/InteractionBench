@@ -43,6 +43,9 @@ def merge(parts: list[tuple[dict[str, Any], dict[str, str]]]) -> dict[str, Any] 
             if not isinstance(candidate, dict) or page_key in merged["candidates"]:
                 continue
             entry = dict(candidate)
+            for field in ("threshold_cm", "threshold_source", "rule", "metric"):
+                if field in document and field not in entry:
+                    entry[field] = document[field]
             if isinstance(own, dict) and "human_scaled" not in entry:
                 entry["human_scaled"] = own
             if _rate(rate) and "fps" not in entry:
@@ -139,6 +142,10 @@ def _candidate(key: str, candidate: Any) -> str | None:
         "fps": _rate,
         "n_frames": _count,
         "ratio": _number,
+        "threshold_cm": _number,
+        "threshold_source": lambda v: isinstance(v, str),
+        "rule": lambda v: isinstance(v, dict),
+        "metric": lambda v: isinstance(v, str),
         "ratio_source": lambda v: isinstance(v, str),
         "fall_s": lambda v: v is None or (_number(v) and v >= 0),
         "fall_frame": lambda v: v is None or _count(v),

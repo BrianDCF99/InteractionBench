@@ -129,7 +129,7 @@ function renderPreset(kind) {
   $("ptype").textContent = kind; const p = PRE[kind], el = $("preset");
   if (!p) { el.innerHTML = '<span class="muted">No built-in preset or human-clip result for this type (custom has none, or the converted clip was not available at export).</span>'; return; }
   const T = p.n_frames, fps = p.fps, s = p.success || {}, wins = p.windows || [];
-  let h = `<div class="muted">Clip ${p.clip}, built-in <b>${p.scenario}</b> scenario${p.tuned ? "" : " (untuned stub)"}, ${T} frames at ${fps.toFixed ? fps.toFixed(2) : fps} fps. ${p.source}.</div>`;
+  let h = `<div class="muted">Clip ${p.clip}, built-in <b>${p.scenario}</b> scenario${p.tuned ? "" : " (untuned: no calibrated threshold)"}, ${T} frames at ${fps.toFixed ? fps.toFixed(2) : fps} fps. ${p.source}.</div>`;
   if (wins.length) {
     h += `<div class="bar">${wins.map(w => `<i style="left:${100 * w.start / T}%;width:${100 * w.frames / T}%"></i>`).join("")}</div>`;
     h += wins.map(w => `<div>Window: frames ${w.start}&ndash;${w.last} (${w.start_s.toFixed(2)}&ndash;${w.last_s.toFixed(2)} s), ${w.frames} frames</div>`).join("");

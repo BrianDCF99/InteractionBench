@@ -47,7 +47,7 @@ function stepLines(ty, r, t, live) {
   return card(6, "Your pass/fail lines", "A pass/fail line turns a measured number into \"met\" or \"not met\". You decide where each line sits. The tool never decides for you.",
     h("div", { class: "wcard" }, h("b", { text: "How a line works" }), h("ol", {},
       h("li", {}, h("b", { text: "Pick a metric" }), " you chose in step 4, for example Hand gap."),
-      h("li", {}, h("b", { text: "Say which direction is good." }), " \"At most\" fits metrics where smaller is better (hand gap, robot overlap, foot skating). \"At least\" fits metrics where bigger is better (contact preserved)."),
+      h("li", {}, h("b", { text: "Say which direction is good." }), " \"At most\" keeps a metric small (for example hand gap, robot overlap, foot skating) and \"At least\" keeps it large (for example contact preserved). Which direction is good is your decision, not the tool's."),
       h("li", {}, h("b", { text: "Give a value" }), " in the metric's own units, such as 30 cm.")),
       h("p", { class: "small muted", text: "Every robot run on a clip of this type is then marked met or not met for that line. A metric with no line is still measured and shown, just without a verdict." })),
     h("p", { class: "glabel", text: "Your lines for " + ty.name }), lines.length ? lines : h("p", { class: "small muted", text: "None yet." }),
@@ -65,15 +65,15 @@ function stepLines(ty, r, t, live) {
     r.errs && r.errs.length ? h("ul", { class: "errs", role: "alert" }, r.errs.map((e) => h("li", { text: e }))) : null,
     limErr,
     h("div", {}, h("span", { class: "small muted", text: "Reads as" }), reads),
-    h("p", { class: "glabel", text: "Suggested starting points for " + ty.name }),
-    h("p", { class: "small muted", text: "Not recommendations. Each one says where its number comes from, so you can judge it." }),
+    h("p", { class: "glabel", text: "Shipped example values for " + ty.name }),
+    h("p", { class: "small muted", text: "Examples, not recommendations: values that ship with the tool so you can see how a line reads. Each shows its basis; \"Use\" copies it into your lines and you can change it." }),
     suggested.length ? suggested.map((x) => h("div", { class: "fld" }, h("span", { text: ruleSentence(tab, x) }), sourceTag(x.value.source),
       h("button", { onclick: () => { addLine(ty, r, { metric: x.metric, must_be: x.must_be, value: String(x.value.value), source: x.value.source }); render(); } }, "Use")))
       : h("p", { class: "small muted", text: "None for this type." }),
-    h("p", { class: "glabel", text: "Where a suggested number comes from" }),
+    h("p", { class: "glabel", text: "Where a number comes from" }),
     [["guess", "A starting value we picked. Not checked against anything."], ["reported", "A value taken from a paper or dataset, with the source named."],
      ["observed", "Measured on the human mocap clips you have, for example the largest hand gap a person showed."], ["calibrated", "Tuned using clips you marked as good or bad."]]
-      .map(([k, txt]) => h("div", { class: "fld" }, st_chip(k === "guess" ? "guess" : "todo", k), h("span", { class: "small", text: txt }))));
+      .map(([k, txt]) => h("div", { class: "fld" }, st_chip(k, k), h("span", { class: "small", text: txt }))), fallRuleCard(ty));
 }
 
 // ---- right column: preview (easy to drop: delete this function and its one call), scenario file, export / import ---------------------------
@@ -96,6 +96,8 @@ function fileCard(ty, r, live) {
     download(ty.id + ".yaml", scenarioText(outDoc(r), note(ty)));
     download("rules_" + ty.id + ".yaml", RulesCore.dump(linesDoc(ty)));
     if (r.own.length) download("my_metrics_" + ty.id + ".yaml", ownFileText(r.own));
+    const thf = thresholdsFileText(st.fall, ty.id);                       // only when the fall rule is not the default
+    if (thf) download("thresholds_" + ty.id + ".yaml", thf);
   } }, "Export scenario and rules");
   const note = (x) => "Scenario written by the Rules page for " + x.name + ". UNTUNED: the numbers are choices, not calibrated values.";
   live.add(() => {
@@ -132,7 +134,7 @@ function importFile(ty, r, text) {   // a rules file (has rules_version) or a sc
 // The whole scenario file this page writes is sent (body-part pairs, trigger, leniency, trim, success rule, metrics to measure). The server names it after the
 // clip's interaction type, checks it with the evaluator's own loader, and computes every evaluation of the clip again: each method's kinematic report and each
 // physics run read again from its outcome, with the per-frame curves. The pass/fail lines stay in the page and are checked against the new numbers.
-const RULES_APPLIED = ["the scenario file this page writes: body-part pairs, trigger distance and frames, leniency, trim, success rule, metrics to measure"];
+const RULES_APPLIED = ["selected fall rule and its values", "the scenario file this page writes: body-part pairs, trigger distance and frames, leniency, trim, success rule, metrics to measure"];
 const rulesNotApplied = (r) => [...(!noContact(r) && successOn(r) && r.how === "share" ? ["share of the window (" + r.share + "%): the scenario format has no field for it"] : []),
   ...(r.own.some((m) => m.maps_to === "own" && m.on !== false) ? ["your own metrics: evalkit does not compute them"] : [])];
 const docKey = (d) => JSON.stringify({ ...d, name: null });
@@ -153,13 +155,13 @@ function applyCard(ty, r, live) {
     h("p", { class: "small muted", text: "Computes every evaluation of clip " + t.clip_id + " again with this scenario: each method's report and each physics run, read again from its outcome. The Viewer, Results and Export then show the new numbers; your pass/fail lines are checked against them in the page." }),
     btn, why, status, changed,
     a ? h("p", { class: "small", text: "Applied to clip " + a.clip + " (" + a.folder + "): " + a.sentence } ) : null,
-    a ? h("button", { onclick: () => { st.applied = null; st.focus = null; render(); } }, "Reset to the evaluated results") : null);
+    a ? h("button", { onclick: () => { st.applied = null; st.fall.edited = false; st.focus = null; render(); } }, "Reset to the evaluated results") : null);
 }
 async function applyRules(ty, r, t, btn, status, label) {
   const doc = outDoc(r);
   st.applying = true; btn.disabled = true; btn.textContent = "Computing the evaluations again, this can take a minute"; status.textContent = "";
   try {
-    const body = await postApply({ clip: t.clip_id, scenario: doc });
+    const body = await postApply({ clip: t.clip_id, scenario: doc, ...(st.fall.edited ? { thresholds: fallDocument(st.fall) } : {}) });
     st.applied = appliedState(body, t, { kind: "rules", type: ty.id, scenarioDoc: doc, applied: RULES_APPLIED, notApplied: rulesNotApplied(r) });
     st.applying = false; st.focus = null; render();
   } catch (e) {

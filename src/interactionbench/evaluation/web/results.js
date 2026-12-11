@@ -18,7 +18,7 @@ const RB = (() => {
   };
   const chip = (status) => h("span", { class: "chip " + String(status || "unknown"), text: String(status || "unknown") });
   const enc = encodeURIComponent;
-  const state = { runs: null, sets: [], jobs: [], busy: false, polling: null };
+  const state = { runs: null, sets: [], jobs: [], busy: false, polling: null, refreshing: false, stamp: null };
 
   async function getJSON(url) {
     const resp = await fetch(url, { headers: { Accept: "application/json" } });
@@ -100,14 +100,20 @@ const RB = (() => {
   function status(text) { document.getElementById("status").textContent = text; }
 
   async function refresh() {
+    if (state.refreshing) return;
+    state.refreshing = true;
     try {
       const [runs, sets, jobs] = await Promise.all([getJSON("/api/runs"), getJSON("/api/sets"), getJSON("/api/jobs")]);
+      const stamp = JSON.stringify([runs, sets, jobs]);
       Object.assign(state, { runs, sets, jobs });
-      renderSets(); renderRuns(); renderJobs();
+      if (stamp !== state.stamp) { renderSets(); renderRuns(); renderJobs(); state.stamp = stamp; }
       status(runs.runs.length + " runs · " + sets.length + " evaluation sets");
-      const active = jobs.some((j) => j.status === "queued" || j.status === "running");
-      if (active && !state.polling) state.polling = setTimeout(() => { state.polling = null; refresh(); }, 1500);
+
     } catch (e) { status("Could not load: " + e.message); }
+    finally {
+      state.refreshing = false;
+      if (!state.polling) state.polling = setTimeout(() => { state.polling = null; refresh(); }, state.jobs.some((j) => j.status === "queued" || j.status === "running") ? 1500 : 5000);
+    }
   }
 
   async function submit(run, config, force) {

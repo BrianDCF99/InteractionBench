@@ -34,6 +34,7 @@ const physicsOf = (tl) => {
   return col < 0 ? null : { t, col, physics: true, mode: tl.mode };
 };
 const anyRun = (tl) => runOf(tl) || physicsOf(tl);
+const runThresholds = (run) => run && ((run.t.thresholds_by_column || {})[run.t.columns[run.col]] || run.t.thresholds);
 const candKey = (run) => run.t.columns[run.col] + (run.physics ? "_physics_" + run.mode : "");
 // the words for one run, read from the build's labels (names that came from the runs' saved metadata): "Brian GMR, physics PD"
 const tileRun = (tl) => (DEMO && DEMO.labels ? DEMO.labels[tl.method + (tl.mode === "kinematic" ? "" : "_physics_" + tl.mode)] || null : null);
@@ -54,7 +55,7 @@ const runWin = (run) => {
   if (rf) return { n: rf.n_frames, fps: rf.fps, from: rf.window[0], to: rf.window[1] };
   const c = run.t.curves && run.t.curves.candidates[col], own = c && isRate(c.fps) && Number.isInteger(c.n_frames);
   const fps = own ? c.fps : hd.fps, n = own ? c.n_frames : hd.n_frames, from = w ? Math.round(w.start_s * fps) : 0;
-  return { n, fps, from, to: w ? Math.min(n, from + (sameRate(fps, hd.fps) ? w.frames : Math.round(w.frames * (fps / hd.fps)))) : 0 };
+  return { n, fps, last: last === null ? n - 1 : last, from, to: w ? Math.min(n, from + (sameRate(fps, hd.fps) ? w.frames : Math.round(w.frames * (fps / hd.fps)))) : 0 };
 };
 // The timing of what one viewer shows, {fps, n}: its pane's own frames when the page has them (demo_page.js paneTiming: a 3D replay's own rate and frame
 // count, rendered frames), else its run's report (a kinematic run's own entry, a physics run its column's), else, for a human viewer, the report header.
@@ -72,15 +73,16 @@ function tileTiming(tl) {
 // clip evaluated at one rate) this is the frame timeline it always was.
 function geometry(r) {
   const per = shownTiles(r).map((tl, i) => ({ tl, i, run: runOf(tl) })).filter((x) => x.run).map((x) => ({ i: x.i, tl: x.tl, w: runWin(x.run), t: x.run.t }));
-  const timed = sharedTimeline([...per.map((x) => ({ fps: x.w.fps, n: x.w.n })), ...shownTiles(r).filter((tl) => !runOf(tl)).map(tileTiming)]);
+  const timings = [...per.map((x) => ({ fps: x.w.fps, n: x.w.n })), ...shownTiles(r).filter((tl) => !runOf(tl)).map(tileTiming)];
+  const timed = sharedTimeline(timings), last = timed ? Math.max(...timings.filter((x) => x && isRate(x.fps) && x.n > 0).map((x) => lastShown(timed.fps, x.fps, x.n))) : null;
   if (per.length) {
     const ws = per.map((x) => x.w), fps = timed ? timed.fps : ws[0].fps, n = timed ? timed.n : Math.max(...ws.map((w) => w.n)), at = (k, w) => timelineFrame(k, w.fps, fps, n + 1);
-    return { n, fps, from: Math.min(...ws.map((w) => at(w.from, w))), to: Math.max(...ws.map((w) => at(w.to, w))), t: per[0].t, per, mixed: !!(timed && timed.mixed) };
+    return { n, fps, last: last === null ? n - 1 : last, from: Math.min(...ws.map((w) => at(w.from, w))), to: Math.max(...ws.map((w) => at(w.to, w))), t: per[0].t, per, mixed: !!(timed && timed.mixed) };
   }
   const t = shownTiles(r).map(tileTable).find(Boolean), w = t && t.header.windows[0];   // human or physics viewers only: the report header's window, on their own timeline
   if (!t) return { n: 0, fps: CONFIG.fps, from: 0, to: 0, per: [] };
   const fps = timed ? timed.fps : t.header.fps, n = timed ? timed.n : t.header.n_frames, from = w ? Math.round(w.start_s * fps) : 0;
-  return { n, fps, from, to: w ? Math.min(n, sameRate(fps, t.header.fps) ? from + w.frames : Math.round(w.end_s * fps)) : 0, t, per: [], mixed: !!(timed && timed.mixed) };
+  return { n, fps, last: last === null ? n - 1 : last, from, to: w ? Math.min(n, sameRate(fps, t.header.fps) ? from + w.frames : Math.round(w.end_s * fps)) : 0, t, per: [], mixed: !!(timed && timed.mixed) };
 }
 // timeline frame f (rate g.fps) as frame of a series or pane at rate fps: unclamped (a value past a run's end is "no data", never its last one)
 const ownAt = (g, f, fps) => ownFrameAt(f, g && g.fps, fps);
@@ -88,6 +90,7 @@ const ownAt = (g, f, fps) => ownFrameAt(f, g && g.fps, fps);
 const ownSample = (g, f, fps, n) => ownSampleAt(f, g && g.fps, fps, n);
 // a run's own frame k (rate fps) as the nearest timeline frame
 const atTimeline = (g, k, fps) => timelineFrame(k, fps, g.fps, g.n);
+const timelineEnd = (g) => Number.isFinite(g.last) ? g.last : Math.max(0, g.n - 1);
 const curGeometry = (r) => (ui.v && ui.v.g) || geometry(r);
 const winText = (w) => (w.from / w.fps).toFixed(2) + " to " + (w.to / w.fps).toFixed(2) + " s, " + (w.to - w.from) + " frames";
 function windowNote(g) {
@@ -105,7 +108,7 @@ function windowNote(g) {
 function gapLimit(cv, ty) {
   const rule = ty && cv.metric && linesDoc(ty).rules.find((x) => x.metric === cv.metric && x.must_be === "at_most");
   if (rule) return { cm: rule.value.value, src: "your passing target", hard: rule.hard_limit ? rule.hard_limit.value : null };
-  return { cm: cv.threshold_cm, src: cv.rule && cv.rule.dist_m ? "stored default: the scenario's success distance" : "stored default, a guess", hard: null };
+  return { cm: cv.threshold_cm, src: cv.rule && cv.rule.dist_m ? "stored default: the scenario's success distance, basis reported" : "stored default, basis guess", hard: null };
 }
 // the hand-gap series of one viewer: values per frame in cm, which wrist pair defines the gap at each frame, its frame rate (frame i at i / fps: the human
 // series at the curves' rate, a run's at its own), the interaction window [from, to) in its own frames and hs, the scaled human that run is compared with
@@ -121,8 +124,9 @@ function gapSeries(tl) {
   if (!c) return null;
   const w = runWin(run), fps = isRate(c.fps) ? c.fps : w.fps;
   // a physics run kept from another evaluation of the column, at another rate: its own window, in its own frames
-  const own = !sameRate(fps, w.fps) && Array.isArray(c.windows) ? (c.windows[0] || [0, 0]) : [w.from, w.to];
-  return { cv, t, vals: c.values, pair: c.pair_idx, fps, from: own[0], to: own[1], hs: humanScaledOf(cv, key) };
+  const own = Array.isArray(c.windows) ? (c.windows[0] || [0, 0]) : [w.from, w.to];
+  const ownCv = { ...cv, ...Object.fromEntries(["threshold_cm", "threshold_source", "rule", "metric"].filter((k) => k in c).map((k) => [k, c[k]])) };
+  return { cv: ownCv, t, vals: c.values, pair: c.pair_idx, fps, from: own[0], to: own[1], hs: humanScaledOf(cv, key) };
 }
 // flagged frames (gap above the limit, inside the window) and the worst frame (largest gap in the window) of a series
 function gapStats(s, lim) {
@@ -155,10 +159,10 @@ function flagsOf(r) {
   if (!run || !run.t.curves) return { flags: [], worst: null, best: null, note: "No per-frame gap curve is loaded for that viewer's clip." };
   const cv = run.t.curves, key = candKey(run), vals = cv.candidates[key] && cv.candidates[key].values, human = humanScaledOf(cv, key).values;   // the run's own scaled human
   if (!vals) return { flags: [], worst: null, best: null, note: "No gap curve for that method." };
-  const s = gapSeries(tl), frames = Array.from({ length: Math.max(0, Math.min(s.to, vals.length) - s.from) }, (_, k) => s.from + k), lim = gapLimit(cv, typeById(tl.type));
+  const s = gapSeries(tl), frames = Array.from({ length: Math.max(0, Math.min(s.to, vals.length) - s.from) }, (_, k) => s.from + k), lim = gapLimit(s.cv, typeById(tl.type));
   const score = r.replay === "hand_gap" ? (f) => vals[f] : (f) => Math.abs(vals[f] - human[f]);
   const worst = frames.reduce((b, f) => (b === null || score(f) > score(b) ? f : b), null), best = frames.reduce((b, f) => (b === null || score(f) < score(b) ? f : b), null);   // best = the smallest value in the window
-  return { flags: r.replay === "hand_gap" ? frames.filter((f) => vals[f] > lim.cm) : [], worst, best, fps: s.fps, n: vals.length, note: r.replay === "hand_gap" ? "Flagged: " + flagText(lim) + "." : "Worst: the robot's hand gap differs most from the scaled human's. Best: it differs least." };
+  return { lim, flags: r.replay === "hand_gap" ? frames.filter((f) => vals[f] > lim.cm) : [], worst, best, fps: s.fps, n: vals.length, note: r.replay === "hand_gap" ? "Flagged: " + flagText(lim) + "." : "Worst: the robot's hand gap differs most from the scaled human's. Best: it differs least." };
 }
 // the flags of flagsOf on the shared timeline g: each flagged frame at its time (ticks, previous / next), the worst and best frames, and every timeline
 // frame whose nearest frame of the run is flagged (what "Only play flagged frames" plays), never a timeline frame past the run's last sample. With one rate
@@ -166,7 +170,7 @@ function flagsOf(r) {
 function flagTimeline(g, fl) {
   const at = (k) => (k === null || k === undefined ? null : atTimeline(g, k, fl.fps));
   const flags = [...new Set(fl.flags.map(at))].sort((a, b) => a - b), set = new Set(fl.flags);
-  const play = !fl.flags.length || sameRate(g.fps, fl.fps) ? flags : Array.from({ length: g.n }, (_, f) => f).filter((f) => set.has(ownSample(g, f, fl.fps, fl.n)));
+  const play = !fl.flags.length || sameRate(g.fps, fl.fps) ? flags : [...new Set([...flags, ...Array.from({ length: g.n }, (_, f) => f).filter((f) => set.has(ownSample(g, f, fl.fps, fl.n)))])].sort((a, b) => a - b);
   return { flags, play, worst: at(fl.worst), best: at(fl.best) };
 }
 // "frame N" of a run, with its own time when the timeline mixes frame rates
@@ -237,30 +241,34 @@ function tileView(r, i) {
 
 // ---- the shared timeline ----------------------------------------------------------------------------------------------------------
 function timeline(r, g, fl) {
-  const pct = (f) => (g.n > 1 ? (100 * f) / (g.n - 1) : 0) + "%", ft = flagTimeline(g, fl);   // the run's flagged frames, placed at their times
+  const pct = (f) => (g.n > 1 ? (100 * f) / timelineEnd(g) : 0) + "%", ft = flagTimeline(g, fl);   // the run's flagged frames, placed at their times
   const strip = h("div", { class: "strip", role: "img", "aria-label": "Interaction window and flagged frames" },
     g.to > g.from ? h("div", { class: "win", title: "interaction window", style: "left:" + pct(g.from) + ";width:" + (100 * (Math.min(g.to, g.n) - 1 - g.from) / (g.n - 1)) + "%" }) : null,
     fl.flags.map((k) => h("div", { class: "flag", title: "flagged " + frameText(g, k, fl.fps), style: "left:" + pct(atTimeline(g, k, fl.fps)) })));
   const head = h("div", { class: "head" }); strip.append(head);
-  const scrub = h("input", { type: "range", min: 0, max: Math.max(0, g.n - 1), step: 1, value: Math.round(r.frame), "aria-label": "Pause at a frame", oninput: (e) => { r.frame = Number(e.target.value); vsync(); } });
-  const text = h("span", { class: "small muted" }), play = h("button", { onclick: () => { r.play = !r.play; if (r.play) { if (r.frame >= g.n - 1) r.frame = 0; vstart(); } else vstop(); vsync(); } }, "Play");
-  const near = (dir) => { const f = Math.round(r.frame), c = ft.flags.filter((x) => (dir > 0 ? x > f : x < f)); return c.length ? (dir > 0 ? c[0] : c[c.length - 1]) : null; };
+  const scrub = h("input", { type: "range", min: 0, max: timelineEnd(g), step: g.mixed ? "any" : 1, value: Math.round(r.frame), "aria-label": "Pause at a frame", oninput: (e) => { r.frame = Number(e.target.value); vsync(); } });
+  const text = h("span", { class: "small muted" }), play = h("button", { onclick: () => { r.play = !r.play; if (r.play) { if (r.frame >= timelineEnd(g)) r.frame = 0; vstart(); } else vstop(); vsync(); } }, "Play");
+  const near = (dir) => { const f = r.frame, epsilon = 1e-6 * Math.max(1, Math.abs(f)), c = ft.flags.filter((x) => (dir > 0 ? x > f + epsilon : x < f - epsilon)); return c.length ? (dir > 0 ? c[0] : c[c.length - 1]) : null; };
   const go = (f) => () => { if (f() !== null) { r.frame = f(); vsync(); } };
   const speed = h("select", { "aria-label": "Speed", onchange: (e) => { r.speed = Number(e.target.value); } }, CONFIG.viewer.speeds.map((s) => h("option", { value: s, selected: s === r.speed }, s + "x")));
-  ui.v = { scrub, text, play, head, g, pct };
+  const previous = h("button", { disabled: near(-1) === null, onclick: go(() => near(-1)) }, "Previous flagged frame");
+  const next = h("button", { disabled: near(1) === null, onclick: go(() => near(1)) }, "Next flagged frame");
+  ui.v = { scrub, text, play, head, g, pct, previous, next, near };
   const toWindow = h("button", { disabled: !(g.to > g.from), title: "move every viewer to the first frame of the interaction window", onclick: () => { r.frame = g.from; vsync(); } }, "Jump to the interaction");
   return h("div", {}, strip, scrub, text, h("div", { class: "btns" }, play, toWindow,
-    h("button", { disabled: near(-1) === null, onclick: go(() => near(-1)) }, "Previous flagged frame"), h("button", { disabled: near(1) === null, onclick: go(() => near(1)) }, "Next flagged frame"),
+    previous, next,
     h("button", { disabled: ft.worst === null, onclick: go(() => ft.worst) }, "Jump to worst frame"), h("label", { class: "small", text: "Speed " }, speed)),
     h("p", { class: "small muted", text: windowNote(g) }));
 }
 function vsync() {   // update the moving parts without redrawing, so the slider keeps its focus
   const r = vw(), v = ui.v; if (!v) return;
-  r.frame = clampFrame(r.frame, v.g.n);   // every frame number below is one of the timeline's frames
-  const f = Math.round(r.frame);
+  r.frame = clampFrame(r.frame, timelineEnd(v.g) + 1);   // every frame number below is one of the timeline's frames
+  const f = r.frame;
   if (DEMO) demoFrames(f);
   v.scrub.value = String(f); v.play.textContent = r.play ? "Pause" : "Play"; v.head.style.left = v.pct(f);
-  v.text.textContent = v.g.n ? "Frame " + f + " of " + v.g.n + " frames · " + (f / v.g.fps).toFixed(2) + " s" + gapReadout(r, f, v.g) : "";
+  v.text.textContent = v.g.n ? "Frame " + Math.round(f) + " of " + v.g.n + " frames · " + (f / v.g.fps).toFixed(2) + " s" + gapReadout(r, f, v.g) : "";
+  if (v.previous) v.previous.disabled = v.near(-1) === null;
+  if (v.next) v.next.disabled = v.near(1) === null;
   if (ui.gapNow) ui.gapNow.textContent = gapNow(r, f, v.g);
   if (ui.chartHead && ui.chartAt && v.g.t && v.g.t.curves) { const x = ui.chartAt(f / v.g.fps); ui.chartHead.setAttribute("x1", x); ui.chartHead.setAttribute("x2", x); }   // the chart's axis is time
 }
@@ -271,10 +279,10 @@ function vstop() { cancelAnimationFrame(raf); last = null; }
 function vtick(ts) {
   const r = vw(); if (!r.play || !ui.v) return;
   const g = ui.v.g, fl = flagTimeline(g, flagsOf(r)).play;   // the timeline frames that show a flagged frame of the run
-  r.frame = clampFrame(r.frame + frameStep(last, ts, g.fps, r.speed), g.n);
+  r.frame = clampFrame(r.frame + frameStep(last, ts, g.fps, r.speed), timelineEnd(g) + 1);
   if (Number.isFinite(ts)) last = last === null ? ts : Math.max(last, ts);
   if (r.only && fl.length) { if (!fl.includes(Math.floor(r.frame))) { const nx = fl.find((f) => f > r.frame); if (nx !== undefined) r.frame = nx; else if (r.loop) r.frame = fl[0]; else { r.frame = fl[fl.length - 1]; r.play = false; } } }
-  else if (r.frame >= g.n - 1) { if (r.loop) r.frame = 0; else { r.frame = Math.max(0, g.n - 1); r.play = false; } }
+  else if (r.frame >= timelineEnd(g)) { if (r.loop) r.frame = 0; else { r.frame = timelineEnd(g); r.play = false; } }
   vsync();
   if (r.play) raf = requestAnimationFrame(vtick);
 }
@@ -308,7 +316,7 @@ function replayCard(r, fl, g0) {
   // the difference-from-the-human view: each run's curve minus ITS OWN scaled human (runs of one clip may use different height ratios), frame for frame at the run's own rate
   const spec = replaySpec(r), per = spec.perFrame, cvFar = (cv) => ({ ...cv, human_raw: [], human_scaled: { ...cv.human_scaled, values: [] },
     candidates: Object.fromEntries(Object.entries(cv.candidates).map(([k, c]) => { const hs = humanScaledOf(cv, k); return [k, { ...c, human_scaled: { ...hs, values: [] }, values: c.values.map((v, i) => Math.abs(v - hs.values[i])) }]; })) });
-  ui.gapNow = h("p", { class: "mono", text: gapNow(r, Math.round(r.frame), g) });
+  ui.gapNow = h("p", { class: "mono", text: gapNow(r, r.frame, g) });
   const box = (label, k, off) => h("label", { class: "small" }, h("input", { type: "checkbox", checked: r[k], disabled: !!off, title: off || null, onchange: (e) => { r[k] = e.target.checked; vsync(); } }), " " + label);
   const run = anyRun(r.tiles[r.from - 1] || {});
   return h("div", { class: "wcard" }, h("h2", { text: "2 · Replay one metric" }), h("div", { class: "line" }, clipSwitch(),
@@ -321,7 +329,7 @@ function replayCard(r, fl, g0) {
     h("div", {}, box("Only play flagged frames", "only"), " ", box("Loop", "loop"), " ", DEMO ? box("Show hand gap on the clip", "showGap") : box("Draw a line between the two wrists", "line", "needs the video panes, which are placeholders")),
     r.replay === "hand_gap" ? h("div", { class: "line" }, h("div", {}, h("span", { class: "small muted", text: "Hand gap now (first robot viewer)" }), ui.gapNow)) : null,
     !per ? h("div", { class: "wcard" }, h("h3", { text: "Per-frame chart" }), h("p", { class: "small muted", text: "No per-frame values for this metric in the demo." }))   // never the hand-gap curve under another metric's name
-      : run && run.t.curves ? (st.frame = Math.round(r.frame), st.method = run.col, curveCard(r.replay === "far_human" ? { ...run.t, curves: cvFar(run.t.curves) } : run.t, gapLimit(run.t.curves, typeById(r.tiles[r.from - 1].type)), r.replay, candKey(run), isRate(g.fps) ? Math.round(r.frame) / g.fps : undefined)) : null);   // the chart marks the viewer's method, its own scaled human and the current frame's time
+      : run && run.t.curves ? (st.frame = Math.round(r.frame), st.method = run.col, curveCard(r.replay === "far_human" ? { ...run.t, curves: cvFar(run.t.curves) } : run.t, gapLimit(gapSeries(r.tiles[r.from - 1]).cv, typeById(r.tiles[r.from - 1].type)), r.replay, candKey(run), isRate(g.fps) ? r.frame / g.fps : undefined)) : null);   // the chart marks the viewer's method, its own scaled human and the current frame's time
 }
 
 // ---- the metrics summary ----------------------------------------------------------------------------------------------------------

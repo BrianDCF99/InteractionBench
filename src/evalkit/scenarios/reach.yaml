@@ -16,3 +16,11 @@ success: {type: none}
 metric_scope:
   whole_clip: [foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, f1_whole_clip]
   in_window: []
+basis:
+  trigger.tau_m: {basis: guess, source: "unused: reach has no contact pairs"}
+  trigger.k_frames: {basis: guess, source: "unused: reach has no contact pairs"}
+  trigger.margin_m: {basis: guess, source: "unused: reach has no contact pairs"}
+  trigger.k_end_frames: {basis: guess, source: "unused: reach has no contact pairs"}
+  trigger.hysteresis: {basis: guess, source: "unused: reach has no contact pairs"}
+  phases.hold_trim_frac: {basis: guess, source: "unused: reach has no contact pairs"}
+  sanity.tau_m: {basis: guess, source: "our own choice: the PDF's strictest tau (0.2 m)"}

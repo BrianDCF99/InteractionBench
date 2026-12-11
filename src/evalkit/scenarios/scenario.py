@@ -8,6 +8,7 @@ is added too. The contact distance of a frame is the minimum over all pair serie
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from .. import thresholds as TH
 from ..geometry import point_to_box, torso_box
 from ..keypoints import ROLES
 from .windows import (
@@ -74,12 +76,63 @@ class Scenario:
     expect_contact: bool = True
     forbidden_pairs: tuple = ()
     forbidden_tau_m: float = 0.2
+    basis: dict = field(
+        default_factory=dict
+    )  # threshold key -> {basis, source}, from the scenario file's `basis:` (a missing entry is a stated guess)  # noqa: E501 (retained literal/expectation)
+    origin: dict = field(
+        default_factory=dict
+    )  # threshold key -> where the value used came from (evalkit.thresholds.origin_*)
+    source_file: str = None  # file name the scenario was read from (None: built in code)
+    source_sha256: str = None
+
+    def threshold_values(self) -> dict:
+        """key -> (value, unit) of every threshold this scenario uses. A key is `section.name` as
+        in the scenario file."""
+        v = {
+            "trigger.tau_m": (self.tau_m, "m"),
+            "trigger.k_frames": (self.k_frames, "frames"),
+            "trigger.margin_m": (self.margin_m, "m"),
+            "trigger.k_end_frames": (self.k_end_frames, "frames"),
+            "trigger.hysteresis": (self.hysteresis, ""),
+            "phases.hold_trim_frac": (self.hold_trim_frac, "fraction of the window"),
+        }
+        if any(p.b == "torso" for p in self.contact_pairs):
+            v["torso_box.depth_m"] = (self.torso_depth_m, "m")
+            v["torso_box.margin_m"] = (self.torso_margin_m, "m")
+        for k, unit in (
+            ("dist_m", "m"),
+            ("min_frames", "frames"),
+            ("max_std_m", "m"),
+            ("wrists", ""),
+            ("pairs", ""),
+            ("agents", ""),
+        ):
+            if k in self.success:
+                v[f"success.{k}"] = (self.success[k], unit)
+        if self.forbidden_pairs:
+            v["sanity.tau_m"] = (self.forbidden_tau_m, "m")
+        return v
+
+    def thresholds(self) -> dict:
+        """key -> record {value, unit, basis, basis_source, origin} for every threshold of this
+        scenario (what report.json meta.thresholds holds)."""
+        out = {}
+        for k, (val, unit) in self.threshold_values().items():
+            out[k] = TH.entry(
+                val,
+                unit,
+                self.basis.get(k) or TH.default_basis(),
+                self.origin.get(k) or TH.origin_user("scenario built in code (no file)"),
+                changeable="scenario file (trigger keys: clips.yaml override)",
+            )
+        return out
 
     def params(self) -> dict:
         """Everything that shaped the output; stored in every scenario result."""
         return {
             "scenario": self.name,
             "tuned": self.tuned,
+            "basis_summary": TH.summary_text(TH.summarize(self.thresholds())),
             "tau_m": self.tau_m,
             "k_frames": self.k_frames,
             "k_end_frames": self.k_end_frames,
@@ -131,6 +184,39 @@ def _check_distance_duration(s: dict, contact_pairs) -> None:
         )
 
 
+SCENARIO_THRESHOLD_KEYS = frozenset(
+    {
+        "trigger.tau_m",
+        "trigger.k_frames",
+        "trigger.margin_m",
+        "trigger.k_end_frames",
+        "trigger.hysteresis",
+        "phases.hold_trim_frac",
+        "torso_box.depth_m",
+        "torso_box.margin_m",
+        "success.dist_m",
+        "success.min_frames",
+        "success.max_std_m",
+        "success.wrists",
+        "success.pairs",
+        "success.agents",
+        "sanity.tau_m",
+    }
+)
+
+
+def _read_basis(d: dict) -> dict:
+    raw = d.get("basis") or {}
+    if not isinstance(raw, dict):
+        raise ValueError("basis must be a mapping from threshold key to {basis, source}")
+    unknown = set(raw) - SCENARIO_THRESHOLD_KEYS
+    if unknown:
+        raise ValueError(
+            f"basis names unknown thresholds {sorted(unknown)}; known: {sorted(SCENARIO_THRESHOLD_KEYS)}"  # noqa: E501 (retained literal/expectation)
+        )
+    return {k: TH.check_basis(k, v) for k, v in raw.items()}
+
+
 def scenario_from_dict(d: dict) -> Scenario:
     for k in ("name", "contact_pairs", "trigger", "phases", "success", "metric_scope"):
         if k not in d:
@@ -151,7 +237,7 @@ def scenario_from_dict(d: dict) -> Scenario:
     if not 0.0 <= ph["hold_trim_frac"] < 0.5:
         raise ValueError("phases.hold_trim_frac must be in [0, 0.5)")
     san = d.get("sanity") or {}
-    return Scenario(
+    scn = Scenario(
         name=str(d["name"]),
         contact_pairs=_pairs(d["contact_pairs"], "contact_pairs"),
         tau_m=float(t["tau_m"]),
@@ -165,10 +251,31 @@ def scenario_from_dict(d: dict) -> Scenario:
         success=success,
         whole_clip_metrics=whole,
         in_window_metrics=inw,
-        tuned=bool(d.get("tuned", True)),
+        tuned=False,
         expect_contact=bool(d.get("expect_contact", True)),
         forbidden_pairs=_pairs(san.get("forbidden_pairs"), "sanity.forbidden_pairs"),
         forbidden_tau_m=float(san.get("tau_m", 0.2)),
+        basis=_read_basis(d),
+    )
+    # `tuned` (kept for old readers) is true only when EVERY threshold is calibrated; a file's own
+    # `tuned: true` can no longer make it so,
+    # and `tuned: false` (the stubs) stays false
+    ents = scn.thresholds()
+    return dataclasses.replace(
+        scn,
+        tuned=bool(d.get("tuned", True))
+        and bool(ents)
+        and all(e["basis"] == "calibrated" for e in ents.values()),
+    )
+
+
+def untuned_warning(scn: Scenario) -> str:
+    """The warning an untuned scenario carries: it names what the thresholds actually rest on
+    instead of calling every one a placeholder."""
+    c = TH.summarize(scn.thresholds())
+    return (
+        f"scenario {scn.name!r} is untuned: none of its {c['total']} thresholds is calibrated ({TH.summary_text(c)}); "  # noqa: E501 (retained literal/expectation)
+        "the basis and origin of each are in meta.thresholds"
     )
 
 
@@ -176,13 +283,24 @@ TRIGGER_KEYS = ("tau_m", "k_frames", "margin_m", "hysteresis", "k_end_frames")
 DEFAULT_CLIPS_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "clips.yaml"
 
 
-def load_scenario(name_or_path, trigger_overrides: dict = None) -> Scenario:
-    """A built-in name ('handshake') or a path to a YAML file; `trigger_overrides` replaces keys of
-    its `trigger`."""
+def load_scenario(
+    name_or_path,
+    trigger_overrides: dict = None,
+    override_source: str = "clips.yaml trigger override",
+) -> Scenario:
+    """A built-in name ('handshake') or a path to a YAML file; `trigger_overrides` replaces keys
+    of its `trigger`.
+    Each threshold's origin is recorded: 'default' for a value read from a shipped scenario file
+    untouched (file name and sha256), 'user' for a value
+    from any other file, from a trigger override (`override_source` says where it came from) or
+    from a file the Rules page wrote."""
     p = Path(name_or_path)
     if not p.suffix:
         p = BUILTIN_DIR / f"{name_or_path}.yaml"
-    d = yaml.safe_load(p.read_text())
+    text = p.read_text()
+    d = yaml.safe_load(text)
+    shipped = p.resolve().parent == BUILTIN_DIR.resolve()
+    keys_overridden, was = set(), dict(d.get("trigger") or {})
     if trigger_overrides:
         bad = set(trigger_overrides) - set(TRIGGER_KEYS)
         if bad:
@@ -190,7 +308,46 @@ def load_scenario(name_or_path, trigger_overrides: dict = None) -> Scenario:
                 f"unknown trigger override keys {sorted(bad)}; allowed: {TRIGGER_KEYS}"
             )
         d["trigger"] = {**d["trigger"], **trigger_overrides}
-    return scenario_from_dict(d)
+        keys_overridden = {f"trigger.{k}" for k in trigger_overrides}
+    scn = scenario_from_dict(d)
+    sha = TH.sha256_file(p)
+    made_by = (
+        (d.get("provenance") or {}).get("created_by")
+        if isinstance(d.get("provenance"), dict)
+        else None
+    )
+    ref = None  # the shipped scenario of the same name, to say whether a user value equals its default  # noqa: E501 (retained literal/expectation)
+    if not shipped and (BUILTIN_DIR / f"{scn.name}.yaml").is_file():
+        ref = scenario_from_dict(
+            yaml.safe_load((BUILTIN_DIR / f"{scn.name}.yaml").read_text())
+        ).threshold_values()
+    origin = {}
+    for k, (val, _unit) in scn.threshold_values().items():
+        same = None if ref is None or k not in ref else ref[k][0] == val
+        if k in keys_overridden:
+            origin[k] = TH.origin_user(
+                override_source, p.name, sha, was.get(k[len("trigger.") :]) == val
+            )
+        elif shipped:
+            origin[k] = TH.origin_default(p.name, sha)
+        elif made_by == "rules_page":
+            origin[k] = TH.origin_user(f"Rules page (scenario file {p.name})", p.name, sha, same)
+        else:
+            origin[k] = TH.origin_user(f"scenario file {p.name}", p.name, sha, same)
+    if (
+        made_by == "rules_page"
+    ):  # a value the user set on the Rules page with no basis of its own is that user's stated guess  # noqa: E501 (retained literal/expectation)
+        scn = dataclasses.replace(
+            scn,
+            basis={
+                **{
+                    k: TH.default_basis("set by the user on the Rules page; no source given")
+                    for k in scn.threshold_values()
+                },
+                **scn.basis,
+            },
+        )
+    return dataclasses.replace(scn, origin=origin, source_file=p.name, source_sha256=sha)
 
 
 def load_clip_defaults(path=None) -> dict:
@@ -211,7 +368,9 @@ def scenario_for_clip(clip_id, path=None):
         )
     ov = dict(e.get("trigger") or {})
     return load_scenario(
-        e["scenario"], ov
+        e["scenario"],
+        ov,
+        f"clips.yaml override ({Path(path).name if path else DEFAULT_CLIPS_CONFIG.name})",
     ), f"clip {clip_id} -> {e['scenario']} (clips.yaml, trigger overrides: {ov or 'none'})"
 
 
@@ -314,11 +473,7 @@ class HumanAnalysis:
 def analyze_human(scn: Scenario, kp1: dict, kp2: dict) -> HumanAnalysis:
     """Contact windows and phases for a scenario, from HUMAN keypoints (unscaled metres)."""
     T = len(kp1["pelvis"])
-    warnings = (
-        []
-        if scn.tuned
-        else [f"scenario {scn.name!r} is an untuned stub: thresholds are placeholders"]
-    )
+    warnings = [] if scn.tuned else [untuned_warning(scn)]
     if not scn.contact_pairs:
         return HumanAnalysis(
             scn.params(), T, [], None, [], [], np.zeros(T, dtype=np.int8), warnings

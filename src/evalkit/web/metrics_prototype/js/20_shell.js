@@ -23,6 +23,15 @@ function sv(tag, attrs, ...kids) {
 const route = () => ([...CONFIG.tabs, ...(CONFIG.hiddenTabs || [])].some(([id]) => "#" + id === location.hash) ? location.hash.slice(1) : CONFIG.tabs[0][0]);   // the first tab is the landing page
 
 const st_chip = (kind, text, title) => h("span", { class: "chip st-" + kind, title: title || null, text });
+// The basis of one threshold (guess / reported / observed / calibrated, its source in the tooltip) and whether the value is the shipped default or a user value.
+// `info` is a record of meta.thresholds; null when the report recorded none (an older report): said so, never assumed.
+function basisChips(info) {
+  if (!info) return h("span", {}, st_chip("todo", "basis not recorded", "this report was made before the basis of each threshold was recorded"));
+  const user = info.origin && info.origin.kind === "user";
+  return h("span", { class: "bchips" }, st_chip(info.basis, info.basis, info.basis + ": " + info.basis_source), " ",
+    st_chip(user ? "user" : "default", user ? "your value" : "default", originText(info.origin)));
+}
+const tableThr = (t, key) => (t && t.thresholds && t.thresholds[key]) || null;
 const candSpan = (t, i, text, extra) => { const e = h("span", { class: (i === st.method ? "sel " : "") + (extra || ""), text }); e.style.color = candColor(t.columns[i]); return e; };
 const colsStyle = (n) => "grid-template-columns:minmax(0,1.5fr)" + " minmax(0,1fr)".repeat(n);
 

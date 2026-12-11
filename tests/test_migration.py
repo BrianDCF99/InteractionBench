@@ -1,4 +1,4 @@
-"""The evaluator migration is complete and reachable: every one of the 167 files the evaluator
+"""The evaluator migration is complete and reachable: every one of the 186 files the evaluator
 repository tracked at the pinned commit is accounted for, every Python definition it had still
 exists, every command, tool and packaged resource is reachable through the installed interfaces,
 and the capability matrix names every feature."""
@@ -24,9 +24,9 @@ COMMANDS = (
 
 def test_the_map_accounts_for_every_tracked_file_once():
     assert MAP["schema"] == "interactionbench.evaluator-migration-map.v1"
-    assert MAP["commit"] == "e7c8c2c63f65c5235831c17cc8cbf770af298421"
+    assert MAP["commit"] == "cb234b908e4677ad204c33e7db40420b3a6b2fc8"
     sources = [record["source"] for record in MAP["files"]]
-    assert len(sources) == 167 and len(set(sources)) == 167
+    assert len(sources) == 186 and len(set(sources)) == 186
     assert MAP["commands"] == list(COMMANDS)
     for record in MAP["files"]:
         assert re.fullmatch(r"[0-9a-f]{64}", record["source_sha256"])

@@ -67,6 +67,34 @@ def mesh_bodies(model, group: int):
     return ids, [model.body(b).name for b in ids]
 
 
+WRIST_BODIES = {"left": "left_wrist_yaw_link", "right": "right_wrist_yaw_link"}
+
+
+def measure_doc(model, names):
+    """The data the viewer's distance line needs (res://measure.json), from the model: the wrist
+    bodies, and the palm site of each hand (the body it sits on and its
+    offset in that body's frame, read from the MJCF, not typed here). None when a wrist body is
+    not among the bodies the replays carry: the build then has no line.
+    `palm` is None when the model has no palm site on each wrist body; the viewer then offers only
+    the wrist origin."""
+    import mujoco
+
+    if any(b not in names for b in WRIST_BODIES.values()):
+        return None
+    palm = {}
+    for side, body in WRIST_BODIES.items():
+        sid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SITE, f"{side}_palm")
+        if sid < 0 or model.body(int(model.site_bodyid[sid])).name != body:
+            palm = None
+            break
+        palm[side] = {
+            "site": f"{side}_palm",
+            "body": body,
+            "offset": [float(x) for x in model.site_pos[sid]],
+        }
+    return {"schema": "ib.measure.v1", "wrist": dict(WRIST_BODIES), "palm": palm}
+
+
 def kept_times(reference: Path):
     """(reference doc, kept sample indices, times_ns of the kept frames, page fps, stride): every
     `stride`-th sample of the reference."""
@@ -279,6 +307,14 @@ def main(argv=None) -> int:
         model = mujoco.MjModel.from_xml_path(str(model_xml))
         ids, names = mesh_bodies(model, a.mesh_group)
         meta = {"replays": {}, "runs": {}, "status": {}}
+        measure = measure_doc(model, names)
+        if measure:
+            (work / "measure.json").write_text(json.dumps(measure), encoding="utf-8")
+        else:
+            print(
+                "note: the model's wrist bodies are not in the replays: this build has no distance line"  # noqa: E501 (retained literal/expectation)
+            )
+        meta["measure"] = {"available": bool(measure), "palm": bool(measure and measure["palm"])}
         for r in man["runs"]:
             if model_bundle_sha256(r["model"])[0] != bundle:
                 raise SystemExit(

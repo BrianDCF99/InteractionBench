@@ -113,7 +113,7 @@ def main(argv=None) -> int:
         raise SystemExit("pass --model: the G1 MJCF whose visual meshes (group 1) are drawn")
     g1_xml = Path(a.model)
     if not g1_xml.is_file():
-        raise SystemExit(f"model not found: {g1_xml}; pass --model")
+        raise SystemExit(f"model not found: {g1_xml}")
     if not (a.web_template or a.templates_home):
         raise SystemExit(
             f"give --web-template (the {GW.TEMPLATE_NAME} of the Godot "

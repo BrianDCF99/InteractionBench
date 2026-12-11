@@ -50,6 +50,7 @@ TOP_LEVEL = {
     "models",
     "statuses",
     "options",
+    "thresholds",
 }
 HUMAN_FIELDS = {"import", "fps"}
 OPTION_DEFAULTS: dict[str, Any] = {
@@ -90,6 +91,8 @@ class EvaluationConfig:
     models: Mapping[str, Path] = field(default_factory=dict)
     statuses: tuple[str, ...] = DEFAULT_STATUSES
     options: Mapping[str, Any] = field(default_factory=dict)
+    thresholds: Path | None = None
+    option_overrides: tuple[str, ...] = ()
 
     def document(self) -> dict[str, Any]:
         """The configuration as a path-free JSON object (file inputs are identified separately)."""
@@ -110,6 +113,8 @@ class EvaluationConfig:
             "models": {actor: _label(path) for actor, path in sorted(self.models.items())},
             "statuses": list(self.statuses),
             "options": dict(sorted(self.options.items())),
+            "thresholds": _label(self.thresholds),
+            "option_overrides": list(self.option_overrides),
         }
 
     def digest(self) -> str:
@@ -284,6 +289,7 @@ def parse_evaluation_config(
             f"{where}: statuses must list finalized execution statuses from {FINALIZED_STATUSES}"
         )
     setup = _text(document, "setup", where)
+    thresholds_name = _text(document, "thresholds", where)
     return EvaluationConfig(
         source=source,
         name=name,
@@ -300,6 +306,8 @@ def parse_evaluation_config(
         models={actor: _path(base, path, where) for actor, path in models_raw.items()},
         statuses=tuple(cast(list[str], statuses)),
         options=_options(document.get("options"), where),
+        thresholds=_path(base, thresholds_name, where) if thresholds_name is not None else None,
+        option_overrides=tuple(sorted((document.get("options") or {}).keys())),
     )
 
 

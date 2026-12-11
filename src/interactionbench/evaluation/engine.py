@@ -108,12 +108,38 @@ def scenario_source(config: EvaluationConfig, clip: str) -> tuple[Any, Path, str
     return scenario, path, origin, {"clips_config": catalogue, "scenario": path}
 
 
+THRESHOLD_OPTIONS = {
+    "floor_height_m": "floor.height_m",
+    "theta_m_s": "skating.theta_m_s",
+    "contact_tolerance_cm": "contact.tolerance_cm",
+}
+
+
+def threshold_settings(config: EvaluationConfig) -> Any:
+    from evalkit.thresholds import ThresholdSettings
+
+    from .config import OPTION_DEFAULTS
+
+    overrides = {
+        threshold: (config.options[key], f"evaluation option {key}")
+        for key, threshold in THRESHOLD_OPTIONS.items()
+        if key in config.options
+        and (key in config.option_overrides or config.options[key] != OPTION_DEFAULTS[key])
+    }
+    try:
+        return untyped(ThresholdSettings.load)(config.thresholds, cli=overrides)
+    except (ValueError, TypeError, OSError) as error:
+        raise EvaluationConfigError(f"thresholds: {error}") from error
+
+
 def input_files(config: EvaluationConfig, context: RunContext) -> dict[str, Path]:
     """Every file whose bytes the evaluation reads besides the Outcome and the human import, by
     role: the robot profile, the scenario actually used and, when the scenario was chosen through
     a clips catalogue, that catalogue too."""
     files = {"robot_config": robot_config_path(config)}
     files.update(scenario_source(config, context.clip)[3])
+    if config.thresholds is not None:
+        files["thresholds"] = config.thresholds
     return {role: Path(path) for role, path in files.items()}
 
 
@@ -126,6 +152,7 @@ def preflight(config: EvaluationConfig) -> None:
     from evalkit.registry import DEFAULT_SELECTION, RegistryError, resolve
     from evalkit.robot_config import load_robot_config
 
+    threshold_settings(config)
     robot = load_robot_config(robot_config_path(config))
     if config.keypoint_profiles is not None:
         unknown = sorted(set(config.keypoint_profiles) - set(robot.profile_names()))
@@ -209,7 +236,14 @@ def run_metrics(context: RunContext, config: EvaluationConfig, out: Path) -> dic
     (inputs / "scenario-resolved.json").write_text(
         json.dumps(_scenario_document(scenario), indent=1, sort_keys=True), encoding="utf-8"
     )
-    options = config.options
+    settings = threshold_settings(config)
+    (inputs / "thresholds-state.json").write_text(
+        json.dumps(settings.snapshot(), indent=1), encoding="utf-8"
+    )
+    if config.thresholds is not None:
+        shutil.copyfile(config.thresholds, inputs / "thresholds.yaml")
+    options = dict(config.options)
+    options.update({key: settings.value(threshold) for key, threshold in THRESHOLD_OPTIONS.items()})
     runs = run_report(
         [clip],
         scenario,
@@ -220,6 +254,9 @@ def run_metrics(context: RunContext, config: EvaluationConfig, out: Path) -> dic
         floor_height=options["floor_height_m"],
         theta=options["theta_m_s"],
         contact_tolerance_cm=options["contact_tolerance_cm"],
+        near_ground_m=settings.value("skating.near_ground_m"),
+        f1_taus=settings.value("f1.taus_m"),
+        settings=settings,
     )
     physics: dict[str, Any]
     if context.execution_status in ("completed", "terminated"):
@@ -229,6 +266,7 @@ def run_metrics(context: RunContext, config: EvaluationConfig, out: Path) -> dic
             [(context.outcome, context.model)],
             lambda profile: robot.with_profile(profile),
             lambda _clip: scenario,
+            settings=settings,
         )
         physics = {"status": "available"}
     else:
@@ -289,6 +327,7 @@ def run_metrics(context: RunContext, config: EvaluationConfig, out: Path) -> dic
         "physics": physics,
         "curves": curves,
         "frames": frames,
+        "thresholds": settings.snapshot(),
         "inputs": {
             "robot": robot.robot,
             "robot_file": robot_file.name,
@@ -479,7 +518,35 @@ def write_viewer(out: Path, context: RunContext, config: EvaluationConfig) -> di
             and model.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH
         }
     )
+    # Body roles and offsets come from this evaluation's robot profile, including marker-only
+    # robots. The shared browser build contains no robot-specific measurement assumptions.
+    from evalkit.robot_config import load_robot_config
+
+    robot = untyped(load_robot_config)(robot_config_path(config))
+    profiles = config.keypoint_profiles or robot.profile_names()
+    robot = robot.with_profile("anatomical" if "anatomical" in profiles else profiles[0])
+    wrists = {side: robot.keypoints.get(side + "_wrist") for side in ("left", "right")}
+    bodies = {model.body(b).name: b for b in range(1, model.nbody)}
+    measurement = None
+    if all(name in bodies for name in wrists.values()):
+        palm = {
+            side: {
+                "body": name,
+                "offset": list(robot.hand_offset_m.get(side + "_wrist", [0, 0, 0])),
+            }
+            for side, name in wrists.items()
+        }
+        measurement = {"schema": "ib.measure.v1", "wrist": wrists, "palm": palm}
+    (out / "measure.json").write_text(
+        json.dumps(measurement or {"schema": "ib.measure.v1", "wrist": {}}), encoding="utf-8"
+    )
+    meta["measure"] = {
+        "status": "available" if measurement else "not_available",
+        "file": "measure.json",
+    }
     ids = with_mesh if meta["model"]["status"] == "available" else list(range(1, model.nbody))
+    if measurement:
+        ids = sorted(set(ids) | {bodies[name] for name in wrists.values()})
     names = [model.body(b).name for b in ids]
     data = mujoco.MjData(model)
     frames = []

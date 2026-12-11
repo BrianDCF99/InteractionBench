@@ -4,9 +4,51 @@
 //
 // Scenario file layout: "# comment" lines, then one `key: <JSON>` line per top-level key. That is valid YAML, so evalkit loads it like any scenario.
 // shortcut: importing reads only this layout, not hand-written block YAML; upgrade to a YAML parser if people import other layouts.
-const SCENARIO_KEYS = ["name", "tuned", "expect_contact", "contact_pairs", "trigger", "phases", "success", "torso_box", "sanity", "metric_scope", "hard_limits"];
+const SCENARIO_KEYS = ["name", "tuned", "expect_contact", "contact_pairs", "trigger", "phases", "success", "torso_box", "sanity", "metric_scope", "hard_limits", "basis", "provenance"];
+// A value the user sets on the Rules page rests on nothing but their choice: its basis becomes a stated guess and the file records that this page wrote it.
+// `drop` lists thresholds that no longer exist (an edited success rule loses the paper's std and wrists/agents options). Returns the doc.
+const USER_BASIS = { basis: "guess", source: "set by the user on the Rules page; no source given" };
+function markUser(doc, keys, drop) {
+  doc.basis = { ...(doc.basis || {}) };
+  for (const k of keys) doc.basis[k] = { ...USER_BASIS };
+  for (const k of drop || []) delete doc.basis[k];
+  doc.provenance = { created_by: "rules_page" };
+  return doc;
+}
 const SUCCESS_TYPES = ["handshake", "hug", "distance_duration", "none"];
 const scenarioText = (doc, note) => "# " + note + "\n" + SCENARIO_KEYS.filter((k) => k in doc).map((k) => k + ": " + JSON.stringify(doc[k])).join("\n") + "\n";
+
+// ---- the fall rule: a thresholds config file (evalkit.thresholds.ThresholdSettings reads it: `evalkit report ... --thresholds FILE`) ----
+// f = { rule: "A" | "C" | "custom", pelvis, min, force } with the custom rule's numbers as the reader typed them (strings). Rule A is the default and needs no file.
+function fallErrors(f) {
+  const e = [];
+  if (!["A", "C", "custom"].includes(f.rule)) { e.push("choose a fall rule"); return e; }
+  if (f.rule !== "custom") return e;
+  if (f.pelvis === "" || !(Number(f.pelvis) > 0)) e.push("pelvis height must be a number above 0 m");
+  if (f.min === "" || !(Number(f.min) > 0)) e.push("minimum time below it must be a number above 0 s");
+  if (f.force !== "" && !(Number(f.force) >= 0)) e.push("floor-contact force must be 0 N or more, or empty");
+  return e;
+}
+function fallDocument(f) {
+  if (!f || fallErrors(f).length) throw new Error("Choose a valid fall rule before applying");
+  const doc = { thresholds_version: 1, fall_rule: f.rule, values: {} };
+  if (f.rule === "custom") {
+    doc.values["fall.custom.pelvis_z_m"] = { value: Number(f.pelvis), ...USER_BASIS };
+    doc.values["fall.custom.min_duration_s"] = { value: Number(f.min), ...USER_BASIS };
+    doc.values["fall.custom.torso_force_n"] = { value: f.force === "" ? null : Number(f.force), ...USER_BASIS };
+  }
+  return doc;
+}
+function thresholdsFileText(f, type) {
+  if (!f || f.rule === "A" || fallErrors(f).length) return null;
+  const lines = ["# Thresholds config written by the Rules page for " + type + ". Use it: evalkit report ... --thresholds <this file>", "thresholds_version: 1", "fall_rule: " + JSON.stringify(f.rule)];
+  if (f.rule === "custom") {
+    const v = { "fall.custom.pelvis_z_m": { value: Number(f.pelvis), ...USER_BASIS }, "fall.custom.min_duration_s": { value: Number(f.min), ...USER_BASIS } };
+    if (f.force !== "") v["fall.custom.torso_force_n"] = { value: Number(f.force), ...USER_BASIS };
+    lines.push("values: " + JSON.stringify(v));
+  }
+  return lines.join("\n") + "\n";
+}
 
 // problems that evalkit's scenario loader would refuse (mirrors scenario_from_dict for the fields this page edits)
 function scenarioErrors(d, roles) {
@@ -97,5 +139,5 @@ function matchOwn(name, cands) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { scenarioText, scenarioErrors, parseScenario, scopeFor, parseOwn, ownFileText, matchOwn, OWN_TEMPLATE };
+  module.exports = { markUser, USER_BASIS, fallErrors, fallDocument, thresholdsFileText, scenarioText, scenarioErrors, parseScenario, scopeFor, parseOwn, ownFileText, matchOwn, OWN_TEMPLATE };
 }

@@ -81,7 +81,7 @@ EVALUATION = re.compile(r"e[0-9a-f]{24}")
 REPLAY = re.compile(r"[kp][0-9a-f]{24}")
 FRAME = re.compile(r"(\d{4,6})\.jpg")
 CLIP = NAME
-WEB_FILES = ("results.html", "results.js", "results.css")
+WEB_FILES = ("results.html", "results.js", "results.css", "discovery.js")
 TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -566,7 +566,13 @@ class ResultsApp:
             if asset is None:
                 raise HTTPError(404, "not found")
             return Response(200, asset, TYPES.get(Path(rest).suffix, "application/octet-stream"))
+        if rest == "discovery.js":
+            return _resource_response("discovery.js")
         page = self.page(name)
+        if rest == "api/revision":
+            return json_response({"fingerprint": page.fingerprint})
+        if rest == "api/snapshot":
+            return json_response(page.snapshot)
         if rest in ("", "index.html"):
             return Response(200, page_index().encode(), TYPES[".html"])
         if rest in page.scripts:
@@ -645,6 +651,12 @@ class ResultsApp:
             page = self._fresh(page, page.replays[stem][0])
         if not REPLAY.fullmatch(stem) or not dot or stem not in page.replays:
             raise HTTPError(404, "no such replay")
+        if rest == "measure.json":
+            item, _ = page.replays[stem]
+            measure = (item.results.get("viewer") or {}).get("measure") or {}
+            if measure.get("status") != "available":
+                raise HTTPError(404, "this evaluation has no supported hand measurement points")
+            return Response(200, self._output(item, "viewer/measure.json"), TYPES[".json"], headers)
         if rest == "json":
             item, output = page.replays[stem]
             return Response(200, self._output(item, output), TYPES[".json"], headers)
@@ -764,7 +776,7 @@ class ResultsApp:
 
         from .applying import scenario_document, scenario_sentence, scenario_text
 
-        body = _object(payload, {"clip"}, {"choices", "scenario"})
+        body = _object(payload, {"clip"}, {"choices", "scenario", "thresholds"})
         if ("choices" in body) == ("scenario" in body):
             raise HTTPError(
                 400, "give the scenario as `choices` (scenario builder) or `scenario` (Rules tab)"
@@ -912,6 +924,7 @@ class ResultsApp:
                     "npz": str(npz),
                     "robot": str(robot),
                     "options": results.get("options") or {},
+                    "thresholds": results.get("thresholds"),
                     "profiles": results.get("profiles") or [],
                     "metrics": results.get("metrics") or [],
                     "representative": representative,
@@ -942,6 +955,17 @@ class ResultsApp:
         clip, document, text, words = self._scenario_request(page, payload)
         check = self._check(page, clip, text, words)
         units = self._apply_units(page, clip)
+        threshold_doc = payload.get("thresholds")
+        if threshold_doc is not None:
+            from .applying import unit_thresholds
+
+            try:
+                for unit in units:
+                    unit["thresholds"] = (
+                        unit_thresholds(unit).with_document(threshold_doc).snapshot()
+                    )
+            except (ValueError, TypeError, AttributeError) as error:
+                raise HTTPError(400, f"invalid thresholds: {_safe_message(error)}") from error
         if not self._apply_lock.acquire(blocking=False):
             raise HTTPError(429, "another apply is still running")
         stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{uuid.uuid4().hex[:6]}"
@@ -1029,16 +1053,33 @@ class ResultsApp:
             )
         )
 
-    def types(self, payload: Any | None = None) -> dict[str, Any]:
+    def types(self, payload: Any | None = None, *, set_name: str | None = None) -> dict[str, Any]:
         from evalkit.library import add_user_type, library_data
 
+        from .webui import library_for_items
+
+        page = self.page(set_name) if set_name is not None else None
         with self._types_lock:
-            if payload is None:
-                return self.public({"types": library_data(user_dir=self.user_dir)["types"]})
-            body = _object(payload, {"name", "based_on"}, set())
-            added = add_user_type(body.get("name"), body.get("based_on"), self.user_dir)
-            types = library_data(user_dir=self.user_dir)["types"]
-        return self.public({"added": added["id"], "types": types})
+            result = {}
+            if payload is not None:
+                body = _object(payload, {"name", "based_on"}, set())
+                evaluated_types = (
+                    library_for_items(page.items, library_data(user_dir=self.user_dir))["types"]
+                    if page is not None
+                    else []
+                )
+                added = add_user_type(
+                    body.get("name"),
+                    body.get("based_on"),
+                    self.user_dir,
+                    evaluated_types=evaluated_types,
+                )
+                result["added"] = added["id"]
+            library = library_data(user_dir=self.user_dir)
+            if page is not None:
+                library = library_for_items(page.items, library)
+            result["types"] = library["types"]
+        return self.public(result)
 
     # -- the static results site of a set (evalkit export-site) --
     def site(self, page: Any, rest: str) -> Response:
@@ -1107,8 +1148,7 @@ class ResultsApp:
                 # Only a validated set name ever reaches a header value.
                 return Response(301, b"", "text/plain", {"Location": f"/sets/{parts[1]}/"})
             if parts[2] == "api" and len(parts) == 4 and parts[3] == "types":
-                self.page(parts[1])
-                return json_response(self.types())
+                return json_response(self.types(set_name=parts[1]))
             return self.set_file(parts[1], "/".join(parts[2:]))
         raise HTTPError(404, "not found")
 
@@ -1147,8 +1187,7 @@ class ResultsApp:
             case ["api", "types"]:
                 return json_response(self.types(body))
             case ["sets", name, "api", "types"]:
-                self.page(name)
-                return json_response(self.types(body))
+                return json_response(self.types(body, set_name=name))
             case ["sets", name, "api", "validate"]:
                 return json_response(
                     _bounded(lambda: self.validate(name, body), VALIDATE_TIMEOUT_S)
@@ -1184,6 +1223,8 @@ def _applied_evaluations(units: Any, clip: str) -> list[dict[str, Any]]:
             "run": unit["run"],
             "representative": bool(unit["representative"]),
             "physics": bool(unit["physics"]),
+            "thresholds": unit.get("thresholds"),
+            "settings": unit.get("settings"),
         }
         if entry["representative"]:
             entry["records_in"] = "reports"

@@ -58,6 +58,12 @@ class ApplyError(RuntimeError):
     pass
 
 
+def rules_page_yaml(text: str) -> str:
+    """The scenario text the Rules page asked for, marked as written by it (the loader then
+    records every threshold's origin as the Rules page)."""
+    return text + ("" if text.endswith("\n") else "\n") + "provenance: {created_by: rules_page}\n"
+
+
 def validate_request(
     payload: dict, npz_dir="data/common", clips_config=None, method="omni"
 ) -> dict:
@@ -70,7 +76,7 @@ def validate_request(
     npz = Path(npz_dir) / f"{clip}_{method}.npz"
     if not npz.is_file():
         raise ValueError(f"no converted clip for {clip} ({npz})")
-    text = scenario_yaml(payload.get("choices"))  # ValueError on bad choices
+    text = rules_page_yaml(scenario_yaml(payload.get("choices")))  # ValueError on bad choices
     with (
         tempfile.TemporaryDirectory() as d
     ):  # check_clip loads a YAML path; the file is removed right after
@@ -141,7 +147,7 @@ def apply_request(
     ]
     if not files:
         raise ValueError(f"no converted {'/'.join(APPLY_VARIANTS)} clip for {clip} in {npz_dir}")
-    text = scenario_yaml(payload["choices"])
+    text = rules_page_yaml(scenario_yaml(payload["choices"]))
     out = root / (time.strftime("%Y%m%d-%H%M%S") + f"-{int(time.time() * 1e6) % 1_000_000:06d}")
     if out.exists():
         raise ValueError(f"refusing to overwrite {out}")

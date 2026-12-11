@@ -1,6 +1,14 @@
 --- a/viewer.gd
 +++ b/viewer.gd
-@@ -121,6 +121,9 @@
+@@ -70,6 +70,7 @@
+ var user_zoom := false
+ var start_frame := -1   # experiment patch: --start-frame N
+ # experiment patch: the metric distance line (a 3D line between two named bodies of the two actors, with its length in cm)
++var web_measure_path := ""
+ var measure_info: Dictionary = {}   # res://measure.json, written by the build from the model: the wrist bodies and the palm sites
+ var measure_on := false
+ var measure_scenario := "handshake"   # handshake: right wrist to right wrist; hug: the closest of the four wrist pairs, per frame
+@@ -140,6 +141,9 @@
  		if name.is_empty() or not name.is_valid_filename() or name.contains("."):
  			name = "replay"
  		args = PackedStringArray(["--source", "res://%s.json" % name, "--g1-glb", "res://g1.bin"])
@@ -10,7 +18,7 @@
  		if not note.is_empty():
  			args.append_array(["--caption", note])
  	if args.size() < 2 or args[0] != "--source":
-@@ -202,7 +205,7 @@
+@@ -227,7 +231,7 @@
  	if location.begins_with("ws://127.0.0.1:"):
  		mode = "live"
  		_set_status("Live   waiting for simulation")
@@ -19,12 +27,10 @@
  		_set_status("Only local WebSocket URLs are accepted.")
  		location = ""
  	else:
-@@ -1113,3 +1116,105 @@
- 	if OS.has_feature("web") and _cb_seek != null:
- 		var pl := "true" if playing else "false"
+@@ -1159,13 +1163,117 @@
  		JavaScriptBridge.eval("window.ibViewer.currentFrame=%d;window.ibViewer.isPlaying=%s;window.parent.postMessage({type:'ib-frame',frame:%d,playing:%s},'*')" % [index, pl, index, pl])
-+
-+
+ 
+ 
 +# ---- generic web runtime (interactionbench results): replays from the serving page -----------------------
 +# One build serves every run: `?replay=NAME` loads data/NAME.json (an interactionbench.replay.v1 or v2 document)
 +# and, when the server has one, data/NAME.glb (the model's meshes) from the folder of the page, through bounded
@@ -43,6 +49,8 @@
 +	DirAccess.make_dir_recursive_absolute(folder)
 +	var replay_path := folder.path_join("replay.json")
 +	var mesh_path := folder.path_join("model.glb")
++	web_measure_path = folder.path_join("measure.json")
++	await _web_download(base + name + ".measure.json", web_measure_path)
 +	var missing := PackedStringArray(["--source", "user://missing-replay.json"])
 +	var args := PackedStringArray(["--source", replay_path])
 +	if not await _web_download(base + name + ".json", replay_path):
@@ -125,3 +133,16 @@
 +	file.store_buffer(response[3])
 +	file.close()
 +	return true
++
++
+ # ---- experiment patch: the metric distance line ------------------------------------------------------------
+ # A neutral 3D line between a body of the first actor and a body of the second, and its length in cm, from the poses of the replay frame being shown.
+ # handshake: right wrist to right wrist. hug: the closest of the four wrist pairs, chosen again for every frame. The point is the wrist body origin or the
+ # model's palm site (res://measure.json, written by the build from the MJCF). The host page sets all of it with window.ibViewer.setMeasure(JSON) and reads the
+ # current measurement with window.ibViewer.measureInfo() (the page checks that the label equals the number under the pane).
+ func _load_measure_file() -> void:
+-	var path := "res://measure.json"
++	var path := web_measure_path if not web_measure_path.is_empty() else "res://measure.json"
+ 	if not FileAccess.file_exists(path):
+ 		return
+ 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))

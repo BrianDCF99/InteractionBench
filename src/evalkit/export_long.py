@@ -1,8 +1,10 @@
 """`evalkit export-long`: headline values of the selected metrics from a report.json, in the long
 format plot_metrics.py reads.
 
-Columns: clip, variant, stage, metric, value, unit, better, degenerate, source. Values are read
-from report.json and written
+Columns: clip, variant, stage, metric, value, unit, better, degenerate, source, threshold,
+threshold_basis, threshold_origin (the thresholds the
+metric depends on, each one's basis and whether its value is the shipped default or a user value).
+Values are read from report.json and written
 unchanged (the only conversion is metres -> cm for the gap metrics, which report.json stores in
 metres). Primary keypoint
 profile only. A selected metric that cannot run gets no row, and ONE reason line is printed for it
@@ -18,6 +20,7 @@ from pathlib import Path
 
 from .registry import DEFAULT_SELECTION, effective_key, load_registry, resolve
 from .selection import applies, headline, metric_status
+from .thresholds import describe_for_metric
 
 PRIMARY_PROFILE = "anatomical"
 LONG_COLUMNS = [
@@ -30,6 +33,9 @@ LONG_COLUMNS = [
     "better",
     "degenerate",
     "source",
+    "threshold",
+    "threshold_basis",
+    "threshold_origin",
 ]
 
 
@@ -62,6 +68,7 @@ def long_rows(records: list, keys, profile: str = PRIMARY_PROFILE):
                     for r in rows
                 ):
                     continue  # an alias and its explicit key selected together
+                th, basis, origin = describe_for_metric(k, res["meta"].get("thresholds"))
                 rows.append(
                     {
                         "key": k,
@@ -74,6 +81,9 @@ def long_rows(records: list, keys, profile: str = PRIMARY_PROFILE):
                         "better": better,
                         "degenerate": degen,
                         "source": res["meta"]["source"],
+                        "threshold": th,
+                        "threshold_basis": basis,
+                        "threshold_origin": origin,
                     }
                 )
     return rows, not_run

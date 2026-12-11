@@ -10,3 +10,10 @@ success: {type: none}
 metric_scope:
   whole_clip: [foot_skating, foot_floor_penetration, inter_robot_penetration, jerk, contact_preservation, f1_whole_clip, f1_wrist_pdf, awd, jpe]
   in_window: [hand_gap, f1_in_window]
+basis:
+  trigger.tau_m: {basis: guess, source: "placeholder of an untuned stub"}
+  trigger.k_frames: {basis: guess, source: "placeholder of an untuned stub"}
+  trigger.margin_m: {basis: guess, source: "placeholder of an untuned stub"}
+  trigger.k_end_frames: {basis: guess, source: "follows trigger.k_frames when not given"}
+  trigger.hysteresis: {basis: guess, source: "placeholder of an untuned stub"}
+  phases.hold_trim_frac: {basis: guess, source: "placeholder of an untuned stub"}

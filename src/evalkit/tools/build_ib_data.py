@@ -2,8 +2,8 @@
 (every retargeter of the clip is a variant; every outcome
 adds a physics section keyed by its controller). Output goes to <work>/common and
 <work>/reports/<clip>/ (outside the repo); nothing is overwritten.
-Usage: python tools/build_ib_data.py --manifest ~/evalmet/ib_runs/manifest.json --work
-~/evalmet/ib_runs --robot-config configs/robots/g1_mjlab.yaml
+Usage: python tools/build_ib_data.py --manifest <runs>/manifest.json --work <work folder>
+--robot-config configs/robots/g1_mjlab.yaml
 """
 
 from __future__ import annotations

@@ -1,11 +1,11 @@
 # Evaluator capability matrix
 
-The evaluator (`papaya830/evaluation-metrics` at `e7c8c2c`) is part of the `interactionbench`
+The evaluator (`papaya830/evaluation-metrics` `v1.handoff` at `cb234b9`) is part of the `interactionbench`
 distribution: the `evalkit` package with its configurations, scenarios, web pages, tools and
 third-party viewer files is installed with the wheel, and its optional dependencies are the
 `evaluation-core`, `evaluation`, `evaluation-web` and `evaluation-video` extras (see the
 [evaluation guide](../evaluation.md#evaluate-an-outcome) for which operation needs which). The machine-readable record of where
-each of the 167 tracked files went is [`migration-map.json`](migration-map.json); the executable
+each of the 186 tracked files went is [`migration-map.json`](migration-map.json); the executable
 checks are in [`tests/test_migration.py`](../../tests/test_migration.py). The evaluator's own guide
 is kept as the upstream reference in [README.md](README.md); its install commands and `tools/`
 paths describe the evaluator's own repository. In InteractionBench, paths that start with
@@ -137,7 +137,7 @@ implemented definitions with guessed values are told apart from controls that do
 | **Add your own clip** (disabled, "to do: design later") | Library, clips of a source | nothing | a new clip enters a set by importing the motion, running a trial and evaluating it (`interactionbench import-motion`, `retarget-setup`, `run --evaluate` or `evaluate`) |
 | Data source **Other** form (nothing is saved) | standalone metrics prototype only (hidden on the results server's pages) | shows the fields a source would need | the read-only source list of `configs/data_sources.yaml` and the set's own source |
 | Define tab (`#define`, hidden from the tab bar): tolerance x forearm length, "stay close to the reference", overlap depth, body parts outside the three v1 pairs, share of the window, the frames-in-a-row field, "Reference passes / Mismatched pair fails: pending", the schema 2 rule preview | `50_define.js` | preview only, never sent; its **Apply rule** sends the v1 parts it can express (a fixed limit with the report's trigger) to `api/apply`, which on the results server computes the clip again like the Rules tab | the Rules tab and Apply |
-| Viewer: **Policy** (example names), **Keep all viewers on the same frame** (always on), **Draw a line between the two wrists**, video placeholders | standalone metrics prototype | placeholders (the results page shows real runs, the hand-gap line and a Physics run choice instead) | the results page's Viewer |
+| Viewer: **Policy** (example names), **Keep all viewers on the same frame** (always on), video placeholders | standalone metrics prototype | placeholders (the results page shows real runs, the hand-gap line and a Physics run choice instead) | the results page's Viewer |
 | Results: **Human mocap values** export box | Export panel | disabled: the reports hold no per-metric human values | none |
 | **Model-drafted scenario (NOT CONNECTED)** slot | scenario builder | pasting a drafted choices JSON loads it into the form for review; no model is called | the builder itself, its checks on the human clip, and the Rules tab's Apply |
 | **Live view (not connected)** tab | overview of a legacy `export-site` (no set data) | describes the message a live viewer would get; its button is disabled | the overview of an evaluation set, whose Live tab is replaced by a working note (`interactionbench run SETUP --run-id RUN_ID --viewer godot --registry integrations/godot/viewers.toml`, links to the set's 3D replays and the run catalogue) |
@@ -186,3 +186,17 @@ Real licensed motion data, the G1 meshes, and browsers with GPUs were not used i
 repository's tests: the browser tests run Chrome headless with SwiftShader on synthetic runs,
 and the Godot tests use the pinned 4.4.1 build. Manual tests with real data and interactive
 input on each platform are still required before a release.
+
+## Imported handoff additions
+
+Threshold bases and origins, A/C/custom fall rules, success closest/count/margin details,
+wrist/palm measurement metadata and the neutral 3D line are included. On the results server,
+Rules Apply recomputes the chosen fall rule and exports each run's scored definitions. Terminal
+runs are discovered automatically; Library keeps actual set clips. Mixed-rate panes use common
+time, retain native samples and stop measurements at their own last sample.
+
+The upstream `large_angle.threshold_rad` configuration description advertises a configurable
+value, but its implementation uses the fixed 0.5-rad metric and rejects that key in user threshold
+files. That inherited limitation remains; the imported implementation does not claim that
+setting is functional. Scientific definitions remain provisional as described in the upstream
+handoff and metric documents.

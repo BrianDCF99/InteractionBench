@@ -93,7 +93,7 @@ def write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=path.parent) as staging:
         pending = Path(staging) / "payload"
-        pending.write_text(data, encoding="utf-8")
+        pending.write_text(data, encoding="utf-8", newline="\n")
         os.link(pending, path)
 
 
