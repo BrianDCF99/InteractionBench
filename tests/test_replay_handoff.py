@@ -24,10 +24,16 @@ PROJECT = Path(__file__).resolve().parents[1] / "src" / "interactionbench" / "go
 HANDOFF_PROBE = """extends SceneTree
 
 func _initialize() -> void:
+	print("HANDOFF_PROBE_START " + JSON.stringify(OS.get_cmdline_user_args()))
 	var viewer = load("res://viewer.tscn").instantiate()
+	print("HANDOFF_PROBE_LOADED")
 	root.add_child.call_deferred(viewer)
 	var saw_terminal_live := false
+	var previous_status := ""
 	for unused in range(800):
+		if viewer.status != null and viewer.status.text != previous_status:
+			previous_status = viewer.status.text
+			print("HANDOFF_PROBE_STATUS " + previous_status + " mode=" + viewer.mode)
 		# The terminal message and the replay offer may arrive in one poll, so the live mode with
 		# its terminal message can last less than one probe step; the hand-off itself is only
 		# accepted after a terminal message (`terminal` stays set) of the run it watched live.

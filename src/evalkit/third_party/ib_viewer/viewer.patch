@@ -150,7 +150,7 @@
  			_frame_view()
  		elif not frames.is_empty():
  			if event.keycode == KEY_SPACE:
-@@ -1046,3 +1107,349 @@
+@@ -1046,3 +1107,375 @@
  	timeline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  	timeline.value_changed.connect(_seek)
  	row.add_child(timeline)
@@ -294,7 +294,18 @@
 +	var digits := 2 - int(floor(log(magnitude) / log(10.0) + 1e-12))
 +	var text := ""
 +	if digits > 0:
-+		text = String.num(magnitude, digits)   # rounds the exact decimal value of the stored number, as JavaScript's toPrecision does
++		# String.num uses ties-to-even for exact binary midpoint values; JavaScript's
++		# toPrecision chooses the larger magnitude. Detect only EXACT decimal midpoints:
++		# scaling a nearby float can itself round onto a half (35.15 is below its decimal half).
++		var scale := pow(10.0, digits)
++		var lower := int(floorf(magnitude * scale))
++		var numerator := 2 * lower + 1
++		var fives := int(pow(5.0, digits))
++		var exact_half := false
++		if fives > 0 and numerator % fives == 0:
++			var midpoint := float(numerator / fives) / pow(2.0, digits + 1)
++			exact_half = magnitude == midpoint
++		text = String.num(float(lower + 1) / scale if exact_half else magnitude, digits)
 +	else:
 +		var step := pow(10.0, -digits)
 +		text = String.num(floorf(magnitude / step + 0.5) * step, 0)
@@ -463,6 +474,21 @@
 +		measure_tick_label.global_position = at + side * 0.045 * unit
 +
 +
++func _measure_json(document: Dictionary) -> String:
++	# Godot 4.4.1 JSON.stringify still shortens adjacent doubles at 63.25, even with
++	# full_precision. Keep the measured scalar round-trippable so its consumer and label
++	# operate on the same number. Strings/arrays/other metadata use the standard encoder.
++	var fields := PackedStringArray()
++	for key in document:
++		var value: Variant = document[key]
++		var encoded := JSON.stringify(value, "", true, true)
++		if key == "value_cm" and value is float:
++			var precision := 0 if value == 0.0 else maxi(0, 17 - int(floor(log(absf(value)) / log(10.0))))
++			encoded = ("%." + str(precision) + "f") % value
++		fields.append(JSON.stringify(str(key)) + ":" + encoded)
++	return "{" + ",".join(fields) + "}"
++
++
 +func _dump_measure() -> void:
 +	for i in frames.size():
 +		index = i
@@ -471,7 +497,7 @@
 +		if m.is_empty():
 +			print("MEASURE ", JSON.stringify({"frame": i, "value_cm": null}))
 +		else:
-+			print("MEASURE ", JSON.stringify({"frame": i, "value_cm": m.value_cm, "label": m.label, "pair": m.pair,
++			print("MEASURE ", _measure_json({"frame": i, "value_cm": m.value_cm, "label": m.label, "pair": m.pair,
 +				"a": m.a, "b": m.b}))
 +
 +
@@ -499,4 +525,4 @@
 +		out["frame"] = measure_last.frame
 +		out["a"] = measure_last.a
 +		out["b"] = measure_last.b
-+	return JSON.stringify(out)
++	return _measure_json(out)

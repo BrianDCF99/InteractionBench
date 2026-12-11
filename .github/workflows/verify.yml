@@ -63,7 +63,7 @@ jobs:
         run: |
           python - <<'EOF'
           import zipfile, glob, subprocess
-          from pathlib import PurePosixPath
+          from pathlib import Path, PurePosixPath
 
           local_dirs = {".claude", ".codex", ".agents", ".venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
           local_files = {"agents.md", "claude.md", "gemini.md", ".env", ".netrc", ".pypirc", ".ds_store"}
@@ -88,7 +88,7 @@ jobs:
           for wheel in wheels:
               # A wheel file name is {distribution}-{version}(-{build})?-{python}-{abi}-{platform}.whl;
               # the distribution part never contains "-" (PEP 427), so it is matched exactly.
-              distribution = PurePosixPath(wheel).name.split("-", 1)[0]
+              distribution = Path(wheel).name.split("-", 1)[0]
               by_distribution.setdefault(distribution, []).append(wheel)
 
           def wheel_of(distribution):
@@ -337,11 +337,21 @@ jobs:
       # wheel on every platform (no checkout, no PYTHONPATH).
       - name: The extracted source archive's Godot tests against the installed wheel
         run: |
-          tree="${RUNNER_TEMP}/source archive tree"
-          mkdir -p "$tree"
-          tar xzf dist/interactionbench-*.tar.gz -C "$tree"
-          cd "$tree"/interactionbench-*
-          test -f tests/test_evaluation_scenes.py && test -f tests/test_replay_handoff.py
+          tree=$(python - <<'EOF'
+          import os, tarfile
+          from pathlib import Path
+          archive, = Path("dist").glob("interactionbench-*.tar.gz")
+          destination = Path(os.environ["RUNNER_TEMP"]) / "source archive tree"
+          destination.mkdir(parents=True, exist_ok=True)
+          with tarfile.open(archive) as source:
+              source.extractall(destination, filter="data")
+          tree, = destination.glob("interactionbench-*")
+          for name in ("test_evaluation_scenes.py", "test_replay_handoff.py"):
+              assert (tree / "tests" / name).is_file(), name
+          print(tree.as_posix())
+          EOF
+          )
+          cd "$tree"
           python -m pytest -q -rs --no-skips -p no:cacheprovider -m godot \
             tests/test_evaluation_scenes.py tests/test_replay_handoff.py
 

@@ -66,7 +66,7 @@ def test_page_keeps_each_evaluations_effective_scenario_and_robot(tmp_path):
         ty = next(t for t in data["library"]["types"] if t["id"] == "handshake")
         payload = {"data": data, "item": item, "ty": ty, "module": module}
         javascript = r"""
-const vm=require('vm'),p=JSON.parse(process.argv[1]);
+const vm=require('vm'),p=JSON.parse(require('fs').readFileSync(0,'utf8'));
 const tl={clip:p.item.clip,method:p.item.column,mode:'kinematic',type:'handshake',src:'synthetic',policy:''};
 const selected=[{i:0,tl}], c={DATA:p.data,DEMO:{},st:{rs:{inc:{files:true}},rl:{type:'handshake'}},
  linesDoc:()=>({rules:[]}),RulesCore:{dump:()=>''},em:{sel:selected,kin:selected,phys:[]},
@@ -85,14 +85,18 @@ vm.createContext(c);vm.runInContext(p.module,c);vm.runInContext('exportModel=()=
 })().catch(e=>{console.error(e);process.exitCode=1});
 """  # noqa: E501 (retained literal/expectation)
         done = subprocess.run(
-            ["node", "-e", javascript, json.dumps(payload)],
+            ["node", "-e", javascript],
+            input=json.dumps(payload),
             capture_output=True,
             text=True,
             timeout=60,
         )
         assert done.returncode == 0, done.stderr
         exported = json.loads(done.stdout)
-        assert all("/" not in file["name"] and "\\" not in file["name"] for file in exported["safe"]["files"])
+        assert all(
+            "/" not in file["name"] and "\\" not in file["name"]
+            for file in exported["safe"]["files"]
+        )
         original = next(
             f for f in exported["original"]["files"] if f["name"].endswith("_scenario.yaml")
         )
