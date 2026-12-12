@@ -47,12 +47,20 @@ branch only. Nothing is merged into main.
   deterministic regression and hosted confirmation. A Windows test's large JSON argument now
   travels through stdin with unchanged data and assertions. Windows full acceptance is pending:
   Python 3.13 reproduced the existing 20-second scenario-validation timeout. Local worker-stack
-  diagnostics were added to locate the block; this does not resolve that timeout. Tests have
+  diagnostics were added to locate the block. Profiling then found repeated filesystem root
+  resolution during report redaction: the same local four-run page profile dropped from 14.8 to
+  1.13 seconds after resolving roots once per document. Four real reports redact byte-for-byte
+  identically, and roots are resolved again for each new document. The Windows timeout still
+  needs hosted confirmation; its limit has not changed. Tests have
   not been excluded or relaxed to report a pass. See the latest Actions run.
 - Automatic discovery now reuses initial page-load normalization for the actual set's methods,
   physics modes and library. It retains a pane's evaluation identity across catalogue key/name
   changes and refreshes the footer/banner. The previous behavior could restore generic registry
-  options or leave a stale physics key. Actual Chrome regressions cover the correction.
+  options or leave a stale physics key. Actual Chrome regressions and a manual real four-run to
+  one-run server reconfiguration cover the correction.
+- Standalone CSV, JSON and PNG files were saved through native Chrome Guest. The JSON matched
+  7,200 numeric/Boolean values from its own saved report; the chart's full title and source label
+  were visually checked. These supplement the earlier ZIP-member checks.
 - The Windows native handoff test now passes with nonblocking output capture. Its 20-second
   connection requirement has not been relaxed.
 - Final package, minimal-extra, privacy/inventory, full-suite and hosted CI acceptance is

@@ -58,12 +58,20 @@ def _forms(value: str | os.PathLike[str]) -> set[str]:
     return forms
 
 
-def redact_text(text: str, roots: Iterable[str | os.PathLike[str]] = ()) -> str:
-    """`text` with every local absolute path reduced (see the module docstring)."""
+def _prefixes(roots: Iterable[str | os.PathLike[str]]) -> tuple[str, ...]:
+    """Resolve configured spellings once per document, never once per field.
+
+    Supplied roots are not cached across requests: a root's resolved spelling
+    can change, so each new redaction observes it again.
+    """
     known: set[str] = set(_default_roots())
     for root in roots:
         known.update(_forms(root))
-    for prefix in sorted(known, key=len, reverse=True):
+    return tuple(sorted(known, key=len, reverse=True))
+
+
+def _text(text: str, prefixes: tuple[str, ...]) -> str:
+    for prefix in prefixes:
         if prefix in text:
             text = text.replace(prefix, "…")
     text = text.replace("…\\", "…/")
@@ -72,16 +80,25 @@ def redact_text(text: str, roots: Iterable[str | os.PathLike[str]] = ()) -> str:
     return _POSIX.sub(_last, text)
 
 
+def redact_text(text: str, roots: Iterable[str | os.PathLike[str]] = ()) -> str:
+    """`text` with every local absolute path reduced (see the module docstring)."""
+    return _text(text, _prefixes(roots))
+
+
 def redact(value: Any, roots: Iterable[str | os.PathLike[str]] = ()) -> Any:
     """A copy of a JSON-like value with `redact_text` applied to every string (keys included)."""
-    folders = tuple(roots)
-    if isinstance(value, str):
-        return redact_text(value, folders)
-    if isinstance(value, dict):
-        return {
-            redact(key, folders) if isinstance(key, str) else key: redact(v, folders)
-            for key, v in value.items()
-        }
-    if isinstance(value, list | tuple):
-        return [redact(item, folders) for item in value]
-    return value
+    prefixes = _prefixes(roots)
+
+    def walk(item: Any) -> Any:
+        if isinstance(item, str):
+            return _text(item, prefixes)
+        if isinstance(item, dict):
+            return {
+                _text(key, prefixes) if isinstance(key, str) else key: walk(v)
+                for key, v in item.items()
+            }
+        if isinstance(item, list | tuple):
+            return [walk(child) for child in item]
+        return item
+
+    return walk(value)
