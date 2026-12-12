@@ -308,7 +308,7 @@ into the block below). `report.json` records carry `origin` and `verified` field
 | `mpjpe` | paper | GMR Section D | - | no | reference_clip, physics_output_clip | physics | per_agent | whole_clip | physics_output | not implemented |
 | `local_tracking_error` | paper | BeyondMimic Fig. 8A | - | no | reference_clip, physics_output_clip | physics | per_agent | whole_clip | physics_output | not implemented |
 | `global_tracking_error` | adapted | BeyondMimic Fig. 8A | root position (m) and absolute yaw (rad) error in world coordinates only; raises PinnedRootError for PD runs whose root is pinned to the reference (0 by construction) | no | reference_clip, physics_output_clip | physics | per_agent | whole_clip | physics_output | implemented |
-| `large_angle_ratio` | adapted | BeyondMimic Table 2 | fixed 0.5 rad threshold from the PDF, not any MJCF's joint limits; floating base excluded; refuses reference data | no | physics_output_clip | physics | per_agent | whole_clip | physics_output | implemented |
+| `large_angle_ratio` | adapted | BeyondMimic Table 2 | shipped 0.5 rad threshold from the PDF, configurable as large_angle.threshold_rad and recorded with the result; not any MJCF's joint limits; floating base excluded; refuses reference data | no | physics_output_clip | physics | per_agent | whole_clip | physics_output | implemented |
 | `fall_rate` | custom | none (custom) | - | no | reference_clip, physics_output_clip | physics | per_agent | whole_clip | physics_output | implemented |
 | `mutual_fall_rate` | custom | none (custom) | - | no | reference_clip, physics_output_clip | physics | pair | whole_clip | physics_output | implemented |
 | `contact_force_symmetry` | custom | none (custom) | - | no | physics_output_clip, contact_forces | physics | pair | whole_clip | physics_output | not implemented |
@@ -452,7 +452,9 @@ shaded), `awd_heatmap_<clip>.png` (|D_robot - D_human| over the cross-agent keyp
   arithmetic); GMR robot2 foot speeds sustained over several frames.
 - **Joint-limit and large-angle metrics name their MJCF.** Joint-limit observations record `joint_limits_from` (the
   file used for FK, the retargeter's own model) and the share of joint-frames beyond the limits. `large_angle_ratio`
-  (physics output only) records `mjcf_limits_used`: it uses the PDF's fixed 0.5 rad threshold, not any MJCF's limits.
+  (physics output only) records `mjcf_limits_used`: its default is the PDF's 0.5 rad threshold,
+  not any MJCF's limits. `large_angle.threshold_rad` in a thresholds file changes the
+  absolute-angle threshold; the scored value and its origin are recorded in the physics block.
 - **Alignment** (right-wrist distance, robot vs human, lags -10..+10, raw and scale-normalised) is recorded in
   `meta.alignment` of every result with `data_shifted: false`. Nothing is shifted.
 
