@@ -28,9 +28,9 @@ def test_applied_table_does_not_take_its_default_verdict_from_the_old_report():
     data = page_data_from_records(old)
     table = page_data_from_records(applied)["tables"][0]
     js = r"""
-const vm=require('vm'),fs=require('fs'),p=JSON.parse(process.argv[1]);
+const vm=require('vm'),fs=require('fs'),p=JSON.parse(fs.readFileSync(0,'utf8'));
 const c={DATA:p.data,tableThr:(t,k)=>t.thresholds[k]};vm.createContext(c);
-vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),c);c.t=p.table;
+vm.runInContext(fs.readFileSync(process.argv[1],'utf8'),c);c.t=p.table;
 console.log(vm.runInContext("JSON.stringify(defaultVerdict(t,'test','hand_gap_wrist_rr_handshake'))",c));
 """
     done = subprocess.run(
@@ -38,9 +38,10 @@ console.log(vm.runInContext("JSON.stringify(defaultVerdict(t,'test','hand_gap_wr
             "node",
             "-e",
             js,
-            json.dumps({"data": {**data, "reports": old}, "table": table}),
             str(PROTOTYPE_DIR / "js/47_results_page.js"),
         ],
+        # Keep the full report while respecting Windows' command-line limit.
+        input=json.dumps({"data": {**data, "reports": old}, "table": table}),
         capture_output=True,
         text=True,
         timeout=30,
