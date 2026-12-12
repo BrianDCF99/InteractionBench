@@ -238,6 +238,40 @@ def test_symlinked_folders_are_never_followed_or_read(tree: dict[str, Any], tmp_
     assert catalog.evaluations(entries[0]) == []
 
 
+def test_an_output_removed_between_validation_and_hashing_is_isolated(
+    tree: dict[str, Any], tmp_path, monkeypatch
+):
+    from interactionbench.evaluation import artifacts
+
+    root = tmp_path / "hash race"
+    removed = root / "removed"
+    shutil.copytree(tree["first"], removed)
+    shutil.copytree(tree["second"], root / "kept")
+    digest = artifacts.file_digest
+    raced = []
+
+    def remove_before_read(path):
+        # The containment/regular-file check already succeeded. The owner can
+        # remove this output before the following open, on every platform.
+        if path.is_relative_to(removed) and path.name == "report.json":
+            path.unlink()
+            raced.append(path)
+        return digest(path)
+
+    monkeypatch.setattr(artifacts, "file_digest", remove_before_read)
+    app = ResultsApp([root], state=tmp_path / "state")
+    try:
+        rows = {row["folder"]: row for row in app.runs()["runs"]}
+        assert len(raced) == 1
+        assert rows["removed"]["evaluations"][0]["status"] == "invalid"
+        assert "report.json" in rows["removed"]["evaluations"][0]["reason"]
+        assert rows["kept"]["evaluations"][0]["status"] == "completed"
+        # The cached missing-file diagnosis must remain safe on the next poll.
+        assert len(app.runs()["runs"]) == 2
+    finally:
+        app.close()
+
+
 def test_runs_vanishing_while_polled_do_not_break_the_list(tree: dict[str, Any], tmp_path):
     root = tmp_path / "churn"
     root.mkdir()

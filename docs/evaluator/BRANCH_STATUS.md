@@ -25,9 +25,10 @@ branch only. Nothing is merged into main.
 - Targeted real HTTP and Chrome checks cover Library persistence, custom fall-rule Apply,
   retained/heterogeneous scoring exports, external-run discovery with preserved drafts/panes,
   3D measurements and a real downloaded 30/25 fps flagged-frame CSV.
-- The latest complete local checkpoint passed 1,823 checkout tests and 1,665 extracted-source
-  tests, including real Godot/Chrome checks. Later Windows data-redaction and test-fixture
-  follow-ups have targeted coverage; their final full-suite/installed verification remains pending.
+- The latest complete local checkpoint passed 1,838 checkout tests and 1,680 extracted-source
+  tests against its own wheel, including real Godot/Chrome checks. A forced CPU-rendering run
+  passed all 1,792 asset-free tests. No selected tests skipped. The subsequent concurrent-output
+  deletion fix has a deterministic regression and 32 passing related checks; its full rerun is pending.
 - All 51 original external native/browser checks passed using real handshake and hug references
   and eight newly evaluated GMR/Omni × PD/YAHMP outcomes. No stable interaction is qualified.
 - Four fresh installed handshake trials matched upstream on 17,362 report numeric/Boolean
@@ -35,17 +36,22 @@ branch only. Nothing is merged into main.
 - Manual Chrome Guest checks covered four hug panes, synchronized playback/pause, rule C Apply,
   corrected fall-rule summary and Reset. A real 23-file ZIP passed CRC/readability checks;
   its six full-report records matched 22,242 numeric/Boolean values from their own applied runs.
-- Hosted native Godot, installed evaluator, browser and minimal-extra jobs pass on their
-  configured platforms. The Mac and Windows wheel suites still fail: many checks require
-  MuJoCo thumbnail rendering unavailable on those hosted runners; additional Windows path,
-  shell-fixture and concurrent-removal failures need final resolution/verification. Tests have
-  not been excluded or relaxed to report a pass. See the branch's latest Actions run.
+- A CPU fallback now renders actual MuJoCo primitives and compiled mesh geometry when an
+  OpenGL driver is unavailable. OpenGL remains preferred. The fallback uses flat RGB lighting;
+  textures, transparency, reflections and cast shadows are not reproduced. A real G1 evaluation
+  produced all 132 human and robot frames in 476 seconds with immutable saved inputs.
+- Hosted native Godot, installed evaluator, browser, minimal-extra, Linux wheel/source and
+  Mac Python 3.12 jobs pass at the latest checkpoint. Mac Python 3.13 exposed one race between
+  containment checks and hashing while an owner removes a run; this is now fixed with a
+  deterministic regression. Windows full suites and hosted confirmation of the race fix are
+  still pending. Tests have not been excluded or relaxed to report a pass. See the latest Actions run.
 - The Windows native handoff test now passes with nonblocking output capture. Its 20-second
   connection requirement has not been relaxed.
 - Final package, minimal-extra, privacy/inventory, full-suite and hosted CI acceptance is
   incomplete. This branch remains **not ready to merge**.
-- Manual native Godot UI acceptance remains blocked by the computer-use app selection failure.
-  Automated native live-to-replay checks do not substitute for that manual check.
+- Manual native Godot acceptance passed using an isolated copy of the official app: a real
+  PD trial switched from live viewing to its 942-frame saved replay with the nested scene intact.
+  Pause, seek, stop at the end and Loop were exercised through the visible controls.
 
 All 19 command and 12 tool interfaces were exercised on an earlier imported-handoff artifact;
 later changes do not constitute a fresh execution of every tool. Successful execution does not

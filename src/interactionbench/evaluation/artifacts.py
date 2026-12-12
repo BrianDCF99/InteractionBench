@@ -420,7 +420,15 @@ def verify_outputs(folder: Path, record: Mapping[str, Any]) -> list[str]:
         if path is None:
             problems.append(f"{name} is missing or not a regular file inside the result")
             continue
-        if not isinstance(entry, dict) or entry.get("sha256") != file_digest(path):
+        try:
+            digest = file_digest(path)
+        except OSError:
+            # The owner may remove or replace a result after containment was
+            # checked but before/during the read. Isolate it like any missing
+            # output, including when this scan races a whole-run deletion.
+            problems.append(f"{name} is missing or unreadable inside the result")
+            continue
+        if not isinstance(entry, dict) or entry.get("sha256") != digest:
             problems.append(f"{name} changed after the evaluation")
     return problems
 
