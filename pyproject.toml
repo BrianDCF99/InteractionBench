@@ -41,6 +41,8 @@ test = [
     "pillow>=10",
     "scipy>=1.10",
     "imageio-ffmpeg>=0.5",
+    # Original evaluator browser regressions use this client with the supplied Chrome.
+    "playwright==1.66.0",
     "types-PyYAML>=6",
 ]
 

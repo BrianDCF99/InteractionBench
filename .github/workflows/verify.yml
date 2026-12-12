@@ -144,6 +144,7 @@ jobs:
           EOF
       - name: Static checks
         run: |
+          python -c "from playwright.async_api import async_playwright; assert callable(async_playwright)"
           ruff check src tests integrations examples conftest.py
           ruff format --check src tests integrations examples conftest.py
           mypy
