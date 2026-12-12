@@ -25,10 +25,11 @@ branch only. Nothing is merged into main.
 - Targeted real HTTP and Chrome checks cover Library persistence, custom fall-rule Apply,
   retained/heterogeneous scoring exports, external-run discovery with preserved drafts/panes,
   3D measurements and a real downloaded 30/25 fps flagged-frame CSV.
-- The latest complete local checkpoint passed 1,838 checkout tests and 1,680 extracted-source
+- The latest complete local checkpoint passed 1,839 checkout tests and 1,681 extracted-source
   tests against its own wheel, including real Godot/Chrome checks. A forced CPU-rendering run
   passed all 1,792 asset-free tests. No selected tests skipped. The subsequent concurrent-output
-  deletion fix has a deterministic regression and 32 passing related checks; its full rerun is pending.
+  deletion fix is included in this checkpoint. Later refresh/diagnostic changes have focused
+  Chrome and regression coverage; their full reruns remain pending.
 - All 51 original external native/browser checks passed using real handshake and hug references
   and eight newly evaluated GMR/Omni × PD/YAHMP outcomes. No stable interaction is qualified.
 - Four fresh installed handshake trials matched upstream on 17,362 report numeric/Boolean
@@ -41,10 +42,17 @@ branch only. Nothing is merged into main.
   textures, transparency, reflections and cast shadows are not reproduced. A real G1 evaluation
   produced all 132 human and robot frames in 476 seconds with immutable saved inputs.
 - Hosted native Godot, installed evaluator, browser, minimal-extra, Linux wheel/source and
-  Mac Python 3.12 jobs pass at the latest checkpoint. Mac Python 3.13 exposed one race between
+  both Mac wheel jobs pass at the latest checkpoint. Mac Python 3.13 exposed one race between
   containment checks and hashing while an owner removes a run; this is now fixed with a
-  deterministic regression. Windows full suites and hosted confirmation of the race fix are
-  still pending. Tests have not been excluded or relaxed to report a pass. See the latest Actions run.
+  deterministic regression and hosted confirmation. A Windows test's large JSON argument now
+  travels through stdin with unchanged data and assertions. Windows full acceptance is pending:
+  Python 3.13 reproduced the existing 20-second scenario-validation timeout. Local worker-stack
+  diagnostics were added to locate the block; this does not resolve that timeout. Tests have
+  not been excluded or relaxed to report a pass. See the latest Actions run.
+- Automatic discovery now reuses initial page-load normalization for the actual set's methods,
+  physics modes and library. It retains a pane's evaluation identity across catalogue key/name
+  changes and refreshes the footer/banner. The previous behavior could restore generic registry
+  options or leave a stale physics key. Actual Chrome regressions cover the correction.
 - The Windows native handoff test now passes with nonblocking output capture. Its 20-second
   connection requirement has not been relaxed.
 - Final package, minimal-extra, privacy/inventory, full-suite and hosted CI acceptance is

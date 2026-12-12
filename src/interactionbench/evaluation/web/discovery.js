@@ -16,12 +16,29 @@ async function discoverResults() {
     const old = DATA.evaluations || [];
     if (st.vw) for (const tile of st.vw.tiles) {
       const entry = old.find((e) => e.clip === tile.clip && e.column === tile.method && (tile.mode === "kinematic" ? e.representative : e.mode === tile.mode));
-      const current = entry && (next.data.evaluations || []).find((e) => e.clip === entry.clip && e.run === entry.run && e.mode === entry.mode);
-      if (current) tile.method = current.column;
+      const candidates = (next.data.evaluations || []).filter((e) => entry && e.clip === entry.clip);
+      const matching = candidates.filter((e) => entry && entry.evaluation_id && e.evaluation_id === entry.evaluation_id);
+      // A run can have several evaluated profiles/settings. Prefer its exact
+      // evaluation, retaining its catalogue key when duplicate copies exist.
+      let current = matching.find((e) => e.mode === entry.mode);
+      // Root reconfiguration changes opaque keys and display labels. Only a
+      // unique evaluation identity can safely recover that run across roots.
+      if (!current && matching.length === 1) current = matching[0];
+      if (!current && entry) current = candidates.find((e) => e.mode === entry.mode && e.column === entry.column);
+      if (current) {
+        tile.method = current.column;
+        if (tile.mode !== "kinematic") tile.mode = current.mode;
+      }
     }
     Object.assign(DATA, next.data);
     Object.assign(DEMO, next.demo);
     Object.assign(CONFIG, next.config.theme, next.config.tabs, next.config.metrics, { viewer: next.config.viewer });
+    // The snapshot carries raw library/registry data, just like data.js. Apply
+    // the same set-specific normalization used on initial page load.
+    applyDemoMenus(DEMO, DATA, CONFIG);
+    const footer = document.getElementById("demo-footer"), banner = document.getElementById("demo-banner");
+    if (footer && footer.firstChild) footer.firstChild.textContent = DEMO.footer;
+    if (banner) banner.textContent = DEMO.banner;
     // Inputs write their draft into st before rendering. Restore the focused field and text
     // selection after updating the page, so panes and readouts use the same refreshed dataset.
     const active = document.activeElement, fields = [...document.querySelectorAll("input,select,textarea")];

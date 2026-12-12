@@ -1191,7 +1191,7 @@ class ResultsApp:
                 return json_response(self.types(body, set_name=name))
             case ["sets", name, "api", "validate"]:
                 return json_response(
-                    _bounded(lambda: self.validate(name, body), VALIDATE_TIMEOUT_S)
+                    _bounded(lambda: self.validate(name, body), VALIDATE_TIMEOUT_S, self.log)
                 )
             case ["sets", name, "api", "apply"]:
                 return json_response(self.apply(name, body))
@@ -1274,7 +1274,7 @@ def _segments(path: str) -> list[str]:
         raise HTTPError(400, "bad path") from None
 
 
-def _bounded(work: Callable[[], Any], timeout: float) -> Any:
+def _bounded(work: Callable[[], Any], timeout: float, log: logging.Logger | None = None) -> Any:
     box: dict[str, Any] = {}
 
     def run() -> None:
@@ -1287,6 +1287,16 @@ def _bounded(work: Callable[[], Any], timeout: float) -> Any:
     thread.start()
     thread.join(timeout)
     if thread.is_alive():
+        if log is not None:
+            # Diagnose a blocked/slow operation in the local server log. Stack
+            # source locations only: never serialize request values or locals,
+            # and never send this diagnostic to the browser.
+            frame = sys._current_frames().get(thread.ident) if thread.ident is not None else None
+            log.error(
+                "Scenario validation exceeded its %.1f s budget; worker stack:\n%s",
+                timeout,
+                "".join(traceback.format_stack(frame)) if frame is not None else "unavailable",
+            )
         raise HTTPError(504, f"took longer than {timeout:g} s")
     if "error" in box:
         raise box["error"]

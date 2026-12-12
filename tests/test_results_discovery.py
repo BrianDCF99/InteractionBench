@@ -8,10 +8,68 @@ from test_results_server import client as _results_client
 from test_results_server import tree as _results_tree
 
 from interactionbench.evaluation import evaluate
+from interactionbench.evaluation.catalog import Catalog
+from interactionbench.evaluation.server import ResultsApp
 from interactionbench.execution import run_attempt
 
 client = _results_client
 tree = _results_tree
+
+
+@pytest.mark.godot
+def test_discovery_keeps_the_actual_physics_run_when_its_catalogue_key_changes(tree, tmp_path):
+    from browser_cdp import Browser
+    from test_results_server import Client
+
+    chrome = os.environ.get("CHROME")
+    if not chrome:
+        pytest.skip("CHROME is required for actual browser discovery")
+    app = ResultsApp([tree["first"]], state=tmp_path / "state")
+    served = Client(app)
+    browser = Browser(chrome)
+    try:
+        browser.call("Page.navigate", url=f"{served.base}/sets/{SET}/#viewer")
+        browser.wait("typeof vw === 'function' && DATA.evaluations.length === 1", 60)
+        # This test checks discovery/physics data without requiring a web runtime
+        # build. Select the saved physics run directly; real 3D has its own suite.
+        browser.eval(
+            "(()=>{const r=vw(),e=DATA.evaluations[0];r.count=3;"
+            "r.tiles[2]={...r.tiles[1],kind:'robot',method:e.column,mode:e.mode};render();})()"
+        )
+        assert browser.eval("!!physicsOf(vw().tiles[2])") is True
+        original = browser.eval("JSON.stringify(vw().tiles[2])")
+        identity = browser.eval(
+            "DATA.evaluations.find(e=>e.mode===vw().tiles[2].mode).evaluation_id"
+        )
+        # The same physical run is now discovered from an outer root alongside
+        # neighboring runs. Its opaque key and disambiguated display name change.
+        app.catalog = Catalog(tree["roots"])
+        browser.eval("clearTimeout(discoveryTimer); discoverResults()")
+        browser.wait("DATA.evaluations.length > 1", 20)
+        expected = next(
+            e
+            for e in served.json(f"/sets/{SET}/api/snapshot")["data"]["evaluations"]
+            if e["evaluation_id"] == identity
+        )
+        assert browser.eval("vw().tiles[2].mode") == expected["mode"]
+        assert browser.eval("vw().tiles[2].method") == expected["column"]
+        assert browser.eval("!!physicsOf(vw().tiles[2])") is True
+        assert browser.eval("DATA.viewer.methods.includes(vw().tiles[2].method)") is True
+        assert browser.eval("DATA.viewer.modes.some(m=>m.id===vw().tiles[2].mode)") is True
+        assert (
+            browser.eval(
+                "DATA.library.types.every(t=>Object.hasOwn(DEMO.clips,t.id)||!!t.based_on)"
+            )
+            is True
+        )
+        assert browser.eval("JSON.stringify(vw().tiles[2])") != original
+        assert browser.eval("document.querySelector('footer').firstChild.textContent") == (
+            browser.eval("DEMO.footer")
+        )
+        assert not [x for x in browser.console() if x.startswith("exception")]
+    finally:
+        browser.close()
+        served.close()
 
 
 def test_set_snapshot_is_versioned_and_matches_its_generated_page(client):

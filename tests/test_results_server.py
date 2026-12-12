@@ -675,6 +675,30 @@ def test_column_ids_stay_distinct_whatever_a_method_is_called():
     assert len(set(labels.values())) == len(set(columns.values()))
 
 
+def test_validation_timeout_logs_the_worker_location_without_exposing_it(client, monkeypatch):
+    from interactionbench.evaluation import server
+
+    release = threading.Event()
+
+    def waiting_validation(name, payload):
+        release.wait()
+        return {}
+
+    monkeypatch.setattr(client.app, "validate", waiting_validation)
+    monkeypatch.setattr(server, "VALIDATE_TIMEOUT_S", 0.01)
+    try:
+        status, body = client.post(f"/sets/{SET}/api/validate", {"clip": "synthetic-handshake"})
+        assert status == 504
+        assert body == {"error": "took longer than 0.01 s"}
+        diagnostic = (client.app.state / "logs/server.log").read_text(encoding="utf-8")
+        assert "worker stack" in diagnostic
+        assert "waiting_validation" in diagnostic
+        assert "waiting_validation" not in json.dumps(body)
+        assert str(client.app.state) not in json.dumps(body)
+    finally:
+        release.set()
+
+
 def test_scenario_validate_and_apply_use_the_set_clips(client: Client, tree: dict[str, Any]):
     clip = client.json("/api/sets")[0]["clips"][0]
     choices = {
@@ -686,6 +710,10 @@ def test_scenario_validate_and_apply_use_the_set_clips(client: Client, tree: dic
         "success": {"cm": 12, "min_frames": 3},
     }
     status, check = client.post(f"/sets/{SET}/api/validate", {"clip": clip, "choices": choices})
+    if status != 200:
+        # Hosted-only stalls need the blocked worker's actual location. This
+        # synthetic test's local diagnostic is emitted only on failure.
+        print((client.app.state / "logs/server.log").read_text(encoding="utf-8"))
     assert status == 200 and check["scope"].startswith("human reference only")
     assert check["windows"] and check["success"]["dist_m"] == 0.12
     status, applied = client.post(f"/sets/{SET}/api/apply", {"clip": clip, "choices": choices})

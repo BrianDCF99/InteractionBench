@@ -300,22 +300,15 @@ function stepLinesDemo(ty, r, t, live) {
 }
 
 // Demo build only (tools/build_demo.py appends this to demo.js, after window.EM_DEMO): narrows the menus to configs/demo.yaml and adds the footer label.
-(() => {
-  const D = window.EM_DEMO, data = window.EM_DATA.data, ids = Object.keys(D.clips);
+function applyDemoMenus(D, data, theme) {
+  const ids = Object.keys(D.clips);
   // a type lists one clip (the demo menu) or several (`clips`, the results page); the results page keeps your own types too
   const keepClips = (t) => D.clips[t.id].clips || [D.clips[t.id].clip];
   data.library.types = data.library.types.filter((t) => ids.includes(t.id) || (D.mode === "results" && t.based_on)).map((t) => (ids.includes(t.id) ? { ...t, clips: t.clips.filter((c) => keepClips(t).includes(c.clip)) } : t));
   data.library.sources = [D.source];
   data.sources = data.sources.filter((s) => s.name === D.source);
   data.viewer = { methods: D.viewer.methods, modes: D.physics ? D.viewer.modes.map((id) => ({ id, name: (D.viewer.mode_names || {})[id] || id, available: true })) : data.viewer.modes.filter((m) => D.viewer.modes.includes(m.id)), policies: { none: data.viewer.policies.none, examples: [] } };
-  Object.assign(window.EM_CONFIG.theme.names, D.viewer.names || {}); Object.assign(window.EM_CONFIG.theme.colors, D.viewer.colors || {});   // labels and colours of runs that are not in the shipped config (Brian's runs)
-  if (D.banner) {   // a banner that stays on every page
-    const bar = document.createElement("div");
-    bar.setAttribute("role", "note");
-    bar.style.cssText = "background:#fdecea;color:#7a1c14;border-bottom:1px solid #b3261e;padding:6px 16px;font-size:13px;text-align:center";
-    bar.textContent = D.banner;
-    document.body.prepend(bar);
-  }
+  Object.assign(theme.names, D.viewer.names || {}); Object.assign(theme.colors, D.viewer.colors || {});   // labels and colours of runs that are not in the shipped config (Brian's runs)
   data.tables.forEach((t) => {   // only the methods of the menu (clip 1137's report also holds partner / sticking-off variants)
     const keep = t.columns.map((c, i) => (D.viewer.methods.includes(c) ? i : -1)).filter((i) => i >= 0);
     if (keep.length === t.columns.length) return;
@@ -323,7 +316,20 @@ function stepLinesDemo(ty, r, t, live) {
     t.groups.forEach((g) => g.rows.forEach((r) => { r.cells = keep.map((i) => r.cells[i]); }));
     ["run_frames", "success_runs"].forEach((k) => { if (t[k]) t[k] = Object.fromEntries(Object.entries(t[k]).filter(([c]) => t.columns.includes(c))); });
   });
+}
+(() => {
+  const D = window.EM_DEMO, data = window.EM_DATA.data;
+  applyDemoMenus(D, data, window.EM_CONFIG.theme);
+  if (D.banner) {   // a banner that stays on every page
+    const bar = document.createElement("div");
+    bar.id = "demo-banner";
+    bar.setAttribute("role", "note");
+    bar.style.cssText = "background:#fdecea;color:#7a1c14;border-bottom:1px solid #b3261e;padding:6px 16px;font-size:13px;text-align:center";
+    bar.textContent = D.banner;
+    document.body.prepend(bar);
+  }
   const foot = document.createElement("footer");
+  foot.id = "demo-footer";
   foot.className = "small muted";
   foot.style.cssText = "padding:12px 16px;text-align:center;opacity:.7";
   foot.textContent = D.footer;
