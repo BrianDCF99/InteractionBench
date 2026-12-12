@@ -169,9 +169,11 @@ def wrist_points(d, kind):
 
 
 def make_renderer(model):
-    """An off-screen renderer, or SystemExit naming the backend to use on this platform."""
+    """An off-screen renderer, with a real geometry CPU backend when OpenGL is unavailable."""
+    from evalkit.rendering import renderer
+
     try:
-        return mujoco.Renderer(model, SIZE[1], SIZE[0])
+        return renderer(model, SIZE[1], SIZE[0])
     except Exception as error:  # noqa: BLE001 - every backend failure gets the same advice
         raise SystemExit(
             f"MuJoCo cannot render off screen here ({type(error).__name__}: {error}); "
@@ -248,6 +250,7 @@ def main(argv=None):
                 "fps": float(d["fps"]),
                 "size": list(SIZE),
                 "kind": "robot render",
+                "renderer": renderer.backend_info,
             }
         hm = max(
             npz, key=lambda m: npz[m]["pos_h1"].shape[0]
@@ -269,6 +272,7 @@ def main(argv=None):
             "fps": float(d["fps"]),
             "size": list(SIZE),
             "kind": f"stick figure from joints ({hm} file)",
+            "renderer": renderer.backend_info,
         }
     (out / "overlay.json").write_text(json.dumps(overlay, separators=(",", ":")))
     if a.overlay_only:

@@ -12,9 +12,54 @@ import sys
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, BinaryIO, cast
 
 from .api import InteractionBenchError
+
+
+def shared_read(path: Path) -> BinaryIO:
+    """Open a file for reading without blocking atomic replacement/removal on Windows.
+
+    Python's CRT reader shares reads/writes but omits FILE_SHARE_DELETE. Result owners
+    must still be able to remove an immutable run while the catalogue reads it.
+    The descriptor owns its handle; normal context-manager close releases it.
+    """
+    if sys.platform == "win32":
+        import msvcrt
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        create = kernel.CreateFileW
+        create.argtypes = [
+            ctypes.c_wchar_p,
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.c_void_p,
+        ]
+        create.restype = ctypes.c_void_p
+        close = kernel.CloseHandle
+        close.argtypes, close.restype = [ctypes.c_void_p], ctypes.c_int
+        handle = create(str(path), 0x80000000, 1 | 2 | 4, None, 3, 0x80, None)
+        if handle == ctypes.c_void_p(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            descriptor = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+        except BaseException:
+            close(handle)
+            raise
+        try:
+            return os.fdopen(descriptor, "rb")
+        except BaseException:
+            os.close(descriptor)
+            raise
+    return path.open("rb")
+
+
+def read_bytes(path: Path) -> bytes:
+    with shared_read(path) as stream:
+        return stream.read()
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -48,7 +93,7 @@ def _strict_loads(text: str) -> Any:
 
 def read_json(path: Path) -> Any:
     try:
-        return _strict_loads(path.read_text(encoding="utf-8"))
+        return _strict_loads(read_bytes(path).decode("utf-8"))
     except (OSError, ValueError) as error:
         raise InteractionBenchError(f"Cannot read {path}: {error}") from error
 

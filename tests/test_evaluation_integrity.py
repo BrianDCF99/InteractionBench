@@ -568,12 +568,11 @@ def test_an_explicit_composite_that_is_not_made_fails(tmp_path: Path, monkeypatc
     monkeypatch.setattr(mc, "FF", str(tmp_path / "no ffmpeg here"))
     assert mc.main([*base, "--composite", "broken=7:2:a_kin,b_kin"]) == 1
     assert "FAILED broken.mp4" in capsys.readouterr().err
-    fake = tmp_path / ("ffmpeg.cmd" if sys.platform == "win32" else "ffmpeg")
-    fake.write_text(
-        "@exit /b 0\r\n" if sys.platform == "win32" else "#!/bin/sh\nexit 0\n", newline=""
-    )
-    fake.chmod(0o755)
-    monkeypatch.setattr(mc, "FF", str(fake))  # exits 0 and writes nothing
+    fake = tmp_path / "ffmpeg without output.py"
+    fake.write_text("import sys\nsys.exit(0)\n")
+    # A real process, on every OS, that exits successfully without making an MP4.
+    # A .cmd shim would reparse ffmpeg's filter-graph pipes as shell commands.
+    monkeypatch.setattr(mc, "FF", [sys.executable, str(fake)])
     assert mc.main([*base, "--composite", "silent=7:2:a_kin,b_kin"]) == 1
     assert "wrote no MP4" in capsys.readouterr().err
     # the inherited batch (no --composite) still skips the demo examples it cannot make

@@ -12,14 +12,13 @@ evaluated model is placed twice in one MuJoCo scene, the robots are posed from t
 the hand-gap line on the frame. Robot wrists come from the robot profile's `left_wrist` and
 `right_wrist` keypoint links, human wrists from the evaluator's human keypoint map.
 
-Off-screen rendering needs an OpenGL context. Where none is available (a headless Linux machine
-without `MUJOCO_GL=egl` or `osmesa`) the frames are reported as not available with the reason and
-the backend to use on that platform (`evalkit.gl_backend`); nothing else of the evaluation depends
-on them.
+OpenGL is preferred. Without a usable graphics context a CPU renderer uses the same compiled
+model geometry, recorded poses and camera; its flat material lighting and backend are recorded.
+An optional visualization failure leaves the report usable and publishes no partial frame set.
 """
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 SIZE = (480, 270)
 CAMERA = {"distance": 3.0, "azimuth": 180.0, "elevation": -8.0, "lookat_z": 0.75}
@@ -81,6 +80,31 @@ def _bones(scene: Any, joints: Any, rgba: list[float]) -> None:
 
 
 def render_clip(clip: Any, model_xml: Path, robot: Any, out: Path, method: str) -> dict[str, Any]:
+    """Publish a complete frame set, or keep scoring available with a frame-only reason."""
+    import os
+    import shutil
+    import tempfile
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=f".{out.name}-", dir=out.parent) as temporary:
+        staging = Path(temporary)
+        try:
+            result = _render_clip(clip, model_xml, robot, staging, method)
+        except Exception as error:  # Optional visualization must not invalidate scoring.
+            return {
+                "status": "not_available",
+                "reason": f"Replay frames could not be rendered ({type(error).__name__}: {error})",
+            }
+        if result["status"] == "available":
+            if out.exists():
+                shutil.copytree(staging, out, dirs_exist_ok=True)
+            else:
+                os.replace(staging, out)
+            result["folder"] = out.name
+        return result
+
+
+def _render_clip(clip: Any, model_xml: Path, robot: Any, out: Path, method: str) -> dict[str, Any]:
     """Render `out/human/NNNN.jpg` and `out/kinematic/NNNN.jpg` for a converted clip and write
     `out/frames.json` and `out/overlay.json`. Returns the frames block of the evaluation record."""
     try:
@@ -89,11 +113,12 @@ def render_clip(clip: Any, model_xml: Path, robot: Any, out: Path, method: str) 
         from PIL import Image
 
         from evalkit.keypoints import DEFAULT_HUMAN_KEYPOINTS
+        from evalkit.rendering import renderer as make_renderer
     except ImportError as error:
         return {"status": "not_available", "reason": f"{error.name} is not installed"}
     try:
         model = _two_robot_model(model_xml)
-        renderer = mujoco.Renderer(model, SIZE[1], SIZE[0])
+        renderer = cast(Any, make_renderer)(model, SIZE[1], SIZE[0])
     except Exception as error:  # noqa: BLE001 - no OpenGL context is a normal, reported outcome
         from evalkit.gl_backend import backend_hint
 
@@ -179,6 +204,7 @@ def render_clip(clip: Any, model_xml: Path, robot: Any, out: Path, method: str) 
         "folder": out.name,
         "panes": index_document,
         "overlay": sorted(overlay),
+        "renderer": renderer.backend_info,
     }
 
 

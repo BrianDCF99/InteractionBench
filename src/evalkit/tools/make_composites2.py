@@ -152,7 +152,10 @@ def composite(out, clip, names, cols, renders=None, strict=False):
             p = tmp / f"{n}.png"
             label_png(p, *LABELS.get(n, (n.replace("_", "  |  "), (110, 110, 110))))
             pngs.append(p)
-        cmd = [FF, "-y", "-loglevel", "error"]
+        # Python callers may provide a launcher prefix, e.g. [python, wrapper.py].
+        # Executable paths from FFMPEG retain their existing single-argument meaning.
+        prefix = list(FF) if isinstance(FF, (list, tuple)) else [FF]
+        cmd = [*prefix, "-y", "-loglevel", "error"]
         for p in paths:
             cmd += ["-i", str(p)]
         for p in pngs:

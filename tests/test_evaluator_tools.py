@@ -28,8 +28,9 @@ def test_every_tool_is_reachable_through_the_installed_dispatcher(capsys):
         assert tool(["--print-path", script]) == 0
         path = Path(capsys.readouterr().out.strip())
         assert path.is_file() and path.name == script
-        if shutil.which("bash"):
-            assert subprocess.run(["bash", "-n", str(path)]).returncode == 0
+        bash = shutil.which("bash")
+        if bash:
+            assert subprocess.run([bash, "-n", path.as_posix()]).returncode == 0
     assert tool(["no-such-tool"]) == 2
     assert tool(["--print-path", "nope.sh"]) == 2
 

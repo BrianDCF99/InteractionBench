@@ -37,7 +37,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
-from ..files import json_text
+from ..files import json_text, read_bytes, shared_read
 from ..locks import file_lock
 from .config import NAME as _NAME
 from .errors import EvaluationError
@@ -140,6 +140,7 @@ def runtime_identity() -> dict[str, Any]:
         "distributions": {name: distribution_version(name) for name in RUNTIME_DISTRIBUTIONS},
         "capabilities": {name: capability(mods) for name, mods in CAPABILITY_IMPORTS.items()},
         "offscreen_gl": os.environ.get("MUJOCO_GL") or None,
+        "replay_renderer": os.environ.get("IB_REPLAY_RENDERER", "auto"),
     }
 
 
@@ -162,7 +163,7 @@ def inspect_record(folder: Path) -> tuple[dict[str, Any] | None, list[str]]:
     if folder.is_symlink() or path.is_symlink():
         return None, ["the result folder or its record is a link"]
     try:
-        record = json.loads(path.read_text(encoding="utf-8"))
+        record = json.loads(read_bytes(path).decode("utf-8"))
     except FileNotFoundError:
         return None, [f"the result has no {RECORD_FILE}"]
     except (OSError, ValueError) as error:
@@ -488,7 +489,7 @@ def _signature(folder: Path, record: Mapping[str, Any]) -> tuple[Any, ...]:
 
 def file_digest(path: Path) -> str:
     digest = hashlib.sha256()
-    with path.open("rb") as stream:
+    with shared_read(path) as stream:
         for block in iter(lambda: stream.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()

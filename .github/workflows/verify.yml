@@ -53,7 +53,7 @@ jobs:
           # System32/bash.exe is a WSL launcher without a distribution on hosted
           # Windows. The legacy shell tools need the Git Bash installed here.
           if [ "$RUNNER_OS" = "Windows" ]; then
-            echo "C:/Program Files/Git/bin" >> "$GITHUB_PATH"
+            cygpath -w "$(dirname "$BASH")" >> "$GITHUB_PATH"
           fi
           core=$(find dist -name 'interactionbench-0*.whl' -print -quit)
           python -m pip install "${core}[simulation,live,visuals,evaluation,evaluation-web,evaluation-video,test]"

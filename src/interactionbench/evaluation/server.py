@@ -65,6 +65,7 @@ from typing import Any, TypeVar, cast
 from urllib.parse import unquote, urlsplit
 
 from ..api import InteractionBenchError
+from ..files import read_bytes
 from . import artifacts
 from .catalog import Catalog, Entry
 from .config import NAME, EvaluationConfig, load_evaluation_config
@@ -404,7 +405,7 @@ class ResultsApp:
         path = artifacts.contained_file(folder, name)
         if path is None:
             raise HTTPError(404, "the file is missing")
-        data = path.read_bytes()
+        data = read_bytes(path)
         expected = (outputs.get(name) or {}).get("sha256")
         if hashlib.sha256(data).hexdigest() != expected:
             raise HTTPError(409, "the file changed after the evaluation; re-evaluate the run")
@@ -424,14 +425,14 @@ class ResultsApp:
         except InteractionBenchError as error:
             raise HTTPError(409, f"no saved replay: {_safe_message(error)}") from error
         if asset is None:
-            return _file_response("replay.json", path.read_bytes())
+            return _file_response("replay.json", read_bytes(path))
         parts = asset.split("/")
         if not artifacts.safe_relative(asset) or len(parts) > 4:
             raise HTTPError(404, "no such asset")
         found = artifacts.contained_file(path.parent / "replay.assets", asset)
         if found is None:
             raise HTTPError(404, "no such asset")
-        return _file_response(found.name, found.read_bytes())
+        return _file_response(found.name, read_bytes(found))
 
     def sets(self) -> list[dict[str, Any]]:
         from .webui import evaluation_sets
@@ -546,7 +547,7 @@ class ResultsApp:
         path = artifacts.contained_file(item.folder, name)
         if path is None:
             raise HTTPError(404, "the file is missing")
-        data = path.read_bytes()
+        data = read_bytes(path)
         if hashlib.sha256(data).hexdigest() != entry.get("sha256"):
             raise HTTPError(409, "the file changed after the evaluation; re-evaluate the run")
         return data

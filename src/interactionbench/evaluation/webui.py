@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..files import read_bytes
 from . import artifacts
 from .catalog import Catalog, Entry, evaluation_key
 from .curves import merge as merge_curves
@@ -259,7 +260,7 @@ def item_problem(item: Item) -> str | None:
             if problem is not None:
                 return problem
         if (item.folder / "gap_curves.json").is_file():
-            curves = json.loads((item.folder / "gap_curves.json").read_text(encoding="utf-8"))
+            curves = json.loads(read_bytes(item.folder / "gap_curves.json").decode("utf-8"))
             problem = curves_problem(curves)
             if problem is not None:
                 return problem
@@ -408,7 +409,7 @@ def _column_names(items: list[Item], columns: dict[str, str]) -> dict[str, str]:
 
 
 def _report(item: Item) -> list[dict[str, Any]]:
-    records = json.loads((item.folder / "report.json").read_text(encoding="utf-8"))
+    records = json.loads(read_bytes(item.folder / "report.json").decode("utf-8"))
     if not isinstance(records, list):
         raise ValueError("report.json is not a list of records")
     return list(records)
@@ -447,7 +448,7 @@ def _own_curves(item: Item, column: str) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
-        loaded = json.loads(path.read_text(encoding="utf-8"))
+        loaded = json.loads(read_bytes(path).decode("utf-8"))
     except (OSError, ValueError):
         return None
     if curves_problem(loaded) is not None or item.method not in loaded["candidates"]:
@@ -576,8 +577,8 @@ def _frames_info(item: Item) -> dict[str, Any] | None:
         return None
     folder = item.folder / "frames"
     try:
-        index = json.loads((folder / "frames.json").read_text(encoding="utf-8"))
-        overlay = json.loads((folder / "overlay.json").read_text(encoding="utf-8"))
+        index = json.loads(read_bytes(folder / "frames.json").decode("utf-8"))
+        overlay = json.loads(read_bytes(folder / "overlay.json").decode("utf-8"))
     except (OSError, ValueError):
         return None
     # The page reads each view's frame count and rate and each overlay's image size and wrists
@@ -657,7 +658,7 @@ def library_for_items(items: list[Item], library: dict[str, Any]) -> dict[str, A
             # described by the scenario the evaluation kept (inputs/scenario.yaml).
             sample = next(i for i in items if str(i.results.get("scenario")) == kind_id)
             try:
-                text = (sample.folder / "inputs" / "scenario.yaml").read_text(encoding="utf-8")
+                text = read_bytes(sample.folder / "inputs" / "scenario.yaml").decode("utf-8")
                 doc = yaml.safe_load(text)
             except (OSError, yaml.YAMLError):
                 text, doc = None, None
@@ -857,7 +858,7 @@ def build_page(
             # checked when the result was collected (`item_problem`); a file replaced since then
             # is checked again and, if it no longer reads, named instead of breaking the page
             try:
-                loaded = json.loads(path.read_text(encoding="utf-8"))
+                loaded = json.loads(read_bytes(path).decode("utf-8"))
             except (OSError, ValueError):
                 loaded = None
             why = curves_problem(loaded)
