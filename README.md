@@ -1,6 +1,6 @@
 # InteractionBench
 
-> **Work in progress — NOT READY TO MERGE INTO MAIN.** This branch contains the evaluator/results integration. Known bugs, pending upstream imports and remaining verification are listed in [Branch status](docs/evaluator/BRANCH_STATUS.md).
+> **Work in progress — NOT READY TO MERGE INTO MAIN.** This branch contains the evaluator/results integration. [Open functionality work](docs/evaluator/OPEN_WORK.md) remains unfinished; passing regression tests does not complete it. See [Branch status](docs/evaluator/BRANCH_STATUS.md) for the integration scope.
 
 InteractionBench runs multi-actor trials with pluggable controllers, retargeters and simulations.
 

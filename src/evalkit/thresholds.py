@@ -260,6 +260,7 @@ SETTABLE = frozenset(
         "floor.height_m",
         "contact.tolerance_cm",
         "f1.taus_m",
+        "large_angle.threshold_rad",
         "fall.rule_a.pelvis_z_m",
         "fall.rule_a.min_duration_s",
         "fall.rule_a.torso_force_n",
@@ -369,7 +370,12 @@ class ThresholdSettings:
         ):
             raise ValueError("invalid saved threshold settings")
         entries = document.get("entries")
-        if not isinstance(entries, dict) or set(entries) != SETTABLE:
+        # Older v1 snapshots predate the configurable large-angle threshold. It was
+        # fixed at the shipped default; keep those saved evaluations readable.
+        if not isinstance(entries, dict) or set(entries) not in (
+            SETTABLE,
+            SETTABLE - {"large_angle.threshold_rad"},
+        ):
             raise ValueError("saved threshold settings have incomplete or unknown entries")
         result = cls()
         for key, item in entries.items():

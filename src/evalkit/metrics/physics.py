@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..schema import ClipData, PinnedRootError, SourceError
-from ..thresholds import default_value
+from ..thresholds import check_value, default_value
 
 FALL_Z_M = default_value("fall.rule_c.height_error_m")  # PDF 3.4 (configs/thresholds.yaml)
 FALL_ROT_RAD = default_value("fall.rule_c.rotation_error_rad")  # PDF 3.4
@@ -105,11 +105,17 @@ def mutual_fall_check(ref: ClipData, sim: ClipData, anchor_link: str, ee_links) 
     )
 
 
-def large_angle_ratio(sim: ClipData, agent: int = 1, limits_from: str = None) -> dict:
-    """PDF 3.5: fraction of joint-frames with |theta| > 0.5 rad, floating base excluded. Physics
+def large_angle_ratio(
+    sim: ClipData,
+    agent: int = 1,
+    limits_from: str = None,
+    *,
+    threshold_rad: float = LARGE_ANGLE_RAD,
+) -> dict:
+    """PDF 3.5: fraction of joint-frames above an absolute angle, floating base excluded. Physics
     output only.
 
-    This uses a fixed 0.5 rad threshold, NOT any MJCF's joint limits; `limits_from` is recorded
+    The shipped threshold is 0.5 rad, NOT any MJCF's joint limits; `limits_from` is recorded
     only so the
     output says which limits (if any) were in play."""
     if sim.source != "physics_output":
@@ -118,28 +124,37 @@ def large_angle_ratio(sim: ClipData, agent: int = 1, limits_from: str = None) ->
             f"source={sim.source!r}: in kinematic replay poses "
             "are set directly, so a large angle has no physical consequence"
         )
+    threshold_rad = check_value("large_angle.threshold_rad", threshold_rad)
     th = sim.joint_angles(agent)
     return {
-        "large_angle_ratio": float((np.abs(th) > LARGE_ANGLE_RAD).mean()),
-        "threshold_rad": LARGE_ANGLE_RAD,
+        "large_angle_ratio": float((np.abs(th) > threshold_rad).mean()),
+        "threshold_rad": threshold_rad,
         "n_joints": int(th.shape[1]),
         "n_frames": int(th.shape[0]),
-        "mjcf_limits_used": limits_from or "none (fixed 0.5 rad threshold from the PDF)",
+        "mjcf_limits_used": limits_from
+        or (
+            "none (fixed 0.5 rad threshold from the PDF)"
+            if threshold_rad == LARGE_ANGLE_RAD
+            else (
+                f"none (configured {threshold_rad:g} rad absolute-angle threshold; not MJCF limits)"
+            )
+        ),
     }
 
 
-def large_angle_stats(theta) -> dict:
-    """PDF 3.5 on a joint-angle array (T,J) in rad: share of joint-frames with |theta| > 0.5 rad
+def large_angle_stats(theta, *, threshold_rad: float = LARGE_ANGLE_RAD) -> dict:
+    """PDF 3.5 on a joint-angle array (T,J) in rad: share above the absolute-angle threshold
     (floating base excluded by the caller).
     Source-free: it works on a kinematic replay too (there it only says how far the retargeted pose
     bends; the PDF says it matters mainly
     under physics, where motors enforce limits)."""
+    threshold_rad = check_value("large_angle.threshold_rad", threshold_rad)
     th = np.asarray(theta, dtype=np.float64)
     if th.ndim != 2:
         raise ValueError(f"theta must be (T,J), got {th.shape}")
     return {
-        "large_angle_ratio": float((np.abs(th) > LARGE_ANGLE_RAD).mean()),
-        "threshold_rad": LARGE_ANGLE_RAD,
+        "large_angle_ratio": float((np.abs(th) > threshold_rad).mean()),
+        "threshold_rad": threshold_rad,
         "n_joints": int(th.shape[1]),
         "n_frames": int(th.shape[0]),
     }

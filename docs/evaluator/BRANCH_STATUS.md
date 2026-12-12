@@ -6,6 +6,8 @@ Base: `main` at `c5a12faf6160fb44ef0d88616393bd0aacd69777`
 
 This is the evaluator/results integration review branch. It has not been merged into main or the separate YAHMP/importer work. No release or public wheel has been published. A wheel here is a local installation and verification artifact.
 
+**All-functionality acceptance remains open.** The [open work list](OPEN_WORK.md) includes unfinished metrics, controls, storage support and verification. Inherited prototypes are unfinished work, not completed features. Earlier passing test counts establish only the tested paths.
+
 ## What is implemented
 
 - `papaya830/evaluation-metrics` `v1.handoff` at `cb234b908e4677ad204c33e7db40420b3a6b2fc8`: all 186 mapped files' implemented capabilities, 19 commands, 12 tools and the original regression tests.

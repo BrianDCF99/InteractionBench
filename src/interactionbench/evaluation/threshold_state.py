@@ -21,6 +21,7 @@ KEYS = frozenset(
     }
 )
 BASES = ("guess", "reported", "observed", "calibrated")
+OPTIONAL_KEYS = frozenset({"large_angle.threshold_rad"})
 
 
 def number(value: Any) -> bool:
@@ -39,7 +40,7 @@ def problem(state: Any) -> str | None:
     if state.get("fall_rule") not in ("A", "C", "custom"):
         return "invalid selected fall rule"
     entries = state.get("entries")
-    if not isinstance(entries, dict) or set(entries) != KEYS:
+    if not isinstance(entries, dict) or not KEYS <= set(entries) <= KEYS | OPTIONAL_KEYS:
         return "incomplete or unknown threshold entries"
     for key, entry in entries.items():
         if not isinstance(entry, dict):
@@ -50,6 +51,8 @@ def problem(state: Any) -> str | None:
             valid = (
                 isinstance(value, list) and bool(value) and all(number(v) and v > 0 for v in value)
             )
+        if key == "large_angle.threshold_rad":
+            valid = value is not None and number(value) and value > 0
         if not valid:
             return f"invalid threshold value {key}"
         if entry.get("basis") not in BASES or not isinstance(entry.get("basis_source"), str):

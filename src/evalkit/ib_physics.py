@@ -581,8 +581,9 @@ def interaction_block(ref_clip, sim_clip, fall, kin_result, scn, cfg, ratio, n_t
 
 # ------------------------------------------------------------------------------------------------
 # tracking
-def tracking_block(ref_clip, sim_clip, fall, cfg) -> dict:
+def tracking_block(ref_clip, sim_clip, fall, cfg, settings: TH.ThresholdSettings = None) -> dict:
     """ref_clip / sim_clip: the observed frames."""
+    settings = settings or TH.ThresholdSettings()
     n, names = ref_clip.n_frames, list(ref_clip.link_names)
     anchor = names.index("pelvis")
     ff = fall["first_fall_frame"]
@@ -604,7 +605,9 @@ def tracking_block(ref_clip, sim_clip, fall, cfg) -> dict:
                     if k_ != "root_pinned"
                 },
                 "joint_angle_rms_rad": float(np.sqrt(np.mean((qs[:, 7:] - qr[:, 7:]) ** 2))),
-                "large_angle_ratio": P.large_angle_ratio(sc, i)["large_angle_ratio"],
+                "large_angle_ratio": P.large_angle_ratio(
+                    sc, i, threshold_rad=settings.value("large_angle.threshold_rad")
+                )["large_angle_ratio"],
             }
         return out
 
@@ -814,7 +817,7 @@ def physics_block(
         "interaction": interaction_block(
             ref_obs, sim, fall, kin_result, scn, cfg, ratio, n_total=ref_clip.n_frames
         ),
-        "tracking": tracking_block(ref_obs, sim, fall, cfg),
+        "tracking": tracking_block(ref_obs, sim, fall, cfg, settings),
         "contact_force": contact_block(out, fall),
         "not_available": {
             k: {"status": "not_available", "reason": v} for k, v in NOT_AVAILABLE.items()

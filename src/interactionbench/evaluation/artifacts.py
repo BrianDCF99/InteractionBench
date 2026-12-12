@@ -51,7 +51,7 @@ STATUSES = ("completed", "unsupported", "failed", "cancelled")
 
 
 def now() -> str:
-    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    return datetime.datetime.now(datetime.UTC).isoformat(timespec="microseconds")
 
 
 # The distributions whose code an evaluation runs, or whose presence changes what it writes (the
@@ -536,7 +536,18 @@ def scan_results(
             continue
         record, problems = inspect_record(folder)
         (found if record is not None else damaged).append((folder, record, problems))
-    found.sort(key=lambda item: str((item[1] or {}).get("finished_at") or ""), reverse=True)
+
+    def completed_order(item: tuple[Path, dict[str, Any] | None, list[str]]) -> tuple[str, int]:
+        # Legacy records only kept whole seconds. Two evaluations can finish in
+        # that interval; folder hashes have no chronological meaning. Use the
+        # record's write time to resolve a timestamp tie, without reading outputs.
+        try:
+            modified = (item[0] / RECORD_FILE).lstat().st_mtime_ns
+        except OSError:
+            modified = -1
+        return str((item[1] or {}).get("finished_at") or ""), modified
+
+    found.sort(key=completed_order, reverse=True)
     return found + damaged
 
 

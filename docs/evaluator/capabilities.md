@@ -16,6 +16,10 @@ paths describe the evaluator's own repository. In InteractionBench, paths that s
 Status words: **integrated** means reachable through an installed entry point and covered by
 tests; **inherited** means the evaluator itself documents the behavior as unavailable.
 
+Unavailable and unimplemented behavior remains **open work**, including inherited behavior.
+Neither a passing regression that asserts a disabled control nor a note about a prototype
+completes that feature. See the [open functionality list](OPEN_WORK.md).
+
 ## Entry points
 
 | Entry point | What it is |
@@ -182,10 +186,11 @@ implemented definitions with guessed values are told apart from controls that do
 
 ## Not verified here
 
-Real licensed motion data, the G1 meshes, and browsers with GPUs were not used in this
-repository's tests: the browser tests run Chrome headless with SwiftShader on synthetic runs,
-and the Godot tests use the pinned 4.4.1 build. Manual tests with real data and interactive
-input on each platform are still required before a release.
+Ordinary hosted browser tests run Chrome headless with SwiftShader on synthetic runs; the
+Godot tests use the pinned 4.4.1 build. Asset-gated tests and separate private QA runs also
+exercise real motions, G1 meshes, Blender, controllers and scenes. Manual interactive checks
+have covered macOS, but not Linux or Windows. Automated CI does not substitute for those
+remaining platform checks or validate scientific definitions.
 
 ## Imported handoff additions
 
@@ -195,8 +200,8 @@ Rules Apply recomputes the chosen fall rule and exports each run's scored defini
 runs are discovered automatically; Library keeps actual set clips. Mixed-rate panes use common
 time, retain native samples and stop measurements at their own last sample.
 
-The upstream `large_angle.threshold_rad` configuration description advertises a configurable
-value, but its implementation uses the fixed 0.5-rad metric and rejects that key in user threshold
-files. That inherited limitation remains; the imported implementation does not claim that
-setting is functional. Scientific definitions remain provisional as described in the upstream
-handoff and metric documents.
+`large_angle.threshold_rad` now accepts a configured positive finite angle and reaches the
+measured physics ratio, saved settings, Apply and exports; the shipped default remains 0.5 rad.
+Older snapshots without the new optional entry remain readable. The regression is
+`tests/test_large_angle_configuration.py`. Scientific definitions remain provisional as
+described in the upstream handoff and metric documents, and the open work above remains open.

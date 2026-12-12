@@ -385,7 +385,7 @@ metrics:
   large_angle_ratio:
     origin: adapted
     sources: [{paper: BeyondMimic, ref: Table 2}]
-    deviation: "fixed 0.5 rad threshold from the PDF, not any MJCF's joint limits; floating base excluded; refuses reference data"
+    deviation: "shipped 0.5 rad threshold from the PDF, configurable as large_angle.threshold_rad and recorded with the result; not any MJCF's joint limits; floating base excluded; refuses reference data"
     verified_against_paper: false
     needs: [physics_output_clip]
     stage: physics
