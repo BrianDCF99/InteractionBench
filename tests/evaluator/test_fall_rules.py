@@ -468,6 +468,7 @@ FALL_RELATIVE = (
     "/interaction/window_frames_before_first_fall",
     "/interaction/hand_gap_cm/mark",
     "/interaction/hand_gap_cm/measured_after_a_fall",
+    "/interaction/success/mark",
     "/interaction/hand_gap_cm/physics_window_mean_before_fall",
     "/interaction/hand_gap_cm/physics_window_mean_after_fall",
     "/tracking/all_frames_after_a_fall",
@@ -528,6 +529,15 @@ def test_a_fall_rule_moves_only_what_depends_on_the_fall(tmp_path):
         assert outside == [], (
             f"a fall rule changed a number that does not depend on the fall: {outside}"
         )
+        assert (
+            other["interaction"]["success"]["physics"] == base["interaction"]["success"]["physics"]
+        )
+        after = other["interaction"]["window_frames_after_first_fall"]
+        mark = other["interaction"]["success"]["mark"]
+        if after:
+            assert f"Includes {after} window frames at or after a fall" in mark
+        else:
+            assert mark is None
         for key in (
             "/tracking/all_frames",
             "/interaction/hand_gap_cm/kinematic_reference_window_mean",
