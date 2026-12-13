@@ -417,8 +417,9 @@ def test_the_results_page_drives_every_viewer_with_one_timeline(served: SimpleSe
             "'Play').click()"
         )
         browser.wait(shown.format("30") + " >= 2", 120)
-        text = browser.eval("document.body.textContent")
-        assert "stick figure from the human joints" in text and "Hand gap now" in text
+        text = browser.eval("document.body.innerText")
+        details = browser.eval("document.body.textContent")
+        assert "stick figure from the human joints" in details and "Hand gap now" in text
         human = browser.eval("document.querySelector('img.vimg').getAttribute('src')")
         # a frame URL names the evaluation it comes from, so a cached frame is never stale
         path, _, version = human.partition("?v=")
@@ -685,16 +686,17 @@ def test_runs_at_different_frame_rates_share_one_timeline_in_the_browser(served_
             )
             browser.wait(at, 60)
             browser.wait(
-                f"document.body.innerText.includes('frame {k} ({k / rate['b']:.2f} s) · the viewer"
-                f" shows frame {k}')",
+                f"document.body.textContent.includes('frame {k} ({k / rate['b']:.2f} s)"
+                f" · the viewer shows frame {k}')",
                 60,
             )
             text = browser.eval("document.body.innerText")
-            assert f"16 frames at 15.00 fps · frame {k} ({k / rate['b']:.2f} s)" in text
-            assert f"31 frames at 30.00 fps · frame {f} ({f / rate['a']:.2f} s)" in text
+            details = browser.eval("ui.v3.map(x=>x.cap.textContent).join(' ')")
+            assert f"16 frames at 15.00 fps · frame {k} ({k / rate['b']:.2f} s)" in details
+            assert f"31 frames at 30.00 fps · frame {f} ({f / rate['a']:.2f} s)" in details
             assert f"Hand gap now: {fmt(values['b'][k])} cm" in text
             assert f"Hand gap now: {fmt(values['a'][f])} cm" in text
-            assert "run ended" not in text
+            assert "run ended" not in text.lower()
             human = browser.eval("document.querySelector('img.vimg').getAttribute('src')")
             human_fps = browser.eval("DEMO.frames[vw().tiles[0].clip].human.fps")
             mine = math.floor(f / rate["a"] * human_fps + 0.5)
@@ -711,7 +713,7 @@ def test_runs_at_different_frame_rates_share_one_timeline_in_the_browser(served_
             f" && at({json.dumps(replay['b'])}) === 15; }})()",
             60,
         )
-        assert "run ended" not in browser.eval("document.body.innerText")
+        assert "run ended" not in browser.eval("document.body.innerText").lower()
         exceptions = [line for line in browser.console() if line.startswith("exception")]
         assert exceptions == [], exceptions
     finally:
@@ -889,11 +891,11 @@ def test_a_shorter_3d_pane_holds_its_last_frame_past_its_end_in_the_browser(serv
                 f" && at({json.dumps(replay['b'])}) === 15; }})()",
                 60,
             )
-            browser.wait(f"document.body.innerText.includes('the viewer shows frame {f}')", 60)
+            browser.wait(f"ui.v3.some(x=>x.tl.method==='a'&&x.reported==={f})", 60)
             text = browser.eval("document.body.innerText")
             panes = browser.eval(
                 "Object.fromEntries(ui.v3.map((x) => [x.tl.method,"
-                " [x.cap.innerText, x.gap.innerText]]))"
+                " [x.cap.textContent, x.gap.innerText]]))"
             )
             assert set(panes) == {"a", "b"}
             assert f"91 frames at {fa:.2f} fps · frame {f} ({f / fa:.2f} s)" in panes["a"][0]
@@ -904,7 +906,7 @@ def test_a_shorter_3d_pane_holds_its_last_frame_past_its_end_in_the_browser(serv
                     in (panes["b"][0])
                 )
                 assert panes["b"][1].startswith(f"Hand gap now: {fmt(vb[15])} cm"), panes["b"]
-                assert "run ended" not in text
+                assert "run ended" not in text.lower()
                 assert f"Hand gap now (Viewer 3: its frame 15, 1.00 s): {fmt(vb[15])} cm" in text
             else:
                 assert (
