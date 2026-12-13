@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import time
 import urllib.request
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
@@ -43,12 +44,19 @@ class Browser:
         self.port = port
         targets = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/json").read())
         page = next(t for t in targets if t["type"] == "page")
-        self.socket = connect(page["webSocketDebuggerUrl"], max_size=None, open_timeout=10)
-        self.ids = itertools.count(1)
-        self.events: list[dict[str, Any]] = []
-        for domain in ("Runtime", "Page", "Log"):
-            self.call(f"{domain}.enable")
-        self.call("Page.setLifecycleEventsEnabled", enabled=True)
+        self._connection_context = ExitStack()
+        try:
+            self.socket = self._connection_context.enter_context(
+                connect(page["webSocketDebuggerUrl"], max_size=None, open_timeout=10)
+            )
+            self.ids = itertools.count(1)
+            self.events: list[dict[str, Any]] = []
+            for domain in ("Runtime", "Page", "Log"):
+                self.call(f"{domain}.enable")
+            self.call("Page.setLifecycleEventsEnabled", enabled=True)
+        except BaseException:
+            self.close()
+            raise
 
     def call(self, method: str, **params: Any) -> dict[str, Any]:
         event_start = len(self.events)
@@ -125,7 +133,7 @@ class Browser:
         not answer is terminated, and killed after 10 s."""
         closing = False
         try:
-            self.socket.close()
+            self._connection_context.close()
             closing = self._close_browser()
         finally:
             try:

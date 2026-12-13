@@ -2,6 +2,8 @@
 
 **This integration is not feature complete. Passing regression suites does not complete the items below.**
 
+Use [the active implementation checklist](IMPLEMENTATION_CHECKLIST.md) for current completion states and verification. The table below preserves the original functionality-audit scope.
+
 These items remain open whether they originated in InteractionBench, the evaluator, or the integration. Describing an unavailable feature, retaining a placeholder, or testing that a button is disabled does not implement that feature. The capability map records existing behavior; this list records unfinished work.
 
 | ID | Unfinished behavior | Required before closing |
