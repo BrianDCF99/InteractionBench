@@ -325,9 +325,11 @@ def test_block_fall_time_marks_and_values(setup):
         it["hand_gap_cm"]["measured_after_a_fall"]
         and "AFTER A FALL: 8 of 9" in it["hand_gap_cm"]["mark"]
     )
-    assert it["success"]["physics"]["status"] == "not_available" and it["success"][
+    assert it["success"]["physics"]["status"] == "available" and it["success"][
         "kinematic_reference"
     ] == {"distance_std": True}
+    assert it["success"]["physics"]["results"]["distance_std"]["success"] is False
+    assert it["success"]["physics"]["results"]["distance_std"]["n_window_frames"] == 9
     tr = b["tracking"]
     assert (
         tr["frames_before_first_fall"] == 3

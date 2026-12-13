@@ -195,7 +195,11 @@ function physicsCard(tl) {
     cf.count_resolution ? helpNote("Contact observation", "Contact observation " + cf.observation + ": " + cf.count_resolution) : null,
     line("Joint effort: " + effortText(cf.joint_effort)),
     sec("Not available"), ...Object.entries(b.not_available).map(([k, v]) => helpNote(k.replace(/_/g, " ") + ": not available", v.reason)),
-    helpNote("Success on the physics output: not available", b.interaction.success.physics.reason));
+    b.interaction.success.physics.status === "available"
+      ? h("div", {}, line("Success on the physics output: " + Object.entries(b.interaction.success.physics.results).filter(([,v]) => v && typeof v.success === "boolean").map(([key,v]) => key + ": " + (v.success ? "yes" : "no")).join("; ")),
+          b.interaction.success.mark ? line(b.interaction.success.mark) : null,
+          helpNote("Success measurement", "Uses the same interaction criteria and fixed height ratio as the reference, measured on observed physics positions. It is separate from the fall verdict."))
+      : helpNote("Success on the physics output: " + (b.interaction.success.physics.status === "partial" ? "unknown" : b.interaction.success.physics.status === "not_applicable" ? "not applicable" : "not available"), b.interaction.success.physics.reason));
 }
 // The Results tab: the physics runs of the shown viewers side by side, the fall time first (beside every number), then the interaction metric, tracking error and contact force.
 // A value measured at or after the first fall carries the words "after the fall".

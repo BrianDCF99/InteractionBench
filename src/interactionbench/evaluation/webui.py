@@ -237,6 +237,43 @@ def physics_problem(block: Any) -> str | None:
             return f"physics {'.'.join(path)} is not text"
     if not all(isinstance(v, dict) for v in block["not_available"].values()):
         return "physics not_available lists something that is not an object"
+    success = block["interaction"]["success"]["physics"]
+    status = success.get("status")
+    if status not in ("available", "partial", "not_available", "not_applicable"):
+        return "physics success has an unknown status"
+    if not isinstance(success.get("reason"), str):
+        return "physics success reason is not text"
+    if status in ("available", "partial"):
+        if not isinstance(success.get("results"), dict):
+            return "physics success results are not an object"
+        if status == "available" and not any(
+            isinstance(value, dict) and type(value.get("success")) is bool
+            for value in success["results"].values()
+        ):
+            return "physics success has no available verdict"
+        if not _positive(success.get("height_ratio_robot_over_human")):
+            return "physics success has no valid fixed reference ratio"
+        fields = ("window_frames", "window_frames_observed", "window_frames_not_observed")
+        if any(type(success.get(key)) is not int or success[key] < 0 for key in fields):
+            return "physics success window counts are malformed"
+        if (
+            success["window_frames"]
+            != success["window_frames_observed"] + success["window_frames_not_observed"]
+        ):
+            return "physics success window counts disagree"
+        for key, value in success["results"].items():
+            if key == "note" and isinstance(value, str):
+                continue
+            if not isinstance(value, dict):
+                return "physics success contains a malformed result"
+            verdict = value.get("success")
+            if (status == "available" and type(verdict) is not bool) or (
+                status == "partial" and verdict is not None
+            ):
+                return "physics success verdict disagrees with its coverage"
+            for count in ("n_window_frames", "n_frames_under_threshold", "required_window_frames"):
+                if count in value and (type(value[count]) is not int or value[count] < 0):
+                    return "physics success contains malformed frame counts"
     return None
 
 

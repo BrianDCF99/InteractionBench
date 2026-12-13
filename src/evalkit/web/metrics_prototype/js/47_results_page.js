@@ -62,6 +62,10 @@ function physicsRows(x) {
   const nAfter = orNull(tr.frames_after_first_fall), afterAll = nAfter ? "includes " + nAfter + " frames at or after the first fall" : "";
   const bff = tr.before_first_fall, effort = je.status === "available";
   const effortWhy = effort ? "" : "not available: " + (je.reason || "the outcome holds no effort measurement");
+  const success = it.success.physics;
+  const successRows = success.status === "available" ? Object.entries(success.results).filter(([,v]) => v && typeof v.success === "boolean").map(([key, v]) =>
+    r("Success on the physics output (" + key + ")", "bool", Number(v.success), [v.threshold_label, it.success.mark, "fixed reference height ratio " + success.height_ratio_robot_over_human].filter(Boolean).join("; ")))
+    : [r("Success on the physics output", "bool", null, (success.status === "partial" ? "unknown: " : success.status === "not_applicable" ? "not applicable: " : "not available: ") + success.reason)];
   return [
     r("Frames with physics data", "frames", orNull(b.source.frames_observed) === null ? b.source.kept_frames : b.source.frames_observed, cov.note || "every frame of the clip"),
     r("First fall (either robot)", "s", f.first_fall_time_s, f.first_fall_time_s === null ? "no fall by the rule in force" : "frame " + f.first_fall_frame + "; rule: " + f.robot1.rule, th(...fallKeysFor(b))),
@@ -80,7 +84,7 @@ function physicsRows(x) {
       r("Joint effort clamped share, robot " + (i + 1), "fraction", effort ? je.clamped_fraction[i] : null, effortWhy),
       r("Peak measured joint effort, robot " + (i + 1), "N m", effort ? je.peak_measured_nm[i] : null, effortWhy)]),
     r("Ticks with robot-robot contact", "ticks", cf.robot_robot.ticks_with_contact, "counted from the contact rows, independent of the net force; " + (cf.count_resolution || "")),
-    r("Success on the physics output", "", null, "not available: " + it.success.physics.reason)];
+    ...successRows];
 }
 
 // one chart per ticked metric: a bar per robot viewer (in the viewer's colour), scaled from zero to the larger of the bars and your line

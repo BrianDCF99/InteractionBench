@@ -58,6 +58,7 @@ from .keypoints import AWD_ROLES, hand_point, human_keypoints, robot_keypoints
 from .metrics import physics as P
 from .metrics.interaction import awd
 from .scenarios.scenario import min_distance, pair_distance_series
+from .scenarios.windows import window_share
 from .schema import ClipData
 
 # the shipped defaults live in configs/thresholds.yaml (evalkit.thresholds); the rule in force
@@ -499,6 +500,92 @@ def _mean(x):
     return float(np.mean(x)) if len(x) else None
 
 
+def physics_success(sim_clip, scn, cfg, ratio, mask, unobserved=0) -> dict:
+    """The same interaction criteria as the reference, on observed physics keypoints.
+
+    Normalization is fixed by the reference, never estimated from the simulated pose.
+    A partial human window has an unknown full-window verdict; observed counts remain
+    available separately. Missing frames are neither synthesized nor removed from the total.
+    """
+    from .runner import _success_variants
+
+    if (
+        isinstance(ratio, bool)
+        or not isinstance(ratio, (int, float))
+        or not math.isfinite(ratio)
+        or ratio <= 0
+    ):
+        raise ValueError("physics success needs the positive fixed reference height ratio")
+    observed = int(mask.sum())
+    common = {
+        "height_ratio_robot_over_human": float(ratio),
+        "normalization_source": "the fixed ratio used by the kinematic reference",
+        "window_frames": observed + unobserved,
+        "window_frames_observed": observed,
+        "window_frames_not_observed": unobserved,
+        "criterion": dict(scn.success),
+    }
+    if scn.success["type"] == "none":
+        return {
+            **common,
+            "status": "not_applicable",
+            "reason": "the scenario has no success task",
+            "results": {},
+        }
+    if not observed:
+        return {
+            **common,
+            "status": "partial" if unobserved else "not_available",
+            "reason": "no human window frame has an observed physics sample"
+            if unobserved
+            else "the human interaction window is empty",
+            "results": {},
+        }
+    keypoints = [
+        robot_keypoints(pos, sim_clip.link_names, cfg.keypoints, cfg.hand_offset_m)
+        for pos in (sim_clip.pos_r1, sim_clip.pos_r2)
+    ]
+    box = (scn.torso_depth_m, scn.torso_margin_m)
+    series = pair_distance_series(scn.contact_pairs, *keypoints, *box, depth_scale=ratio)
+    variants = _success_variants(scn, series, mask, *keypoints, scn.contact_pairs, box, ratio)
+    # Measurements must not change when the same scenario is copied to Apply's input file.
+    # Default/user provenance belongs to the report's threshold metadata and saved inputs;
+    # this label states the numeric criterion without deriving identity from a temporary path.
+    for value in variants.values():
+        if isinstance(value, dict) and "threshold_label" in value:
+            value["threshold_label"] = f"distance < {scn.success['dist_m']:g} m"
+            if scn.success["type"] == "distance_share":
+                value["threshold_label"] += (
+                    f" on at least {scn.success['share_of_window'] * 100:g}% of human window frames"
+                )
+    if not unobserved:
+        return {**common, "status": "available", "reason": "", "results": variants}
+    reason = (
+        f"{unobserved} human window frames were not observed; the full-window verdict is unknown"
+    )
+    unknown = {}
+    for key, value in variants.items():
+        if not isinstance(value, dict) or "success" not in value:
+            continue
+        unknown[key] = {"success": None, "reason": reason, "n_window_frames": observed + unobserved}
+        if "n_frames_under_threshold" in value:
+            unknown[key]["n_frames_under_threshold"] = value["n_frames_under_threshold"]
+        if scn.success["type"] == "distance_share":
+            unknown[key].update(
+                share_of_window=scn.success["share_of_window"],
+                required_window_frames=math.ceil(
+                    window_share(scn.success["share_of_window"]) * (observed + unobserved)
+                ),
+            )
+    return {
+        **common,
+        "status": "partial",
+        "reason": reason,
+        "results": unknown,
+        "observed_results": variants,
+    }
+
+
 def interaction_block(ref_clip, sim_clip, fall, kin_result, scn, cfg, ratio, n_total=None) -> dict:
     """ref_clip / sim_clip: the observed frames; n_total: the frames of the whole clip (the
     scenario windows are over the whole clip)."""
@@ -563,14 +650,13 @@ def interaction_block(ref_clip, sim_clip, fall, kin_result, scn, cfg, ratio, n_t
         },
         "success": {
             "kinematic_reference": ok(kin_result),
-            "physics": {
-                "status": "not_available",
-                "reason": "the success detectors run through run_clip, which estimates the "
-                "robot's height from head and feet; "
-                "that is undefined once a robot lies on the floor (the height "
-                "would be zero or negative)",
-            },
-            "mark": None,
+            "physics": physics_success(sim_clip, scn, cfg, ratio, mask, not_obs),
+            "mark": (
+                f"Includes {int(w_after.sum())} window frames at or after a fall; "
+                "the distance criteria do not exclude fallen poses"
+                if w_after.any()
+                else None
+            ),
         },
         "series_cm": {
             "kinematic_reference": [round(float(x), 3) for x in g_ref],
@@ -974,11 +1060,21 @@ def _physics_one(r, b) -> str:
     ]
     if g.get("not_observed_mark"):
         out.append(f"     {g['not_observed_mark']}")
-    out.append(
-        "  success: kinematic reference "
-        f"{it['success']['kinematic_reference']} | physics output: not "
-        f"available: {it['success']['physics']['reason']}"
-    )
+    task = it["success"]["physics"]
+    if task["status"] == "available":
+        verdicts = ", ".join(
+            f"{key}={value['success']}"
+            for key, value in task["results"].items()
+            if isinstance(value, dict) and "success" in value
+        )
+        out.append(
+            f"  success: kinematic reference {it['success']['kinematic_reference']} "
+            f"| physics output: {verdicts}"
+        )
+    else:
+        out.append(f"  success on physics output: {task['status']}: {task['reason']}")
+    if it["success"].get("mark"):
+        out.append("  " + it["success"]["mark"])
     out += [
         "",
         "TRACKING ERROR (simulated robots against the kinematic reference, observed frames)",

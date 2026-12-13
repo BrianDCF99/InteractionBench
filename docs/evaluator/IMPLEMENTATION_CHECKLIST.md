@@ -3,7 +3,7 @@
 **NOT READY TO MERGE.** Checked means implemented and verified, not merely described.
 Progress: **1 of 30 groups verified**. The prior UI pass is verified separately.
 
-Current task: **RULE-01**. Resume from the first unfinished step in its evidence entry.
+Current task: **SCORE-01 (dependency of RULE-01)**. Resume from the first unfinished step in its evidence entry.
 
 ## Work to complete
 
@@ -21,10 +21,13 @@ Current task: **RULE-01**. Resume from the first unfinished step in its evidence
   - Finish when: Establish the complete comparison contract and implement and verify the missing components.
 - [ ] **SCORE-01**: Compute interaction success for physics runs, including falls.
   - Finish when: Use a justified reference/normalization contract for physics outputs and test standing, fallen and partial runs without inventing post-coverage data.
+  - [ ] SCORE-01.a: Compute existing success criteria from observed physics positions with fixed reference normalization.
+  - [ ] SCORE-01.b: Preserve unknown verdicts and full denominators for incomplete windows.
+  - [ ] SCORE-01.c: Verify reports, page readouts, downloaded exports, actual runs and installed artifacts.
 - [ ] **RULE-01**: Save and score the share-of-window rule.
   - Finish when: Add a validated backend rule, connect Apply, reports, flags and every export, and test the window denominator and boundary cases.
   - [x] RULE-01.a: Validate and compute the share rule with independent boundary tests.
-  - [ ] RULE-01.b: Connect Rules save/import, Apply, reports, curves/flags and settings exports.
+  - [x] RULE-01.b: Connect Rules save/import, Apply, reports, curves/flags and settings exports.
   - [ ] RULE-01.c: Verify actual browser controls and downloaded files; account for physics-success dependency SCORE-01.
   - [ ] RULE-01.d: Reconcile share passing-target evaluation from stored curves in Python and the browser; missing curves must stay explicitly unavailable.
 - [ ] **RULE-02**: Execute supported user-defined metrics safely.
@@ -64,7 +67,7 @@ Current task: **RULE-01**. Resume from the first unfinished step in its evidence
   - State: OPEN_NOT_IMPLEMENTED
 - [x] **MAINT-01**: Fix deprecated browser-test connection management.
   - Finish when: Use the supported connection context; verify real Chrome startup, evaluation, close and initialization-failure cleanup, with deprecation warnings treated as errors and no warning suppression.
-  - Verified: Context-managed CDP socket and setup-failure cleanup; tests/test_browser_navigation.py plus43 actual Chrome/Godot checks passed with deprecation warnings as errors; Ruff/format checked. Red/green logs kept outside GitHub.
+  - Verified: Context-managed CDP socket and setup-failure cleanup; tests/test_browser_navigation.py plus43 actual Chrome/Godot checks passed with deprecation warnings as errors; Ruff/format checked. Red/green logs kept outside GitHub. Full frozen source suite now1768passed with zero warnings.
 - [ ] **UPSTREAM-01**: Connect the separately installed evaluator plugin.
   - Finish when: Discover the evaluator entry point and implement all seven methods through the saved-run workflow. Preserve every imported capability, CLI and tool; resolve the shared evalkit namespace without overwriting files.
 - [ ] **UPSTREAM-02**: Adopt compatible versioned report formats.

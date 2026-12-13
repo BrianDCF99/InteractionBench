@@ -57,6 +57,27 @@ def blocks(tmp_path_factory):
     }
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("results", []),
+        ("results", {}),
+        ("results", {"distance_std": {"success": "true"}}),
+        ("height_ratio_robot_over_human", 0),
+        ("window_frames", -1),
+    ],
+)
+def test_saved_physics_success_is_validated_before_the_page_reads_it(blocks, field, value):
+    from copy import deepcopy
+
+    from interactionbench.evaluation.webui import physics_problem
+
+    block = deepcopy(blocks["pd"])
+    assert physics_problem(block) is None
+    block["interaction"]["success"]["physics"][field] = value
+    assert "success" in physics_problem(block)
+
+
 def demo(blocks, defaults):
     cfg = yaml.safe_load(BD.MANIFEST.read_text(encoding="utf-8"))
     names = {
