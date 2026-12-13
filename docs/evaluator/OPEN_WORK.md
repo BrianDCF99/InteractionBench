@@ -6,6 +6,13 @@ Use [the active implementation checklist](IMPLEMENTATION_CHECKLIST.md) for curre
 
 These items remain open whether they originated in InteractionBench, the evaluator, or the integration. Describing an unavailable feature, retaining a placeholder, or testing that a button is disabled does not implement that feature. The capability map records existing behavior; this list records unfinished work.
 
+## Verified since this audit
+
+- **MAINT-01:** browser test connections use supported context management, including setup-failure cleanup. Real Chrome/Godot and full-suite checks passed without suppressing warnings.
+- **SCORE-01:** configured interaction criteria now run on observed physics positions with fixed reference normalization. Fallen poses work; incomplete windows keep unknown full verdicts. Checkpoint `86fcb79` passed 1,956 checkout and 1,778 installed-source tests, all 21 hosted CI jobs, four fresh real G1 trials and 96 independent success comparisons. Scientific definition/calibration work remains open.
+
+The table below preserves the original audit scope. Use the active checklist for the current state of each item.
+
 | ID | Unfinished behavior | Required before closing |
 | --- | --- | --- |
 | METRIC-01 | Generic `evalkit report` does not dispatch physics metrics even for a `physics_output` clip. MPJPE and local position error have separate working functions and InteractionBench physics output, but their generic registry entries remain `not_implemented`. | Define reference/output pairing in the reporting interface, connect each supported physics metric, and verify report, summary, selection and export results against independent calculations. Preserve pinned-root guards. |

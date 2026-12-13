@@ -15,4 +15,4 @@ Success is separate from the fall verdict. Measurements after a fall remain incl
 
 The physics cards show the criterion results. Physics CSV exports use `1`/`0` for measured Boolean results and an empty value with a reason for unknown results. The full JSON report keeps all definitions and coverage fields. Older saved unavailable blocks remain readable; re-evaluate them to compute the new results.
 
-Implementation acceptance is tracked in [the checklist](IMPLEMENTATION_CHECKLIST.md). This does not qualify arbitrary controllers, models or motions, or calibrate scientific thresholds.
+Implementation checkpoint `86fcb79` passed the complete checkout and installed-source suites, hosted Mac/Linux/Windows checks and four fresh real G1 trials with independent metric comparisons. [The checklist](IMPLEMENTATION_CHECKLIST.md) records the evidence and remaining work. This does not qualify arbitrary controllers, models or motions, or calibrate scientific thresholds.

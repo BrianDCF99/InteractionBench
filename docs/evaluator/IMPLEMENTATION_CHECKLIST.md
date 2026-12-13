@@ -1,9 +1,9 @@
 # Integration implementation checklist
 
 **NOT READY TO MERGE.** Checked means implemented and verified, not merely described.
-Progress: **1 of 30 groups verified**. The prior UI pass is verified separately.
+Progress: **2 of 30 groups verified**. The prior UI pass is verified separately.
 
-Current task: **SCORE-01 (dependency of RULE-01)**. Resume from the first unfinished step in its evidence entry.
+Current task: **RULE-01.d**. Resume from the first unfinished step in its evidence entry.
 
 ## Work to complete
 
@@ -19,16 +19,17 @@ Current task: **SCORE-01 (dependency of RULE-01)**. Resume from the first unfini
   - Finish when: Provide object identities, observed/reference poses and the task definition, connect simulation/output support, and independently verify the score.
 - [ ] **METRIC-06**: Complete local tracking measurements.
   - Finish when: Establish the complete comparison contract and implement and verify the missing components.
-- [ ] **SCORE-01**: Compute interaction success for physics runs, including falls.
+- [x] **SCORE-01**: Compute interaction success for physics runs, including falls.
   - Finish when: Use a justified reference/normalization contract for physics outputs and test standing, fallen and partial runs without inventing post-coverage data.
-  - [ ] SCORE-01.a: Compute existing success criteria from observed physics positions with fixed reference normalization.
-  - [ ] SCORE-01.b: Preserve unknown verdicts and full denominators for incomplete windows.
-  - [ ] SCORE-01.c: Verify reports, page readouts, downloaded exports, actual runs and installed artifacts.
+  - [x] SCORE-01.a: Compute existing success criteria from observed physics positions with fixed reference normalization.
+  - [x] SCORE-01.b: Preserve unknown verdicts and full denominators for incomplete windows.
+  - [x] SCORE-01.c: Verify reports, page readouts, downloaded exports, actual runs and installed artifacts.
+  - Verified: 86fcb7917f260bb53eed79477f154539a12f61be:1956checkout +1778own-installed-sdist tests,0warnings/0skips; all21hostedCIjobs49160208808; four fresh GMR/Omni xPD/YAHMP trials and96 independent success comparisons across8profile blocks; actualChrome readouts/downloadedCSV; full/partial/empty/fallen/no-task modes checked. Configured criteria only; SCIENCE-01 remainsOPEN.
 - [ ] **RULE-01**: Save and score the share-of-window rule.
   - Finish when: Add a validated backend rule, connect Apply, reports, flags and every export, and test the window denominator and boundary cases.
   - [x] RULE-01.a: Validate and compute the share rule with independent boundary tests.
   - [x] RULE-01.b: Connect Rules save/import, Apply, reports, curves/flags and settings exports.
-  - [ ] RULE-01.c: Verify actual browser controls and downloaded files; account for physics-success dependency SCORE-01.
+  - [x] RULE-01.c: Verify actual browser controls and downloaded files; account for physics-success dependency SCORE-01.
   - [ ] RULE-01.d: Reconcile share passing-target evaluation from stored curves in Python and the browser; missing curves must stay explicitly unavailable.
 - [ ] **RULE-02**: Execute supported user-defined metrics safely.
   - Finish when: Define a safe computation/input contract, implement execution and provenance, and independently verify results. Matching an existing metric is a separate working feature.
