@@ -18,3 +18,11 @@ if (shown().length) { st.clip = shown()[0].clip_id; }
 window.addEventListener("hashchange", () => { if (st.vw) st.vw.play = false; render(); });
 if (DATA) render();
 if (SERVED && !DEMO_MENUS && !RESULTS_PAGE) refreshLibrary();   // the demo keeps the menu of build time; the results page loads your types
+
+// Move keyboard users into the current panel without changing the app's hash route.
+const skipContent = document.getElementById("skip-content");
+if (skipContent) skipContent.addEventListener("click", (event) => {
+  event.preventDefault();
+  const panel = document.getElementById("root");
+  panel.focus(); panel.scrollIntoView({ block: "start" });
+});

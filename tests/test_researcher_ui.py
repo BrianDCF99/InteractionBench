@@ -110,6 +110,9 @@ def test_run_details_downloads_and_contextual_navigation_remain_reachable(client
         assert (
             browser.eval("document.querySelector('#workspace-nav a').getAttribute('href')") == "/"
         )
+        browser.eval("document.querySelector('a.skip').click()")
+        assert browser.eval("location.hash") == "#viewer"
+        assert browser.eval("document.activeElement.id") == "root"
         browser.eval("st.type='handshake';location.hash='#rules'")
         browser.wait(
             "location.hash === '#rules' && !!document.querySelector('[aria-label=\"About Rules\"]')"
