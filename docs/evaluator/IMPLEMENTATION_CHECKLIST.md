@@ -23,9 +23,10 @@ Current task: **RULE-01**. Resume from the first unfinished step in its evidence
   - Finish when: Use a justified reference/normalization contract for physics outputs and test standing, fallen and partial runs without inventing post-coverage data.
 - [ ] **RULE-01**: Save and score the share-of-window rule.
   - Finish when: Add a validated backend rule, connect Apply, reports, flags and every export, and test the window denominator and boundary cases.
-  - [ ] RULE-01.a: Validate and compute the share rule with independent boundary tests.
+  - [x] RULE-01.a: Validate and compute the share rule with independent boundary tests.
   - [ ] RULE-01.b: Connect Rules save/import, Apply, reports, curves/flags and settings exports.
   - [ ] RULE-01.c: Verify actual browser controls and downloaded files; account for physics-success dependency SCORE-01.
+  - [ ] RULE-01.d: Reconcile share passing-target evaluation from stored curves in Python and the browser; missing curves must stay explicitly unavailable.
 - [ ] **RULE-02**: Execute supported user-defined metrics safely.
   - Finish when: Define a safe computation/input contract, implement execution and provenance, and independently verify results. Matching an existing metric is a separate working feature.
 - [ ] **RULE-03**: Complete the unfinished scenario-definition controls.
@@ -51,15 +52,15 @@ Current task: **RULE-01**. Resume from the first unfinished step in its evidence
 - [ ] **PLATFORM-01**: Complete manual Linux and Windows acceptance.
   - Finish when: Exercise native live-to-replay and browser interactions/downloads on those platforms. Hosted automated CI is separate evidence.
 - [ ] **NATIVE-01**: Find and fix the intermittent native-scene failure.
-  - Finish when: Capture rootcause under reproducingconditions;fixwithregression andunchangedassertions/timers;do notcloseonretries.
+  - Finish when: Reproduce the failure, capture its cause, fix it with a regression and verify unchanged assertions and timeouts. A passing retry does not close it.
 - [ ] **INSTALL-01**: Verify clean optional solver installations.
-  - Finish when: Verify clean supported solver installations independently;do notcalltheborrowedQAenvclean.
+  - Finish when: Verify clean supported solver installations independently. Borrowing existing QA dependencies does not establish a clean installation.
   - State: OPEN_UNVERIFIED
 - [ ] **DEFERRED-OMOMO**: Single-actor OMOMO replay: keep separately deferred.
-  - Finish when: Separateauthorizedimplementationandend-to-endqualification.
+  - Finish when: Obtain separate scope approval, then implement and verify the single-actor workflow from trial to browser replay.
   - State: DEFERRED_NOT_IMPLEMENTED
 - [ ] **RENDER-01**: Complete CPU rendering parity with OpenGL.
-  - Finish when: Implementandvisuallyverifyfeatureparityifrequired;flatRGBgeometrypassdoesnotcloseit.
+  - Finish when: Implement and visually verify textures, transparency, reflections and cast shadows on CPU if parity is required. Geometry-only validation does not close it.
   - State: OPEN_NOT_IMPLEMENTED
 - [x] **MAINT-01**: Fix deprecated browser-test connection management.
   - Finish when: Use the supported connection context; verify real Chrome startup, evaluation, close and initialization-failure cleanup, with deprecation warnings treated as errors and no warning suppression.

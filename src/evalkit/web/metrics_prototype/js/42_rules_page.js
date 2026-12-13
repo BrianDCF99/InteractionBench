@@ -15,7 +15,7 @@ const deep = (x) => JSON.parse(JSON.stringify(x));
 function rl() {
   const ty = typeById(st.type), use = ty && ty.doc ? ty : DATA.library.types.find((x) => x.doc);
   if (!st.rl || st.rl.type !== use.id) {
-    st.rl = { type: use.id, step: 1, source: "", clip: "", base: deep(use.doc), doc: deep(use.doc), how: "share", share: 80, own: [], msg: "", f: { metric: "", must_be: "at_most", value: "" }, ticked: defaultTicked(use) };
+    st.rl = { type: use.id, step: 1, source: "", clip: "", base: deep(use.doc), doc: deep(use.doc), how: use.doc.success.type === "distance_share" ? "share" : "any", share: 100 * (use.doc.success.share_of_window || 0.8), own: [], msg: "", f: { metric: "", must_be: "at_most", value: "" }, ticked: defaultTicked(use) };
   }
   return st.rl;
 }
@@ -173,17 +173,17 @@ function stepHolds(ty, r, t, live) {
   if (noContact(r)) return notApplicable(3, "How long it holds");
   const d = r.doc, s = d.success, fps = (t && t.header.fps) || CONFIG.fps, W = t ? t.header.windows.reduce((a, w) => a + w.frames, 0) : 0;
   if (s.type === "none") return card(3, "How long it holds", "This type has no success task, and this page cannot add one yet.");
-  // the scenario format keeps one success rule: a distance held for a number of frames in a row. Editing turns the type's rule into that one.
-  const edit = (patch) => { const keep = { dist_m: s.dist_m, min_frames: s.min_frames }; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, { type: "distance_duration", pairs: "any", agents: "any", ...keep, ...patch }); markUser(d, Object.keys(s).filter((k) => k !== "type").map((k) => "success." + k), ["success.max_std_m", "success.wrists", "success.std_of"]); };
+  r.how = s.type === "distance_share" ? "share" : "any";
+  const edit = (patch) => { const share = r.how === "share", keep = { dist_m: s.dist_m, pairs: s.pairs || (s.wrists === "both" ? "all" : "any"), agents: s.agents === "both" ? "all" : s.agents || "any", ...(share ? { share_of_window: s.share_of_window === undefined ? r.share / 100 : s.share_of_window } : { min_frames: s.min_frames || 1 }) }; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, { type: share ? "distance_share" : "distance_duration", ...keep, ...patch }); markUser(d, Object.keys(s).filter((k) => k !== "type").map((k) => "success." + k), ["success.max_std_m", "success.wrists", "success.std_of", share ? "success.min_frames" : "success.share_of_window"]); };
   const secs = h("span", { class: "small muted" }), frames = h("span", { class: "small muted" });
   live.add(() => { secs.textContent = s.min_frames + " frames is about " + (s.min_frames / fps).toFixed(2) + " s"; frames.textContent = W ? "about " + sharedFrames(r.share, W) + " of " + W + " frames, not counted in a row (rounded up)" : ""; });
   return card(3, "How long it holds", "What counts as the interaction succeeding on the robots, inside the window.",
-    h("div", { class: "btns" }, [["any", "At any moment"], ["share", "At least a share of the window"]].map(([k, txt]) => h("button", { "aria-pressed": String(r.how === k), onclick: () => { r.how = k; render(); } }, txt))),
-    r.how === "share" ? h("div", {}, st_chip("notmet", "not saved yet"), slider("Share of window", 1, 100, r.share, (v) => v + "%", (v) => { r.share = v; }, live), frames,
-      h("p", { class: "small muted", text: "The scenario format has no share-of-window field yet, so this choice is not written to the file. evalkit would need a success.share_of_window value and the check that uses it." })) : null,
-    h("div", { class: "fld" }, h("label", { text: "Frames in a row" }), DEMO_MENUS ? framesChoice(s, edit, live) : null, h("input", { hidden: DEMO_MENUS, type: "number", min: 1, step: 1, value: s.min_frames, "aria-label": "Frames in a row",
-      oninput: (e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= 1) { edit({ min_frames: v }); live(); } } }), secs), thrChip(d, t, "success.min_frames", live),
+    h("div", { class: "btns" }, [["any", "At any moment"], ["share", "At least a share of the window"]].map(([k, txt]) => h("button", { "aria-pressed": String(r.how === k), onclick: () => { if (r.how !== k) { r.how = k; edit({}); } render(); } }, txt))),
+    r.how === "share" ? h("div", {}, slider("Share of window", 1, 100, r.share, (v) => v + "%", (v) => { r.share = v; edit({ share_of_window: v / 100 }); }, live), frames,
+      helpNote("Share of window", "Counts qualifying frames across all human contact windows. Frames need not be consecutive. Missing samples do not shrink the window. An empty window cannot succeed.")) : null,
+    r.how === "share" ? null : h("div", { class: "fld" }, h("label", { text: "Frames in a row" }), DEMO_MENUS ? framesChoice(s, edit, live) : null, h("input", { hidden: DEMO_MENUS, type: "number", min: 1, step: 1, value: s.min_frames, "aria-label": "Frames in a row",
+      oninput: (e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= 1) { edit({ min_frames: v }); live(); } } }), secs), r.how === "share" ? thrChip(d, t, "success.share_of_window", live) : thrChip(d, t, "success.min_frames", live),
     h("p", { class: "sq", text: "How close must the hands stay?" }),
     slider("Success distance", 1, 100, Math.round(s.dist_m * 100), (v) => v + " cm", (v) => { edit({ dist_m: v / 100 }); }, live), thrChip(d, t, "success.dist_m", live),
-    s.type === "distance_duration" ? null : h("p", { class: "small muted", text: "Changing these turns this type's success rule into a distance held for a number of frames, the rule this page writes." }));
+    ["distance_duration", "distance_share"].includes(s.type) ? null : h("p", { class: "small muted", text: "Changing these turns this type's success rule into the distance rule selected here." }));
 }

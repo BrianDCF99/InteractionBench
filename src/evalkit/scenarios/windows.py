@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import math
+from fractions import Fraction
+
 import numpy as np
 
 PHASE_NAMES = ("none", "approach", "contact", "hold", "release")  # index = label value
@@ -218,4 +221,66 @@ def distance_duration_success(
         "pairs": pairs,
         "agents": agents,
         "qualifying_runs": [{"start": s, "end": e} for s, e in rs if e - s >= min_frames],
+    }
+
+
+def window_share(value) -> Fraction:
+    """Validate the declared decimal fraction, without floating-point ceil errors."""
+    if (
+        isinstance(value, (bool, str))
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or not 0 < value <= 1
+    ):
+        raise ValueError("success.share_of_window must be a finite fraction above 0 and at most 1")
+    return Fraction(str(value))
+
+
+def distance_share_success(agent_d, mask, dist_m, share_of_window, pairs="any", agents="any"):
+    """Distance < dist_m for ceil(share * human-window frames), anywhere in that window.
+
+    A missing distance does not satisfy the rule and does not shrink the denominator.
+    Pairs and agents use the same per-frame any/all meanings as distance_duration_success.
+    Empty windows never succeed. This is a reader-selected rule, not a calibrated default.
+    """
+    share = window_share(share_of_window)
+    if pairs not in ("any", "all") or agents not in ("any", "all"):
+        raise ValueError("pairs and agents must each be 'any' or 'all'")
+    if (
+        isinstance(dist_m, bool)
+        or not isinstance(dist_m, (int, float))
+        or not math.isfinite(dist_m)
+        or dist_m <= 0
+    ):
+        raise ValueError("success.dist_m must be finite and above 0")
+    m = np.asarray(mask, dtype=bool)
+    if m.ndim != 1 or not len(agent_d):
+        raise ValueError("a share rule needs a one-dimensional window and measured agents")
+    distances = []
+    for values in agent_d:
+        d = np.asarray(values, dtype=float)
+        if d.ndim != 2 or not d.shape[0] or d.shape[1] != len(m):
+            raise ValueError("each agent needs pair distances aligned to the window frames")
+        if np.any(np.isfinite(d) & (d < 0)):
+            raise ValueError("pair distances cannot be negative")
+        d = np.where(np.isfinite(d), d, np.inf)
+        distances.append(d.min(axis=0) if pairs == "any" else d.max(axis=0))
+    stacked = np.stack(distances)
+    d = stacked.min(axis=0) if agents == "any" else stacked.max(axis=0)
+    ok = (d < dist_m) & m
+    n = int(m.sum())
+    required = math.ceil(share * n)
+    count = int(ok.sum())
+    rs = runs(ok)
+    return {
+        "success": bool(n and count >= required),
+        "dist_m": dist_m,
+        "share_of_window": float(share),
+        "required_window_frames": required,
+        "observed_window_share": count / n if n else None,
+        "longest_run_frames": max((b - a for a, b in rs), default=0),
+        "pairs": pairs,
+        "agents": agents,
+        "qualifying_runs": [{"start": a, "end": b} for a, b in rs],
+        **_closeness(d, m, ok, dist_m),
     }

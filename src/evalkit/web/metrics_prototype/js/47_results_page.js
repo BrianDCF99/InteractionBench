@@ -293,7 +293,7 @@ function defaultVerdict(t, col, metric) {
   if (!kind) return null;
   const own = t.success_details && t.success_details[col];
   const rec = !own && DATA.reports.find((x) => String(x.clip_id) === String(t.clip_id) && x.variant === col && x.keypoint_profile === "anatomical"), s = rec && rec.result.in_window && rec.result.in_window.success;
-  const v = own ? own.values : s && (s.distance_std || s.distance_duration || s.box_surface), e = own ? own.threshold : tableThr(t, "success.dist_m");
+  const v = own ? own.values : s && (s.distance_std || s.distance_duration || s.distance_share || s.box_surface), e = own ? own.threshold : tableThr(t, "success.dist_m");
   if (!v || !v.threshold_label) return { kind, unavailable: "this report holds no default verdict for it" };
   const basis = e ? e.basis : "basis not recorded";
   return { kind, success: v.success, label: v.threshold_label + " (" + basis + ")", closest: v.closest_gap_m === null ? null : v.closest_gap_m * 100, under: v.n_frames_under_threshold, n: v.n_window_frames,

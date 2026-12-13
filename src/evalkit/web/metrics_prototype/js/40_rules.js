@@ -35,7 +35,7 @@ function builtinBasis(t) {
 // "at default threshold 0.3 m; closest 30.19 cm, 0 of 74 window frames under, margin -0.19 cm" for one candidate, from the stored success block (mirrors evalkit.report._closeness_text)
 function closenessOf(t, col) {
   const rec = DATA.reports.find((x) => String(x.clip_id) === String(t.clip_id) && x.variant === col && x.keypoint_profile === "anatomical"), s = rec && rec.result.in_window && rec.result.in_window.success;
-  const v = s && (s.distance_std || s.distance_duration || s.box_surface);
+  const v = s && (s.distance_std || s.distance_duration || s.distance_share || s.box_surface);
   if (!v || !v.threshold_label) return null;
   if (v.closest_gap_m === null) return v.threshold_label + "; no finite gap in the window";
   return v.threshold_label + "; closest " + (v.closest_gap_m * 100).toFixed(2) + " cm, " + v.n_frames_under_threshold + " of " + v.n_window_frames + " window frames under, margin " + (v.margin_m >= 0 ? "+" : "") + (v.margin_m * 100).toFixed(2) + " cm";
@@ -56,7 +56,7 @@ function builtinBlock(t) {
   const runs = t.success_runs || {}, wf = t.header.windows.reduce((a, w) => a + w.frames, 0);
   if (t.columns.some((c) => runs[c])) {
     out.append(h("div", { class: "grid", style, title: "read from report.json, not computed here" }, h("span", { text: "Longest run in window (frames)" }),
-      ...t.columns.map((c) => runs[c] ? h("span", { title: "rule: " + runs[c].rule + ", needs " + runs[c].min_frames + " frames", text: runs[c].frames + " of " + wf }) : h("span", { class: "muted", text: "n/a" }))));
+      ...t.columns.map((c) => runs[c] ? h("span", { title: "rule: " + runs[c].rule + (runs[c].rule === "distance_share" ? ", needs " + runs[c].required_window_frames + " qualifying window frames, not consecutive" : ", needs " + runs[c].min_frames + " frames"), text: runs[c].frames + " of " + wf }) : h("span", { class: "muted", text: "n/a" }))));
   }
   return out;
 }

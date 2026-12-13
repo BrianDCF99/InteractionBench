@@ -1364,7 +1364,9 @@ def test_the_rules_tab_apply_drives_viewer_results_and_export(tree: dict[str, An
     rules = snaps[7]["text"]
     assert f"Scenario applied to clip {clip}" in rules and f"applied to clip {clip}" in rules
     assert "3 physics runs read again from their outcomes" in rules
-    assert "share of the window (80%)" in rules  # said, never sent
+    # A legacy scenario keeps its consecutive-frame rule until share is selected explicitly.
+    assert "share_of_window" not in sent["scenario"]["success"]
+    assert "Not applied (not part of the scenario format)" not in rules
     assert "not connected" not in rules
     tiles = json.loads(snaps[13]["eval"])
     assert len(tiles) == 2 and all(same for _, same in tiles) and {m for m, _ in tiles} >= {second}

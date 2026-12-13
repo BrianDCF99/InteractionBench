@@ -55,7 +55,18 @@ def preset_results(npz_dir="data/common", clips_config=None, method="omni", echo
                 "flags": r["flags"],
                 "success": {
                     k: s.get(k)
-                    for k in ("type", "success", "longest_run_frames", "dist_m", "min_frames")
+                    for k in (
+                        "type",
+                        "success",
+                        "longest_run_frames",
+                        "dist_m",
+                        "min_frames",
+                        "share_of_window",
+                        "n_window_frames",
+                        "n_frames_under_threshold",
+                        "required_window_frames",
+                        "observed_window_share",
+                    )
                     if k in s
                 },
                 "sanity_human": r.get("sanity_human"),

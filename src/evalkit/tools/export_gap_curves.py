@@ -338,7 +338,18 @@ def export(
         "threshold_cm": float(succ["dist_m"]) * 100.0,
         "threshold_source": "success rule stored in the report (scenario.success.dist_m)",
         "rule": {
-            k: succ[k] for k in ("type", "dist_m", "min_frames", "max_std_m", "std_of") if k in succ
+            k: succ[k]
+            for k in (
+                "type",
+                "dist_m",
+                "min_frames",
+                "share_of_window",
+                "max_std_m",
+                "std_of",
+                "pairs",
+                "agents",
+            )
+            if k in succ
         },
         "metric": "hand_gap_wrist_rr_handshake",
         "pairs": PAIRS4,

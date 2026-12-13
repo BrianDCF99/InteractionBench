@@ -17,6 +17,7 @@ from . import thresholds as TH
 SUCCESS_VARIANTS = (
     "distance_std",
     "distance_duration",
+    "distance_share",
     "box_surface",
 )  # same precedence as selection.headline("task_success")
 TRIGGER_KEYS = (
@@ -61,6 +62,19 @@ def report_fields(records, tables) -> None:
                     "frames": s[var]["longest_run_frames"],
                     "min_frames": s[var].get("min_frames"),
                     "rule": var,
+                    **(
+                        {
+                            key: s[var][key]
+                            for key in (
+                                "share_of_window",
+                                "n_frames_under_threshold",
+                                "n_window_frames",
+                                "required_window_frames",
+                            )
+                        }
+                        if var == "distance_share"
+                        else {}
+                    ),
                 }
         if found:
             t["success_runs"] = found

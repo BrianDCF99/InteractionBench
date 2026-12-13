@@ -15,7 +15,7 @@ function markUser(doc, keys, drop) {
   doc.provenance = { created_by: "rules_page" };
   return doc;
 }
-const SUCCESS_TYPES = ["handshake", "hug", "distance_duration", "none"];
+const SUCCESS_TYPES = ["handshake", "hug", "distance_duration", "distance_share", "none"];
 const scenarioText = (doc, note) => "# " + note + "\n" + SCENARIO_KEYS.filter((k) => k in doc).map((k) => k + ": " + JSON.stringify(doc[k])).join("\n") + "\n";
 
 // ---- the fall rule: a thresholds config file (evalkit.thresholds.ThresholdSettings reads it: `evalkit report ... --thresholds FILE`) ----
@@ -60,7 +60,16 @@ function scenarioErrors(d, roles) {
   if (!(d.phases.hold_trim_frac >= 0 && d.phases.hold_trim_frac < 0.5)) e.push("phases.hold_trim_frac must be from 0 up to (not including) 0.5");
   if (!SUCCESS_TYPES.includes(s.type)) e.push("success.type must be one of " + SUCCESS_TYPES.join(", "));
   if (s.type === "distance_duration" && !(s.dist_m > 0 && whole(s.min_frames) && s.min_frames >= 1)) e.push("success needs dist_m above 0 and a whole number of frames from 1");
-  if (s.type === "distance_duration" && !d.contact_pairs.length) e.push("a success rule needs at least one body-part pair");
+  if (["distance_duration", "distance_share"].includes(s.type)) {
+    if (!d.contact_pairs.length) e.push("a success rule needs at least one body-part pair");
+    for (const k of ["pairs", "agents"]) if (s[k] !== undefined && !["any", "all"].includes(s[k])) e.push("success." + k + " must be any or all");
+    if (s.agents === "all" && !d.contact_pairs.every((p) => p.symmetric === true)) e.push("agents: all needs symmetric contact pairs");
+  }
+  if (s.type === "distance_share") {
+    if (typeof s.dist_m !== "number" || !Number.isFinite(s.dist_m) || s.dist_m <= 0) e.push("success.dist_m must be finite and above 0");
+    if (typeof s.share_of_window !== "number" || !Number.isFinite(s.share_of_window) || !(s.share_of_window > 0 && s.share_of_window <= 1)) e.push("success.share_of_window must be a finite fraction above 0 and at most 1");
+    if (Object.keys(s).some((k) => !["type", "dist_m", "share_of_window", "pairs", "agents"].includes(k))) e.push("distance_share has unsupported success fields");
+  }
   d.contact_pairs.forEach((p, i) => { if (!roles.includes(p.a) || !(roles.includes(p.b) || p.b === "torso")) e.push("contact_pairs[" + i + "] names an unknown body part"); });
   return e;
 }

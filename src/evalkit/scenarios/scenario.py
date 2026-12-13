@@ -21,12 +21,14 @@ from ..geometry import point_to_box, torso_box
 from ..keypoints import ROLES
 from .windows import (
     distance_duration_success,
+    distance_share_success,
     find_contact_windows,
     handshake_success,
     hug_success,
     phase_labels,
     phase_ranges,
     window_mask,
+    window_share,
 )
 
 KNOWN_METRICS = frozenset(
@@ -46,7 +48,7 @@ KNOWN_METRICS = frozenset(
         "wrist_in_torso",
     }
 )
-SUCCESS_TYPES = ("handshake", "hug", "distance_duration", "none")
+SUCCESS_TYPES = ("handshake", "hug", "distance_duration", "distance_share", "none")
 BUILTIN_DIR = Path(__file__).parent
 
 
@@ -102,6 +104,7 @@ class Scenario:
         for k, unit in (
             ("dist_m", "m"),
             ("min_frames", "frames"),
+            ("share_of_window", "fraction of the window"),
             ("max_std_m", "m"),
             ("wrists", ""),
             ("pairs", ""),
@@ -184,6 +187,23 @@ def _check_distance_duration(s: dict, contact_pairs) -> None:
         )
 
 
+def _check_distance_share(s: dict, contact_pairs) -> None:
+    extra = set(s) - {"type", "dist_m", "share_of_window", "pairs", "agents"}
+    if extra:
+        raise ValueError(f"distance_share has unsupported success fields: {sorted(extra)}")
+    window_share(s.get("share_of_window"))
+    distance = s.get("dist_m")
+    if (
+        isinstance(distance, bool)
+        or not isinstance(distance, (int, float))
+        or not np.isfinite(distance)
+        or distance <= 0
+    ):
+        raise ValueError("success.dist_m must be finite and above 0")
+    # Reuse the distance, pair and agent contract without adding a duration condition.
+    _check_distance_duration({**s, "min_frames": 1}, contact_pairs)
+
+
 SCENARIO_THRESHOLD_KEYS = frozenset(
     {
         "trigger.tau_m",
@@ -196,6 +216,7 @@ SCENARIO_THRESHOLD_KEYS = frozenset(
         "torso_box.margin_m",
         "success.dist_m",
         "success.min_frames",
+        "success.share_of_window",
         "success.max_std_m",
         "success.wrists",
         "success.pairs",
@@ -227,6 +248,8 @@ def scenario_from_dict(d: dict) -> Scenario:
         raise ValueError(f"success.type must be one of {SUCCESS_TYPES}")
     if success["type"] == "distance_duration":
         _check_distance_duration(success, d["contact_pairs"])
+    elif success["type"] == "distance_share":
+        _check_distance_share(success, d["contact_pairs"])
     whole, inw = tuple(ms.get("whole_clip") or ()), tuple(ms.get("in_window") or ())
     unknown = (set(whole) | set(inw)) - KNOWN_METRICS
     if unknown:
@@ -520,15 +543,16 @@ def evaluate_success(scn: Scenario, series, mask, kp1: dict = None, kp2: dict = 
             s.get("std_of", "distance"),
             pos,
         )
-    elif kind == "distance_duration":
+    elif kind in ("distance_duration", "distance_share"):
         by_agent = {}
         for ps in series:
             by_agent.setdefault(ps.agent_a, []).append(ps.d)
-        r = distance_duration_success(
+        compute = distance_share_success if kind == "distance_share" else distance_duration_success
+        r = compute(
             [np.stack(by_agent[a]) for a in sorted(by_agent)],
             mask,
             float(s["dist_m"]),
-            int(s["min_frames"]),
+            s["share_of_window"] if kind == "distance_share" else int(s["min_frames"]),
             s.get("pairs", "any"),
             s.get("agents", "any"),
         )

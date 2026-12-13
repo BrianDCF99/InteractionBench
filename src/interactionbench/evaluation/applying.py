@@ -31,8 +31,8 @@ state folder only:
 - `clips/CLIP_COLUMN.npz`: the converted clips the report and the curves read.
 
 The Rules tab's scenario document has the layout of a scenario file (`scenario_from_dict`), plus
-the page's own `hard_limits` (pass/fail lines it checks itself). The page's share-of-window choice
-and your own metrics are not part of the scenario format and are never sent.
+the page's own `hard_limits` (pass/fail lines it checks itself). Share of window uses the
+distance_share success rule. Arbitrary user metric definitions are still not executed.
 """
 
 import json
@@ -107,6 +107,12 @@ def scenario_sentence(document: dict[str, Any]) -> str:
         words += (
             f"; success: within {_cm(success.get('dist_m', 0))} cm for "
             f"{success.get('min_frames')} frames in a row"
+        )
+    elif kind == "distance_share":
+        words += (
+            f"; success: within {_cm(success.get('dist_m', 0))} cm on at least "
+            f"{float(success['share_of_window']) * 100:g}% of the human window frames"
+            " (not necessarily consecutive)"
         )
     elif kind == "none":
         words += "; no success task"

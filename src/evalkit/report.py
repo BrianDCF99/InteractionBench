@@ -203,6 +203,13 @@ def _success_cell(res) -> str:
         )
     if "distance_duration" in s:
         return f"distance-duration {fmt(s['distance_duration']['success'])}"
+    if "distance_share" in s:
+        v = s["distance_share"]
+        return (
+            f"distance-share {fmt(v['success'])} "
+            f"({v['n_frames_under_threshold']}/{v['n_window_frames']} window frames; "
+            f"needs {v['required_window_frames']})"
+        )
     extra = _closeness_text(s["box_surface"])
     return (
         f"surface {fmt(s['box_surface']['success'])}, centre {fmt(s['torso_center']['success'])}"

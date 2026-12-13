@@ -4,7 +4,9 @@ and its page, run with the same DOM stand-ins as the other page tests."""
 
 import json
 import subprocess
+from copy import deepcopy
 
+import pytest
 import yaml
 from evaluator_paths import PKG as ROOT_PKG
 from test_apply import _page_run
@@ -154,6 +156,69 @@ def test_own_metrics_are_matched_by_name_and_the_file_format_is_checked():
 
 def _scenario_blob(res, name):
     return res["blobs"][res["downloads"].index(name)]
+
+
+@needs_node
+def test_share_choice_is_written_as_a_loadable_scored_scenario(tmp_path, page_report):
+    result = _page_run(
+        tmp_path,
+        page_report,
+        {
+            "actions": [
+                {"hash": "#rules"},
+                {"button": "Next: When it happens"},
+                {"button": "Next: How long it holds"},
+                {"button": "At least a share of the window"},
+                {"change": "Share of window", "target": {"value": "70"}},
+                {"change": "Success distance", "target": {"value": "25"}},
+                {"button": "Export scenario and rules"},
+            ]
+        },
+    )
+    document = yaml.safe_load(_scenario_blob(result, "handshake.yaml"))
+    assert document["success"] == {
+        "type": "distance_share",
+        "dist_m": 0.25,
+        "share_of_window": 0.7,
+        "pairs": "any",
+        "agents": "any",
+    }
+    assert scenario_from_dict(document).success["share_of_window"] == 0.7
+    assert "not saved yet" not in result["snaps"][-1]["rootText"]
+
+
+@needs_node
+def test_share_scenario_round_trip_and_invalid_fields_match_the_python_loader():
+    document = deepcopy(next(t["doc"] for t in library_data()["types"] if t["id"] == "handshake"))
+    document["success"] = {
+        "type": "distance_share",
+        "dist_m": 0.25,
+        "share_of_window": 0.333333123,
+        "pairs": "any",
+        "agents": "any",
+    }
+    cases = []
+    for patch in (
+        {"share_of_window": 0},
+        {"share_of_window": 1.1},
+        {"share_of_window": True},
+        {"share_of_window": "0.8"},
+        {"dist_m": True},
+        {"dist_m": "0.25"},
+        {"min_frames": 3},
+        {"pairs": "both"},
+        {"agents": "both"},
+    ):
+        bad = deepcopy(document)
+        bad["success"].update(patch)
+        cases.append(bad)
+        with pytest.raises(ValueError):
+            scenario_from_dict(bad)
+    result = _logic(docs=[document], cases=cases)
+    assert result["back"][0]["ok"] is True
+    assert result["back"][0]["doc"] == document
+    assert all(result["errs"])
+    assert scenario_from_dict(document).success["share_of_window"] == 0.333333123
 
 
 @needs_node

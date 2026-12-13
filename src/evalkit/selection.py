@@ -346,6 +346,8 @@ def headline(key: str, res: dict) -> list:
             if "distance_std" in s
             else _at(s, "distance_duration", "success")
             if "distance_duration" in s
+            else _at(s, "distance_share", "success")
+            if "distance_share" in s
             else _at(s, "box_surface", "success")
         )
         return [("task_success", None if b is None else int(bool(b)), "bool", "higher", 0)]

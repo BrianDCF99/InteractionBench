@@ -213,7 +213,7 @@ def test_the_upstream_guide_is_labelled_and_points_to_installed_commands(capsys)
 INHERITED = (
     ("`dance` scenario", "scenarios/dance.yaml", "tuned: false"),
     ("`high_five` interaction type", "configs/interaction_types.yaml", "{id: high_five, name: High-five, stub: true}"),  # noqa: E501
-    ("**Share of the window**", "web/metrics_prototype/js/42_rules_page.js", "The scenario format has no share-of-window field yet"),  # noqa: E501
+    ("**Share of the window**", "web/metrics_prototype/js/42_rules_page.js", 'type: share ? "distance_share" : "distance_duration"'),  # noqa: E501
     ("**Your metrics**", "web/metrics_prototype/js/43_rules_metrics.js", "evalkit does not compute them"),  # noqa: E501
     ("Physical metric pills", "web/metrics_prototype/js/43_rules_metrics.js", "CONFIG.bank.physics.map((x) => h(\"button\", { class: \"mpill pick\", disabled: true"),  # noqa: E501
     ("**Add your own clip**", "web/metrics_prototype/js/26_sources.js", "\"Add your own clip\""),
@@ -230,8 +230,11 @@ INHERITED = (
 
 @pytest.mark.parametrize(("name", "source", "text"), INHERITED, ids=[i[0] for i in INHERITED])
 def test_the_matrix_accounts_for_every_inherited_prototype_control(name, source, text):
-    """Each inherited prototype control the matrix lists still ships as the evaluator wrote it
-    (no capability was removed), and the matrix lists it under the inherited controls."""
+    """Each inherited interface remains accounted for, including implemented replacements.
+
+    Share-of-window behavior is verified through its backend, page and downloaded-file tests;
+    its old unavailable caption must not survive as a fake source-string compatibility marker.
+    """
     inherited = MATRIX.split("## Inherited prototype controls", 1)[1].split("\n## ", 1)[0]
     assert name in inherited, name
     assert text in (ROOT / "src" / "evalkit" / source).read_text(encoding="utf-8"), source

@@ -709,6 +709,10 @@ def _label_success(variants: dict, scn) -> None:
     for v in variants.values():
         if isinstance(v, dict) and "threshold_label" in v and e:
             v["threshold_label"] = TH.threshold_phrase(e["value"], e["unit"], e["origin"])
+            if scn.success["type"] == "distance_share":
+                v["threshold_label"] += (
+                    f"; at least {scn.success['share_of_window'] * 100:g}% of human window frames"
+                )
 
 
 def _success_variants(scn, series_r, mask, r1, r2, pairs, box, ratio) -> dict:
@@ -726,11 +730,15 @@ def _success_variants(scn, series_r, mask, r1, r2, pairs, box, ratio) -> dict:
                 "Beyond Mimicry definition: verify against the paper",
             },
         }
-    if kind == "distance_duration":
+    if kind in ("distance_duration", "distance_share"):
         return {
-            "distance_duration": {
+            kind: {
                 **evaluate_success(scn, series_r, mask),
-                "note": "generic distance-and-duration rule on the scenario's contact pairs",
+                "note": (
+                    "reader-selected share of human-window frames on the scenario's contact pairs"
+                    if kind == "distance_share"
+                    else "generic distance-and-duration rule on the scenario's contact pairs"
+                ),
             }
         }
     center = pair_distance_series(pairs, r1, r2, *box, depth_scale=ratio, torso_distance="center")

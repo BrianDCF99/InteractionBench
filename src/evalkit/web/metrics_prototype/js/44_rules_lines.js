@@ -126,7 +126,7 @@ function importFile(ty, r, text) {   // a rules file (has rules_version) or a sc
   if (!p.ok) { r.errs = p.errors; return; }
   if (p.doc.hard_limits) { const d = linesDoc(ty); const rules = d.rules.map((x) => { const hl = p.doc.hard_limits.find((q) => q.metric === x.metric && q.must_be === x.must_be); return hl ? { ...x, hard_limit: { value: hl.value, unit: hl.unit, source: hl.source } } : x; });
     if (RulesCore.validate({ ...d, rules }, rlTagged(ty)).ok) st.rules[ty.id] = { ...d, rules }; }
-  r.doc = p.doc; r.ticked = CONFIG.bank.metrics.filter((m) => inScope(r.base, m) && [...(p.doc.metric_scope.whole_clip || []), ...(p.doc.metric_scope.in_window || [])].includes(m.scope)).map((m) => m.scope);
+  r.doc = p.doc; r.how = p.doc.success.type === "distance_share" ? "share" : "any"; r.share = 100 * (p.doc.success.share_of_window || 0.8); r.ticked = CONFIG.bank.metrics.filter((m) => inScope(r.base, m) && [...(p.doc.metric_scope.whole_clip || []), ...(p.doc.metric_scope.in_window || [])].includes(m.scope)).map((m) => m.scope);
   r.errs = []; r.note = "Imported the scenario file. Its name is kept as " + ty.id + ".";
 }
 
@@ -135,8 +135,7 @@ function importFile(ty, r, text) {   // a rules file (has rules_version) or a sc
 // clip's interaction type, checks it with the evaluator's own loader, and computes every evaluation of the clip again: each method's kinematic report and each
 // physics run read again from its outcome, with the per-frame curves. The pass/fail lines stay in the page and are checked against the new numbers.
 const RULES_APPLIED = ["selected fall rule and its values", "the scenario file this page writes: body-part pairs, trigger distance and frames, leniency, trim, success rule, metrics to measure"];
-const rulesNotApplied = (r) => [...(!noContact(r) && successOn(r) && r.how === "share" ? ["share of the window (" + r.share + "%): the scenario format has no field for it"] : []),
-  ...(r.own.some((m) => m.maps_to === "own" && m.on !== false) ? ["your own metrics: evalkit does not compute them"] : [])];
+const rulesNotApplied = (r) => r.own.some((m) => m.maps_to === "own" && m.on !== false) ? ["your own metrics: evalkit does not compute them"] : [];
 const docKey = (d) => JSON.stringify({ ...d, name: null });
 function applyCard(ty, r, live) {
   if (!RESULTS_PAGE) return null;   // only the results server computes evaluations again; elsewhere this page writes files

@@ -97,11 +97,18 @@ def check_clip(clip_id, npz_path, clips_config=None, scenario=None) -> dict:
         res = evaluate_success(scn, ana.series, ana.mask, h1, h2)
         out["success"] = res
         if not res["success"]:
-            out["flags"].append(
-                "success does NOT fire on the human (longest run "
-                f"{res.get('longest_run_frames')} frames, "
-                f"needs {scn.success.get('min_frames')})"
-            )
+            if kind == "distance_share":
+                out["flags"].append(
+                    "success does NOT fire on the human "
+                    f"({res['n_frames_under_threshold']} of {res['n_window_frames']} window "
+                    f"frames qualify; needs {res['required_window_frames']})"
+                )
+            else:
+                out["flags"].append(
+                    "success does NOT fire on the human (longest run "
+                    f"{res.get('longest_run_frames')} frames, "
+                    f"needs {scn.success.get('min_frames')})"
+                )
     return out
 
 
@@ -150,6 +157,10 @@ def format_check(r: dict) -> str:
                     "n_qualifying_runs",
                     "dist_m",
                     "min_frames",
+                    "share_of_window",
+                    "n_window_frames",
+                    "n_frames_under_threshold",
+                    "required_window_frames",
                     "max_std_m",
                     "std_of",
                     "std_criterion_can_fail",
