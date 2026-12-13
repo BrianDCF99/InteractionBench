@@ -73,12 +73,24 @@
 
   const NA_WORD = { na: "n/a: ", not_run: "not run: ", ran: "" };
   /* Share of the window: the exported per-frame curve of this candidate; null when the table has none. */
-  function windowShare(t, cand, must, lim) {
-    const c = t.curves && t.curves.candidates && t.curves.candidates[cand];
-    if (!c || !Array.isArray(c.values) || !Array.isArray(c.windows)) return null;
+  function windowSeries(t, cand, metric) {
+    const cv = t.curves, c = cv && cv.candidates && cv.candidates[cand];
+    if ((metric && (!cv || cv.metric !== metric)) || !c || !Array.isArray(c.values) || !Array.isArray(c.windows) || !c.values.every(Number.isFinite)) return null;
+    let previous = 0;
+    for (const w of c.windows) {
+      if (!Array.isArray(w) || w.length !== 2 || !w.every(Number.isInteger) || w[0] < previous || w[1] < w[0] || w[1] > c.values.length) return null;
+      previous = w[1];
+    }
+    return c;
+  }
+  function shareOf(c, must, lim) {
+    if (!c) return null;
     let n = 0, hit = 0;
     for (const w of c.windows) for (let i = w[0]; i < Math.min(w[1], c.values.length); i++) { n++; if (must === "at_most" ? c.values[i] <= lim : c.values[i] >= lim) hit++; }
     return n ? 100 * hit / n : null;
+  }
+  function windowShare(t, cand, must, lim, metric) {
+    return shareOf(windowSeries(t, cand, metric), must, lim);
   }
   /* The per-frame series of a rule's metric for one candidate: the exported curve, when it is the metric the rule names (the hand gap). */
   function frameSeries(t, rule, cand) {
@@ -99,9 +111,19 @@
           const cell = row.cells[i];
           if (cell.status !== "ok" || typeof cell.value !== "number") c = { status: "not evaluated", value: null, reason: (NA_WORD[cell.status] || "") + (cell.reason || "no value computed") };
           else if (rule.share_of_window) {
-            const sh = windowShare(t, col, rule.must_be, rule.value.value);
+            const ser = windowSeries(t, col, rule.metric), sh = shareOf(ser, rule.must_be, rule.value.value);
             c = sh === null ? { status: "not evaluated", value: null, reason: "no per-frame curve loaded for " + col }
               : { status: sh >= rule.share_of_window.value ? "met" : "not met", value: sh, reason: "", share: true };
+            if (sh !== null) {
+              let wf = null;
+              for (const w of ser.windows) for (let k = w[0]; k < w[1]; k++) if (wf === null || (rule.must_be === "at_most" ? ser.values[k] > ser.values[wf] : ser.values[k] < ser.values[wf])) wf = k;
+              if (wf !== null) {
+                c.worst_frame = wf; c.worst_value = ser.values[wf];
+                if (rule.hard_limit && (rule.must_be === "at_most" ? c.worst_value > rule.hard_limit.value : c.worst_value < rule.hard_limit.value)) {
+                  c.status = "fails"; c.value = c.worst_value; c.limit = rule.hard_limit.value; delete c.share;
+                }
+              }
+            }
           } else {
             const lim = rule.value.value, v = cell.value;
             c = { status: (rule.must_be === "at_most" ? v <= lim : v >= lim) ? "met" : "not met", value: v, reason: "" };
@@ -133,7 +155,8 @@
     return t.columns.map((column, i) => {
       const targets = res.rows.map((r) => { const c = r.cells[i], v = r.rule.value;
         return { id: r.rule.id, metric: r.rule.metric, must_be: r.rule.must_be, target: v.value, unit: v.unit, hard_limit: r.rule.hard_limit ? r.rule.hard_limit.value : null, state: STATE[c.status],
-                 value: c.value === undefined ? null : c.value, worst_frame: c.worst_frame === undefined ? null : c.worst_frame, worst_value: c.worst_value === undefined ? null : c.worst_value }; });
+                 value: c.value === undefined ? null : c.value, worst_frame: c.worst_frame === undefined ? null : c.worst_frame, worst_value: c.worst_value === undefined ? null : c.worst_value,
+                 ...(r.rule.share_of_window ? { share_of_window: { ...r.rule.share_of_window }, value_unit: c.status === "fails" ? v.unit : SHARE_UNIT } : {}) }; });
       const n = (s) => targets.filter((x) => x.state === s).length;
       return { column, targets, counts: { meets_target: n("meets target"), does_not_meet_target: n("does not meet target"), fails: n("fails"), not_evaluated: n("not evaluated") } };
     });

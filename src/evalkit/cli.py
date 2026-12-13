@@ -546,22 +546,31 @@ def _cmd_summary(a) -> int:
     rules = None
     try:
         records = read_records(a.reports)
+        curves = []
+        for path in a.curves:
+            with open(path, encoding="utf-8") as fh:
+                curves.append(json.load(fh))
         if a.rules:
             from .summary import build
 
             with open(a.rules, encoding="utf-8") as fh:
                 rules = R.validate(R.load_text(fh.read()), build(records))
+        output = (
+            summary_json(records, rules=rules, curves=curves)
+            if a.json
+            else summary_text(
+                records,
+                make_style(sys.stdout, a.no_color),
+                verbose=a.verbose,
+                rules=rules,
+                curves=curves,
+            )
+        )
     except R.RulesError as e:
         raise SystemExit("summary: rules file " + a.rules + ":\n  " + "\n  ".join(e.errors)) from e
     except (OSError, ValueError) as e:
         raise SystemExit(f"summary: {e}") from e
-    print(
-        summary_json(records, rules=rules)
-        if a.json
-        else summary_text(
-            records, make_style(sys.stdout, a.no_color), verbose=a.verbose, rules=rules
-        )
-    )
+    print(output)
     return 0
 
 
@@ -1020,6 +1029,13 @@ def main(argv=None) -> int:
         "not evaluated, no overall verdict",
     )
     su.set_defaults(fn=_cmd_summary)
+    su.add_argument(
+        "--curves",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="gap_curves.json for per-frame passing targets; repeat for different clips",
+    )
     ns = sub.add_parser(
         "new-scenario", help="validate scenario-builder choices (JSON) and write the scenario YAML"
     )

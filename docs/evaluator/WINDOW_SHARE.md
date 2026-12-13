@@ -20,4 +20,27 @@ success:
 - `distance_share` and consecutive `min_frames` are separate modes. A share scenario containing `min_frames` is rejected.
 - The full report records the requested fraction, observed fraction, required count, actual count and window size. Those values also reach page data and exported scenario settings.
 
-The complete integration remains unfinished. [The implementation checklist](IMPLEMENTATION_CHECKLIST.md) tracks physics-success coverage and passing-target parity separately; this rule does not make those items complete.
+## Passing targets on a measured metric
+
+A rules file can separately ask that a metric meets its target for a percentage of its native-frame window. Here `share_of_window.value` is a percentage, and `at_most` includes values equal to the target (`at_least` does too). This differs from the scenario success rule's strict distance comparison and fractional setting above.
+
+```yaml
+rules_version: 1
+interaction_type: handshake
+rules:
+  - id: gap
+    metric: hand_gap_wrist_rr_handshake
+    must_be: at_most
+    value: {value: 25, unit: cm, source: guess}
+    share_of_window: {value: 70, unit: percent, source: guess}
+```
+
+Import this file in Rules, or use it with exported curves:
+
+```sh
+evalkit summary report.json --rules rules.yaml --curves gap_curves.json
+```
+
+Repeat `--curves` for different clips. Duplicate documents for the same clip are rejected. A missing, malformed or incomplete window stays **not evaluated**; no samples are filled in. A hard-limit breach overrides the passing percentage. Downloaded full reports include the requested share and `value_unit`, distinguishing a percentage from a failing value in the metric's units.
+
+The complete integration remains unfinished. [The implementation checklist](IMPLEMENTATION_CHECKLIST.md) tracks verification and the other open work.

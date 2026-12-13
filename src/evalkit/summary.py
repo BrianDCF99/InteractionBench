@@ -483,10 +483,15 @@ def render(table, st: Style, verbose: bool = False) -> str:
     return "\n".join(ln.rstrip() for ln in L)
 
 
-def summary_text(records, st: Style, groups=None, verbose: bool = False, rules=None) -> str:
+def summary_text(
+    records, st: Style, groups=None, verbose: bool = False, rules=None, curves=()
+) -> str:
     """`rules` is a validated rules document (evalkit.rules); its table is appended after the clip
     tables."""
     tables = build(records, groups=groups)
+    from . import rules as R
+
+    R.attach_curves(tables, curves)
     out = "\n\n".join(render(t, st, verbose) for t in tables)
     if rules is not None:
         from . import rules as R
@@ -500,8 +505,11 @@ def summary_text(records, st: Style, groups=None, verbose: bool = False, rules=N
     return out
 
 
-def summary_json(records, groups=None, rules=None) -> str:
+def summary_json(records, groups=None, rules=None, curves=()) -> str:
     tables = build(records, groups=groups)
+    from . import rules as R
+
+    R.attach_curves(tables, curves)
     if rules is None:
         return json.dumps(tables, indent=2, allow_nan=False)
     from . import rules as R

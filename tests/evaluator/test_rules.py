@@ -130,6 +130,122 @@ def test_share_of_window_has_no_curve_in_report_json_so_it_is_not_evaluated(tabl
     ] * 2 and "per-frame curve" in res["rows"][1]["cells"][0]["reason"]
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_share_passing_targets_use_stored_curves_in_both_python_and_browser(tables):
+    table = copy.deepcopy(tables[0])
+    table["curves"] = {
+        "metric": GAP,
+        "candidates": {
+            table["columns"][0]: {"values": [10, 20, 40, 10], "windows": [[0, 4]]},
+            table["columns"][1]: {"values": [30, 30, 40, 0], "windows": [[0, 4]]},
+        },
+    }
+    document = doc(rule("share", GAP, "at_most", 20, share_of_window=V(75, "percent")))
+    result = R.evaluate(R.validate(document, [table]), table)
+    cells = result["rows"][0]["cells"]
+    assert [c["status"] for c in cells] == ["met", "not met"]
+    assert [c["value"] for c in cells] == [75, 25]
+    (js,) = run_js({"cases": [document], "tables": [table]})
+    assert js["counts"] == [result["counts"]]
+    assert js["statuses"] == [[[c["status"] for c in cells]]]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+@pytest.mark.parametrize("bad", ["short", "null", "overlap", "negative", "wrong_metric"])
+def test_share_targets_do_not_turn_incomplete_or_malformed_curves_into_verdicts(tables, bad):
+    table = copy.deepcopy(tables[0])
+    table["curves"] = {
+        "metric": GAP,
+        "candidates": {
+            column: {"values": [10, 20, 40, 10], "windows": [[0, 4]]} for column in table["columns"]
+        },
+    }
+    curve = table["curves"]["candidates"][table["columns"][0]]
+    if bad == "short":
+        curve["values"] = [10, 20]
+    elif bad == "null":
+        curve["values"][1] = None
+    elif bad == "overlap":
+        curve["windows"] = [[0, 3], [2, 4]]
+    elif bad == "negative":
+        curve["windows"] = [[-1, 4]]
+    else:
+        table["curves"]["metric"] = "some_other_quantity"
+    document = doc(rule("share", GAP, "at_most", 20, share_of_window=V(75, "percent")))
+    result = R.evaluate(R.validate(document, [table]), table)
+    cells = result["rows"][0]["cells"]
+    assert cells[0]["status"] == "not evaluated" and cells[0]["value"] is None
+    assert cells[1]["status"] == ("not evaluated" if bad == "wrong_metric" else "met")
+    (js,) = run_js({"cases": [document], "tables": [table]})
+    assert js["statuses"] == [[[c["status"] for c in cells]]]
+    assert js["counts"] == [result["counts"]]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_a_share_target_still_fails_when_one_frame_exceeds_its_hard_limit(tables):
+    table = copy.deepcopy(tables[0])
+    table["curves"] = {
+        "metric": GAP,
+        "candidates": {
+            column: {"values": [10, 10, 10, 100], "windows": [[0, 4]]}
+            for column in table["columns"]
+        },
+    }
+    document = doc(
+        rule("share", GAP, "at_most", 20, share_of_window=V(75, "percent"), hard_limit=V(80))
+    )
+    result = R.evaluate(R.validate(document, [table]), table)
+    for cell in result["rows"][0]["cells"]:
+        assert cell["status"] == "fails"
+        assert cell["value"] == cell["worst_value"] == 100
+        assert cell["worst_frame"] == 3 and cell["limit"] == 80
+        assert not cell.get("share")  # the failing value is a distance, not a percentage
+    (js,) = run_js({"cases": [document], "tables": [table]})
+    assert js["statuses"] == [[["fails", "fails"]]]
+    assert js["counts"] == [result["counts"]]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+@pytest.mark.parametrize(
+    ("last", "limit", "value", "unit"), [(40, None, 75, "percent"), (100, 80, 100, "cm")]
+)
+def test_exported_share_verdicts_keep_the_declared_share_and_correct_value_unit(
+    tables, last, limit, value, unit
+):
+    table = copy.deepcopy(tables[0])
+    table["curves"] = {
+        "metric": GAP,
+        "candidates": {
+            column: {"values": [10, 10, 10, last], "windows": [[0, 4]]}
+            for column in table["columns"]
+        },
+    }
+    extra = {"share_of_window": V(75, "percent")}
+    if limit is not None:
+        extra["hard_limit"] = V(limit)
+    document = doc(rule("share", GAP, "at_most", 20, **extra))
+    python = R.verdicts(R.validate(document, [table]), table)
+    for candidate in python:
+        (target,) = candidate["targets"]
+        assert target["share_of_window"] == V(75, "percent")
+        assert target["unit"] == "cm"  # the passing distance target
+        assert target["value"] == value and target["value_unit"] == unit
+    script = (
+        "const C=require(process.argv[1]);"
+        "const p=JSON.parse(require('fs').readFileSync(0));"
+        "console.log(JSON.stringify(C.verdicts(p.doc,p.table)));"
+    )
+    result = subprocess.run(
+        ["node", "-e", script, str(CORE)],
+        input=json.dumps({"doc": document, "table": table}),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == python
+
+
 def bad(tables, d):
     with pytest.raises(R.RulesError) as e:
         R.validate(d, tables)
@@ -220,6 +336,78 @@ def test_summary_rules_bad_file_exits_naming_the_key_path(report, tmp_path):
     assert "rules[0].value.unit" in str(e.value)
 
 
+def test_summary_cli_attaches_read_only_window_curves(report, tmp_path, capsys):
+    """The actual command uses frame counts, rather than thresholding the mean."""
+    rules = tmp_path / "reader.yaml"
+    rules.write_text(R.dump(doc(rule("gap", GAP, "at_most", 20, share_of_window=V(70, "percent")))))
+    curves = tmp_path / "gap_curves.json"
+    curves.write_text(
+        json.dumps(
+            {
+                "clip_id": "377",
+                "metric": GAP,
+                "fps": 30,
+                "candidates": {
+                    "gmr": {"values": [10, 20, 15, 100], "windows": [[0, 4]], "ratio": 0.7},
+                    "omni": {"values": [30, 20, 35, 100], "windows": [[0, 4]], "ratio": 0.9},
+                },
+            }
+        )
+    )
+    paths = [report, rules, curves]
+    before = [p.read_bytes() for p in paths]
+    args = ["summary", str(report), "--rules", str(rules), "--curves", str(curves)]
+    assert main(args + ["--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    cells = result["results"][0]["rows"][0]["cells"]
+    assert [(c["status"], c["value"]) for c in cells] == [("met", 75), ("not met", 25)]
+    assert result["tables"][0]["curves"]["candidates"]["omni"]["ratio"] == 0.9
+    assert main(args + ["--no-color"]) == 0
+    text = capsys.readouterr().out
+    assert "gmr: met (75)" in text and "omni: not met (25)" in text
+    assert [p.read_bytes() for p in paths] == before
+
+
+def test_attach_curves_preserves_metadata_and_rejects_ambiguous_clip_documents(tables):
+    curves = {
+        "clip_id": "377",
+        "metric": GAP,
+        "candidates": {"gmr": {"values": [10], "windows": [[0, 1]], "profile": "custom"}},
+        "options": {"normalization": "kept"},
+    }
+    original = copy.deepcopy(curves)
+    R.attach_curves(tables, [curves])
+    assert tables[0]["curves"] == curves
+    tables[0]["curves"]["candidates"]["gmr"]["values"][0] = 99
+    assert curves == original
+    with pytest.raises(ValueError, match="duplicate.*377"):
+        R.attach_curves(tables, [curves, curves])
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {
+            "schema": "interaction-eval.gap-curves.v2",
+            "schema_version": 2,
+            "clip_id": "377",
+            "metric": GAP,
+            "candidates": {},
+        },
+        {"clip_id": "377", "metric": GAP, "candidates": []},
+        {"metric": GAP, "candidates": {}},
+        [],
+    ],
+)
+def test_summary_cli_rejects_bad_curve_document_without_traceback(report, tmp_path, bad):
+    path = tmp_path / "bad_curves.json"
+    path.write_text(json.dumps(bad))
+    with pytest.raises(SystemExit) as error:
+        main(["summary", str(report), "--curves", str(path), "--json"])
+    assert str(error.value).startswith("summary:")
+    assert "Traceback" not in str(error.value)
+
+
 def test_presets_are_valid_all_guess_and_cover_the_handshake_failure_cases(tables):
     hs = json.loads((ROOT / "web" / "presets" / "handshake.json").read_text())
     R.validate(hs, tables)
@@ -273,7 +461,7 @@ def test_js_core_matches_python_on_errors_dump_parse_and_counts(tables):
         assert (
             js["dump"] == R.dump(d) and js["parsed"] == d
         )  # same text, and the page reads what it writes
-        if not py_errs and not any("share_of_window" in r for r in d["rules"]):
+        if not py_errs:
             assert js["counts"] == [r["counts"] for r in R.evaluate_all(d, tables)]
             assert js["statuses"] == [
                 [[c["status"] for c in x["cells"]] for x in r["rows"]]

@@ -116,7 +116,12 @@ function fileCard(ty, r, live) {
     r.note ? h("p", { class: "small", role: "status", text: r.note }) : null);
 }
 function importFile(ty, r, text) {   // a rules file (has rules_version) or a scenario file written by this page
-  if (/^\s*[{"]?rules_version/m.test(text)) {
+  let isRules = /^\s*[{"]?rules_version/m.test(text);
+  try {
+    const document = JSON.parse(text);
+    isRules = document !== null && typeof document === "object" && Object.prototype.hasOwnProperty.call(document, "rules_version");
+  } catch (_) { /* YAML is parsed by the existing rules/scenario reader below. */ }
+  if (isRules) {
     const p = RulesCore.parse(text);
     if (!p.ok) { r.errs = p.errors; return; }
     if (p.doc.interaction_type !== ty.id) { r.errs = ["interaction_type: this rules file is for " + p.doc.interaction_type + "; choose that type in step 1 first"]; return; }

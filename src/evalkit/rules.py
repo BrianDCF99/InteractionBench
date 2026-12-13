@@ -195,6 +195,45 @@ def validate(doc, tables) -> dict:
     return doc
 
 
+def _window_values(table, candidate, metric):
+    """A complete, valid native-frame window, or None for missing/malformed coverage."""
+    curves = table.get("curves")
+    if not isinstance(curves, dict) or curves.get("metric") != metric:
+        return None
+    candidates = curves.get("candidates")
+    curve = candidates.get(candidate) if isinstance(candidates, dict) else None
+    if not isinstance(curve, dict):
+        return None
+    values, windows = curve.get("values"), curve.get("windows")
+    if not isinstance(values, list) or not isinstance(windows, list):
+        return None
+    if any(
+        isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+        for v in values
+    ):
+        return None
+    output, previous = [], 0
+    for window in windows:
+        if (
+            not isinstance(window, (list, tuple))
+            or len(window) != 2
+            or any(
+                isinstance(v, bool)
+                or not isinstance(v, (int, float))
+                or not math.isfinite(v)
+                or int(v) != v
+                for v in window
+            )
+        ):
+            return None
+        start, end = map(int, window)
+        if start < previous or end < start or end > len(values):
+            return None
+        output.extend((frame, values[frame]) for frame in range(start, end))
+        previous = end
+    return output
+
+
 def evaluate(doc, table) -> dict:
     """{'columns', 'rows': [{'rule', 'cells': [{'status': met|not met|not evaluated, 'value',
     'reason'}]}], 'counts': [{'met', 'evaluated', 'not_evaluated'}]}"""
@@ -232,25 +271,47 @@ def evaluate(doc, table) -> dict:
                         + why,
                     }
                 elif "share_of_window" in rule:
-                    c = {
-                        "status": "not evaluated",
-                        "value": None,
-                        "reason": "share of window needs the per-frame curve, which report.json "
-                        "does not hold (the page has it)",
-                    }
+                    series = _window_values(table, table["columns"][i], rule["metric"])
+                    if series:
+                        limit = rule["value"]["value"]
+                        hits = sum(
+                            value <= limit if rule["must_be"] == "at_most" else value >= limit
+                            for _, value in series
+                        )
+                        share = 100 * hits / len(series)
+                        c = {
+                            "status": "met"
+                            if share >= rule["share_of_window"]["value"]
+                            else "not met",
+                            "value": share,
+                            "reason": "",
+                            "share": True,
+                        }
+                    else:
+                        c = {
+                            "status": "not evaluated",
+                            "value": None,
+                            "reason": (
+                                "share of window needs a complete valid per-frame curve; "
+                                "report.json alone does not hold it"
+                            ),
+                        }
                 else:
                     lim, v = rule["value"]["value"], cell["value"]
                     ok = v <= lim if rule["must_be"] == "at_most" else v >= lim
                     c = {"status": "met" if ok else "not met", "value": v, "reason": ""}
-                    if (
-                        "hard_limit" in rule
-                        # past the hard limit: the clip fails (whole-clip numbers here; the page
-                        # also
-                        # checks every frame of a per-frame metric)
-                    ):
-                        hl = rule["hard_limit"]["value"]
-                        if v > hl if rule["must_be"] == "at_most" else v < hl:
-                            c = {"status": "fails", "value": v, "reason": "", "limit": hl}
+            if c["status"] != "not evaluated":
+                series = _window_values(table, table["columns"][i], rule["metric"])
+                if series:
+                    choose = max if rule["must_be"] == "at_most" else min
+                    frame, worst = choose(series, key=lambda item: item[1])
+                    c.update(worst_frame=frame, worst_value=worst)
+                if "hard_limit" in rule:
+                    limit = rule["hard_limit"]["value"]
+                    probe = c.get("worst_value", c["value"])
+                    if probe > limit if rule["must_be"] == "at_most" else probe < limit:
+                        c.update(status="fails", value=probe, limit=limit)
+                        c.pop("share", None)  # the failing value is in metric units
             cells.append(c)
             k = counts[i]
             if c["status"] == "not evaluated":
@@ -269,12 +330,88 @@ def evaluate(doc, table) -> dict:
     }
 
 
+def attach_curves(tables, curves) -> None:
+    """Attach exported native-frame curves by clip without changing input documents.
+
+    All metadata and explicit physics candidates are kept. Missing candidates or
+    incomplete windows stay unevaluated; this function never pads or rescales them.
+    Duplicate clip documents are ambiguous and must be combined by their producer.
+    """
+    from copy import deepcopy
+
+    from .schemas import check
+
+    by_clip = {}
+    for curve in curves:
+        check(curve, "gap_curves", "gap_curves.json")
+        clip = curve.get("clip_id")
+        if isinstance(clip, bool) or not isinstance(clip, (str, int)) or not str(clip):
+            raise ValueError("gap_curves.json: clip_id must identify a clip")
+        if not isinstance(curve.get("metric"), str) or not curve["metric"]:
+            raise ValueError("gap_curves.json: metric must be a metric key")
+        if not isinstance(curve.get("candidates"), dict):
+            raise ValueError("gap_curves.json: candidates must be an object")
+        if str(clip) in by_clip:
+            raise ValueError(f"gap_curves.json: duplicate curves for clip {clip}")
+        by_clip[str(clip)] = curve
+    for table in tables:
+        curve = by_clip.get(str(table["clip_id"]))
+        if curve is not None:
+            table["curves"] = deepcopy(curve)
+
+
 def evaluate_all(doc, tables) -> list:
     return [
         evaluate(doc, t)
         for t in tables
         if (t.get("header") or {}).get("scenario") == doc["interaction_type"]
     ]
+
+
+def verdicts(doc, table) -> list:
+    """Per-column passing targets, matching the browser's full-report export contract."""
+    result = evaluate(doc, table)
+    states = {
+        "met": "meets target",
+        "not met": "does not meet target",
+        "fails": "fails",
+        "not evaluated": "not evaluated",
+    }
+    output = []
+    for index, column in enumerate(table["columns"]):
+        targets = []
+        for row in result["rows"]:
+            rule, cell = row["rule"], row["cells"][index]
+            value = rule["value"]
+            target = {
+                "id": rule["id"],
+                "metric": rule["metric"],
+                "must_be": rule["must_be"],
+                "target": value["value"],
+                "unit": value["unit"],
+                "hard_limit": rule["hard_limit"]["value"] if "hard_limit" in rule else None,
+                "state": states[cell["status"]],
+                "value": cell.get("value"),
+                "worst_frame": cell.get("worst_frame"),
+                "worst_value": cell.get("worst_value"),
+            }
+            if "share_of_window" in rule:
+                target.update(
+                    share_of_window=dict(rule["share_of_window"]),
+                    value_unit=value["unit"] if cell["status"] == "fails" else SHARE_UNIT,
+                )
+            targets.append(target)
+        counts = {
+            key: sum(t["state"] == state for t in targets)
+            for key, state in (
+                ("meets_target", "meets target"),
+                ("does_not_meet_target", "does not meet target"),
+                ("fails", "fails"),
+                ("not_evaluated", "not evaluated"),
+            )
+        }
+        output.append({"column": column, "targets": targets, "counts": counts})
+    return output
 
 
 def rule_text(rule) -> str:
