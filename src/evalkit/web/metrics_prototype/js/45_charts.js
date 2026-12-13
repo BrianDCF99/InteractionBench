@@ -27,7 +27,7 @@ function panelNode(p) {
   return h("div", { class: "cpanel" + (p.dupOf ? " dup" : ""), title: p.key },
     panelSvg(p),
     h("div", {}, h("b", { text: p.name }), p.unit ? h("span", { class: "small muted", text: " (" + p.unit + ")" }) : null),
-    p.better ? h("div", { class: "small muted", text: p.better }) : null,
+    p.better ? helpNote("Interpretation", p.better) : null,
     p.dupOf ? h("span", { class: "badge", text: "same as " + p.dupOf }) : null,
     p.degenerate ? h("span", { class: "badge", text: "near ceiling or nothing to find" }) : null,
     [...reasons].map(([why, who]) => h("div", { class: "small muted", text: who.join(", ") + " " + why })));

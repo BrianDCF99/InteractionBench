@@ -922,19 +922,20 @@ class El {
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
   all(f, out = []) { for (const c of this.children) { if (f(c)) out.push(c); c.all(f, out); } return out; }
 }
-const ids = { status: new El('span'), refresh: new El('button'), sets: new El('div'), runs: new El('div'), notes: new El('div'), jobs: new El('div') };
+const ids = { 'action-status': new El('div'), 'sets-help': new El('span'), 'runs-help': new El('span'), status: new El('span'), refresh: new El('button'), sets: new El('div'), runs: new El('div'), notes: new El('div'), jobs: new El('div') };
 const responses = JSON.parse(fs.readFileSync(process.argv[3], 'utf8')), calls = [];
 const fetch = async (url, opts) => { calls.push({ url, method: (opts && opts.method) || 'GET', body: opts && opts.body });
   const key = (opts && opts.method === 'POST') ? 'POST ' + url : url; const r = responses[key];
   return { ok: r.status < 400, status: r.status, json: async () => r.body }; };
-const document = { createElement: (t) => new El(t), createTextNode: (t) => Object.assign(new El('#text'), { _text: t }), getElementById: (i) => ids[i] };
-const sb = { document, fetch, console, setTimeout: () => 0, encodeURIComponent, JSON, Promise, Object };
+const document = { createElement: (t) => new El(t), createTextNode: (t) => Object.assign(new El('#text'), { _text: t }), getElementById: (i) => ids[i], addEventListener() {} };
+const sb = { document, fetch, console, setTimeout: () => 0, encodeURIComponent, JSON, Promise, Object, window: { addEventListener() {} } };
 vm.createContext(sb);
+vm.runInContext(fs.readFileSync(process.argv[4], 'utf8'), sb);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), sb);
 setTimeout(async () => {}, 0);
 (async () => {
   await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
-  const buttons = ids.runs.all((e) => e.tagName === 'button');
+  const buttons = ids.runs.all((e) => e.tagName === 'button' && /^(Re-evaluate|Evaluate) with/.test(e.textContent));
   const before = { status: ids.status.textContent, sets: ids.sets.textContent, runs: ids.runs.textContent, notes: ids.notes.textContent,
     links: [...ids.runs.all((e) => e.tagName === 'a'), ...ids.sets.all((e) => e.tagName === 'a')].map((a) => a.attrs.href),
     buttons: buttons.map((b) => [b.textContent, 'disabled' in b.attrs]) };
@@ -959,9 +960,17 @@ def test_catalogue_page_renders_runs_and_starts_evaluations(client: Client, tmp_
     }
     (tmp_path / "responses.json").write_text(json.dumps(responses))
     (tmp_path / "dom.js").write_text(NODE_DOM)
+    from evalkit.resources import PROTOTYPE_DIR
+
     page = Path(__file__).parents[1] / "src/interactionbench/evaluation/web/results.js"
     result = subprocess.run(
-        ["node", str(tmp_path / "dom.js"), str(page), str(tmp_path / "responses.json")],
+        [
+            "node",
+            str(tmp_path / "dom.js"),
+            str(page),
+            str(tmp_path / "responses.json"),
+            str(PROTOTYPE_DIR / "js/15_help.js"),
+        ],
         capture_output=True,
         text=True,
         timeout=60,

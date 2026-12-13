@@ -240,15 +240,17 @@ function exportPanel(m) {
   const items = [...EXPORT_ITEMS, ...(DEMO && DEMO.physics ? [PHYSICS_ITEM] : [])];
   const offWhy = (k) => (KINEMATIC_ITEMS.includes(k) && !em.kin.length ? "Needs a kinematic viewer: the physics viewers' numbers are in Physics results (CSV)."
     : k === "physics" && !em.phys.length ? "No physics viewer is chosen." : null);
-  const box = (label, on, set, sub, off) => h("label", { class: "xo" }, h("input", { type: "checkbox", "aria-label": label, checked: on, disabled: !!off, onchange: (e) => { set(e.target.checked); render(); } }), h("span", {}, h("b", { text: label }), h("br"), h("span", { class: "small muted", text: sub })));
+  const box = (label, on, set, sub, off) => h("div", { class: "xo" },
+    h("label", { class: "export-option" }, h("input", { type: "checkbox", "aria-label": label, checked: on, disabled: !!off, onchange: (e) => { set(e.target.checked); render(); } }), h("b", { text: label })),
+    off ? h("span", { class: "small muted", text: sub }) : window.ResearchHelp.note(label, sub));
   return h("div", { class: "wcard xpanel", role: "dialog", "aria-label": "Export" },
     h("div", { class: "step" }, h("h2", { text: "Export" }), h("button", { onclick: () => { r.open = false; render(); } }, "Close")),
-    h("p", { class: "small muted", text: "Choose what to download for the runs on this page. Every file records each run's source, type, clip, method, mode and policy." }),
+    helpNote("Export contents", h("p", { class: "small muted", text: "Choose what to download for the runs on this page. Every file records each run's source, type, clip, method, mode and policy." })),
     h("p", { class: "glabel", text: "What to include" }), items.map(([k, label, sub]) => box(label, r.inc[k] && !offWhy(k), (v) => { r.inc[k] = v; }, offWhy(k) || sub, !!offWhy(k))),
     h("p", { class: "glabel", text: "Which runs" }), m.ex.map((x) => box("Viewer " + (x.i + 1), !r.off[x.i], (v) => { r.off[x.i] = !v; }, tileSummary(x.tl) + (x.phys ? " · run " + x.phys.source.run_id : ""))),
     box("Human mocap values, where available", false, () => {}, "None: the reports hold no per-metric human values.", true),
     h("p", { class: "glabel", text: "CSV layout" }), h("div", { class: "btns" }, [["table", "Like the table (default)"], ["long", "One row per metric per run"]].map(([k, txt]) => h("button", { "aria-pressed": String(r.layout === k), onclick: () => { r.layout = k; render(); } }, txt))),
-    h("pre", { class: "code wrap", "aria-label": "CSV preview", text: lines }),
+    h("details", { class: "export-preview" }, h("summary", { text: "Preview CSV" }), h("pre", { class: "code wrap", "aria-label": "CSV preview", text: lines })),
     h("div", { class: "btns" }, h("button", { disabled: !em.sel.length, onclick: () => downloadExport(m) }, "Download"), h("button", { onclick: () => { r.open = false; render(); } }, "Cancel")),
     r.msg ? h("p", { class: "small", role: "status", text: r.msg }) : null);
 }
@@ -311,12 +313,12 @@ function lineDetails(ty, x, key) {
 // Every threshold the shown report used, with its value, basis (guess / reported / observed / calibrated), source and origin (shipped default or your value). From the report's
 // meta.thresholds; a physics run adds the fall rules from its own block. An older report that recorded none says so.
 function thresholdsCard(t, physBlk, identity) {
-  const rows = [], add = (key, e) => rows.push(h("tr", {}, h("td", { text: e.name || key, title: key }), h("td", { class: "mono", text: thrValue(e) }), h("td", {}, basisChips(e)), h("td", { class: "small muted", text: e.basis_source + " · " + originText(e.origin) })));
+  const rows = [], add = (key, e) => rows.push(h("tr", {}, h("td", { text: e.name || key, title: key }), h("td", { class: "mono", text: thrValue(e) }), h("td", {}, basisChips(e)), h("td", {}, window.ResearchHelp.note(e.name || key, e.basis_source + " · " + originText(e.origin)))));
   Object.entries((t && t.thresholds) || {}).forEach(([k, e]) => add(k, e));
   Object.entries((physBlk && physBlk.thresholds) || {}).forEach(([k, e]) => add(k, e));
-  return h("div", { class: "wcard" }, h("h3", { text: "Thresholds used" + (identity ? " · " + identity : "") }),
-    h("p", { class: "small muted", text: "What each number rests on: guess = picked by us, reported = taken from a source named here (not re-checked), observed = measured on data in hand, calibrated = tuned on clips marked good or bad. Default = read from a shipped file; your value = set by you." }),
-    rows.length ? h("table", { class: "rtab" }, h("thead", {}, h("tr", {}, ["Threshold", "Value", "Basis and origin", "Source"].map((x) => h("th", { text: x })))), h("tbody", {}, rows))
+  return h("details", { class: "card threshold-details" }, h("summary", { text: "Thresholds used" + (identity ? " · " + identity : "") }),
+    helpNote("Threshold provenance", h("p", { class: "small muted", text: "What each number rests on: guess = picked by us, reported = taken from a source named here (not re-checked), observed = measured on data in hand, calibrated = tuned on clips marked good or bad. Default = read from a shipped file; your value = set by you." })),
+    rows.length ? h("div", { class: "table-scroll", tabindex: "0", "aria-label": "Thresholds, scroll for more columns" }, h("table", { class: "rtab" }, h("thead", {}, h("tr", {}, ["Threshold", "Value", "Basis and origin", "Source"].map((x) => h("th", { text: x })))), h("tbody", {}, rows)))
       : h("p", { class: "small" }, basisChips(null), " This report records no basis for its thresholds."));
 }
 function targetsCard(ty, robots) {
@@ -331,7 +333,7 @@ function targetsCard(ty, robots) {
   const g = geometry(vw()), open = (f, x) => () => { vw().frame = atTimeline(g, f, runWin(x.run).fps); location.hash = "#viewer"; };
   return h("div", { class: "wcard" }, h("h2", { text: "Your passing targets" }),
     h("p", { role: "status", class: "mono", text: line }),
-    h("p", { class: "small muted", text: "Under each verdict: yours (closest value, window frames that meet your target, margin) and the tool's default threshold for the same run, labelled with its basis. The default is shown for comparison only: it never colours, orders or counts the runs." }),
+    helpNote("Reading verdicts", h("p", { class: "small muted", text: "Under each verdict: yours (closest value, window frames that meet your target, margin) and the tool's default threshold for the same run, labelled with its basis. The default is shown for comparison only: it never colours, orders or counts the runs." })),
     h("div", { class: "grid small muted", style }, h("span", { text: "Metric" }), h("span", { text: "Target" }), h("span", { text: "Hard limit" }), ...live.map((x) => h("span", { text: candName(x.tl.method) + " (Viewer " + (x.i + 1) + ")" }))),
     doc.rules.map((rule, k) => { const m = rows0[rule.metric];
       return h("div", { class: "grid row", style }, h("span", { text: m ? displayName(m) : rule.metric }),
@@ -357,7 +359,7 @@ function renderResults() {
     return ps.length ? [h("h2", { text: title }), h("div", { class: "cgrid" }, ps.map(panelNode))] : [];
   };
   return h("div", { style: "position:relative" }, h("div", { class: "thead" }, h("div", { style: "flex:1" }, h("h1", { text: "Results" }),
-    h("p", { class: "small muted", text: "Results show the metrics you tick as charts, grouped as in the metrics summary. The first group answers \"how accurate is the robot to the human mocap?\" The dashed line, when there is one, is your own pass/fail line." })),
+    helpNote("Results", h("p", { class: "small muted", text: "Results show the metrics you tick as charts, grouped as in the metrics summary. The first group answers \"how accurate is the robot to the human mocap?\" The dashed line, when there is one, is your own pass/fail line." }))),
     clipSwitch(), h("button", { "aria-expanded": String(r.open), onclick: () => { r.open = !r.open; r.msg = ""; render(); } }, "Export")),
     r.open ? (ety ? exportPanel(m) : h("p", { class: "small", role: "status", text: "Nothing to export: no viewer shows a run with results." })) : null,
     h("h2", { text: "What each viewer is showing" }), h("div", { class: "vgrid" }, shownTiles(vw()).map((tl, i) => (tl.kind ? viewerCard(tl, i) : null)).filter(Boolean)),

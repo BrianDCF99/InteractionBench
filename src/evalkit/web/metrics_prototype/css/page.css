@@ -123,3 +123,54 @@ dialog { background: var(--card); color: var(--fg); border: 1px solid var(--bord
 .gleg { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 8px; font-size: 12px; }
 .gleg-i { display: inline-flex; align-items: center; gap: 6px; }
 .gleg-i svg { flex: none; }
+/* The workspace keeps the work surface quiet; detailed context lives beside its control. */
+a { color:var(--focus); }
+#workspace-nav { max-width:1280px; margin:0 auto; display:flex; align-items:center; gap:24px; padding:20px 16px 12px; }
+.back-link, .workspace-name { white-space:nowrap; font-size:14px; font-weight:600; }
+.back-link { text-decoration:none; border:1px solid var(--border); padding:7px 12px; border-radius:8px; }
+.workflow-links { display:flex; gap:24px; flex:1; }
+.workflow-links a { color:var(--muted); text-decoration:none; display:flex; flex-direction:column; gap:2px; padding:8px 0; border-bottom:2px solid transparent; }
+.workflow-links a span { font-size:11px; }
+.workflow-links a[aria-current=page] { color:var(--fg); border-color:var(--focus); }
+#tabs { max-width:1248px; margin:auto; padding:0 0 6px; gap:6px; border:0; }
+#tabs [role=tab] { border:1px solid var(--border); border-radius:7px; padding:6px 16px; }
+#top:empty { display:none; }
+main { padding:24px 16px 40px; }
+h1 { font-size:28px; line-height:1.2; letter-spacing:-.6px; margin:0 0 14px; }
+.wcard { padding:18px; margin-top:14px; border:1px solid var(--border); }
+.wcard > .wcard { padding:12px; }
+.wcard h2 { font-size:16px; }
+.wcard h3 { font-size:14px; }
+.wcard p { margin:8px 0; }
+button { min-height:32px; }
+.help-trigger { min-height:25px; }
+.vgrid > .wcard { min-width:0; }
+.vgrid { gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); }
+.vlayout > .wcard:last-child { max-width:100%; }
+.stepper { gap:8px; }
+.line, .fld, .btns { gap:10px; }
+.skip { position:fixed; top:-100px; left:16px; z-index:2000; padding:10px; background:var(--card); }
+.skip:focus { top:10px; }
+@media(max-width:700px) { #workspace-nav { flex-wrap:wrap; gap:12px; padding:16px; } .workflow-links { order:3; flex-basis:100%; gap:0; justify-content:space-between; } .workflow-links a { font-size:12px; } .workflow-links a span { font-size:10px; } #workspace-nav > .research-help { margin-left:auto; } #tabs { padding:0 16px; } #tabs [role=tab] { padding:6px 10px; } main { padding:20px 12px; } .wcard { padding:14px; } h1 { font-size:25px; } .rlayout,.layout,.dgrid { min-width:0; } .step { flex-wrap:wrap; } }
+#workspace-flow { max-width:1280px; margin:0 auto; padding:0 16px 32px; display:flex; justify-content:space-between; gap:16px; }
+#workspace-flow a { text-decoration:none; border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-size:13px; }
+.pane-caption { display:flex; gap:8px; align-items:center; margin:8px 0; }
+.table-scroll { max-width:100%; overflow:auto; }
+.grid { overflow-wrap:anywhere; }
+@media(max-width:700px) { .wcard table { font-size:11px; } .kv { grid-template-columns:6em minmax(0,1fr); } }
+input[type=text], input[type=file], textarea { color:var(--fg); background:var(--card); border:1px solid var(--border); border-radius:8px; padding:6px 8px; max-width:100%; min-width:0; font:inherit; }
+main h1 { display:inline-block; margin-right:10px; }
+.page-help { display:inline-flex; vertical-align:middle; }
+.default-comparison { margin:12px 0; }
+.default-comparison > summary, .scenario-preview > summary { cursor:pointer; color:var(--focus); font-size:12px; }
+.wcard { min-width:0; overflow-wrap:anywhere; }
+.thead { min-width:0; flex-wrap:wrap; }
+.thead .chip { white-space:normal; max-width:100%; overflow-wrap:anywhere; }
+.table-scroll table { min-width:580px; width:100%; }
+.export-option { display:flex; gap:8px; flex:1; min-width:0; cursor:pointer; }
+.xo { align-items:center; flex-wrap:wrap; }
+.xo > .small { flex-basis:100%; }
+.export-preview { margin:12px 0; }
+.export-preview > summary { cursor:pointer; color:var(--focus); }
+.fld { min-width:0; max-width:100%; }
+.fld select { min-width:0; }

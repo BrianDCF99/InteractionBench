@@ -397,7 +397,16 @@ def test_the_results_page_drives_every_viewer_with_one_timeline(served: SimpleSe
             deviceScaleFactor=1,
             mobile=False,
         )
-        shown = "(document.body.innerText.match(/the viewer shows frame {}\\b/g) || []).length"
+        # Detailed captions now live in contextual help. Check genuine rendered frames and
+        # their parent acknowledgements, plus visibility, rather than matching hidden copy.
+        shown = (
+            "(ui.v3||[]).filter(x=>x.ready&&x.reported==={0}&&"
+            "x.frame.contentWindow.ibViewer&&x.frame.contentWindow.ibViewer.currentFrame==={0}&&"
+            "x.frame.getBoundingClientRect().width>0&&x.frame.getBoundingClientRect().height>0&&"
+            "x.frame.getBoundingClientRect().left>=0&&x.frame.getBoundingClientRect().top>=0&&"
+            "x.frame.getBoundingClientRect().right<=innerWidth&&"
+            "x.frame.getBoundingClientRect().bottom<=innerHeight).length"
+        )
         try:
             browser.wait(shown.format("0") + " >= 2", 240)
         except TimeoutError as error:
@@ -408,7 +417,7 @@ def test_the_results_page_drives_every_viewer_with_one_timeline(served: SimpleSe
             "'Play').click()"
         )
         browser.wait(shown.format("30") + " >= 2", 120)
-        text = browser.eval("document.body.innerText")
+        text = browser.eval("document.body.textContent")
         assert "stick figure from the human joints" in text and "Hand gap now" in text
         human = browser.eval("document.querySelector('img.vimg').getAttribute('src')")
         # a frame URL names the evaluation it comes from, so a cached frame is never stale
@@ -647,7 +656,16 @@ def test_runs_at_different_frame_rates_share_one_timeline_in_the_browser(served_
             "(m) => [...document.querySelectorAll('iframe')].find((f) => f.src.includes("
             "'replay=' + m)).contentWindow.ibViewer.currentFrame"
         )
-        shown = "(document.body.innerText.match(/the viewer shows frame {}\\b/g) || []).length"
+        # Detailed captions now live in contextual help. Check genuine rendered frames and
+        # their parent acknowledgements, plus visibility, rather than matching hidden copy.
+        shown = (
+            "(ui.v3||[]).filter(x=>x.ready&&x.reported==={0}&&"
+            "x.frame.contentWindow.ibViewer&&x.frame.contentWindow.ibViewer.currentFrame==={0}&&"
+            "x.frame.getBoundingClientRect().width>0&&x.frame.getBoundingClientRect().height>0&&"
+            "x.frame.getBoundingClientRect().left>=0&&x.frame.getBoundingClientRect().top>=0&&"
+            "x.frame.getBoundingClientRect().right<=innerWidth&&"
+            "x.frame.getBoundingClientRect().bottom<=innerHeight).length"
+        )
         try:
             browser.wait(shown.format("0") + " >= 2", 240)
         except TimeoutError as error:
@@ -843,7 +861,16 @@ def test_a_shorter_3d_pane_holds_its_last_frame_past_its_end_in_the_browser(serv
             "(m) => [...document.querySelectorAll('iframe')].find((f) => f.src.includes("
             "'replay=' + m)).contentWindow.ibViewer.currentFrame"
         )
-        shown = "(document.body.innerText.match(/the viewer shows frame {}\\b/g) || []).length"
+        # Detailed captions now live in contextual help. Check genuine rendered frames and
+        # their parent acknowledgements, plus visibility, rather than matching hidden copy.
+        shown = (
+            "(ui.v3||[]).filter(x=>x.ready&&x.reported==={0}&&"
+            "x.frame.contentWindow.ibViewer&&x.frame.contentWindow.ibViewer.currentFrame==={0}&&"
+            "x.frame.getBoundingClientRect().width>0&&x.frame.getBoundingClientRect().height>0&&"
+            "x.frame.getBoundingClientRect().left>=0&&x.frame.getBoundingClientRect().top>=0&&"
+            "x.frame.getBoundingClientRect().right<=innerWidth&&"
+            "x.frame.getBoundingClientRect().bottom<=innerHeight).length"
+        )
         try:
             browser.wait(shown.format("0") + " >= 2", 240)
         except TimeoutError as error:

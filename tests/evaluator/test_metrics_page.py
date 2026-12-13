@@ -60,6 +60,7 @@ JS_SOURCES = [
 SOURCES = [
     Path(B.TEMPLATE),
     SRC / "css" / "page.css",
+    SRC / "css" / "help.css",
     *JS_SOURCES,
     *sorted((SRC / "config").glob("*.json")),
 ]
@@ -85,6 +86,7 @@ def test_builder_leaves_the_input_byte_identical_and_writes_a_new_folder(report,
             "config.js",
             "data.js",
             "css/page.css",
+            "css/help.css",
             *(f"js/{f.name}" for f in sorted((SRC / "js").glob("*.js"))),
             "js/05_builder.js",
             "js/10_rules.js",
@@ -699,7 +701,7 @@ def test_each_built_file_has_no_modules_storage_innerhtml_or_stray_requests_and_
 ):
     out = B.build_page([report], tmp_path / "page").parent
     built = sorted(f for f in out.rglob("*") if f.is_file())
-    assert len(built) == 23
+    assert len(built) == 25  # shared help script and stylesheet are exported too
     for f in built:
         _scan(str(f.relative_to(out)), f.read_text())
     for f in (B.RULES_CORE, out / "js" / "10_rules.js"):

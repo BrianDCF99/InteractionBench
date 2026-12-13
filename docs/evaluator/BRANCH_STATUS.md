@@ -34,3 +34,9 @@ Scientific definitions and thresholds retain the upstream's provisional status. 
 The CPU replay fallback is validated on rigid G1 geometry and supported primitives/meshes. It uses flat RGB lighting without textures, alpha blending, reflections or cast shadows. OpenGL remains preferred.
 
 A fresh clone can run the included synthetic examples/tests after installing the needed extras. Real trials need separately obtained motion/model/policy assets and plugins. Browser 3D needs Godot 4.4.1 and its web template; native viewing needs Godot. Review the implementation and scientific limits before merging. Keep this branch separate from main until that review is complete.
+
+## Results interface update
+
+The run catalogue and evaluation workspace now use labelled circled help, shorter explanations, contextual navigation, per-run replay links and collapsed file/scoring previews. The interface keeps missing-data states, failures, scientific caveats and unfinished controls visible. Long run labels, phone layouts, dark-mode form contrast and rejected-evaluation recovery have dedicated regressions. [Short website guide](UI_GUIDE.md).
+
+The newer upstream `v1.plugin` release is reviewed separately in [the comparison](UPSTREAM_UPDATE.md). Its external plugin API, schema contracts, suggested-limit adoption and fuller feedback have not been migrated into this branch. This UI update does not complete those tasks or the earlier open-work list.

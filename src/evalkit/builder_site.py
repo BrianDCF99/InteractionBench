@@ -15,7 +15,13 @@ from .scenarios.builder import SPEC_PATH
 from .scenarios.scenario import load_clip_defaults
 
 WEB_DIR = Path(__file__).with_name("web")
-WEB_FILES = ("builder.html", "builder_core.js", "overview.html")
+WEB_FILES = (
+    "builder.html",
+    "builder_core.js",
+    "overview.html",
+    "research-help.js",
+    "research-help.css",
+)
 
 
 def preset_results(npz_dir="data/common", clips_config=None, method="omni", echo=print) -> dict:
@@ -64,7 +70,11 @@ def write_builder_files(out, npz_dir="data/common", clips_config=None, echo=prin
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for f in WEB_FILES:
-        shutil.copyfile(WEB_DIR / f, out / f)
+        shared = {
+            "research-help.js": WEB_DIR / "metrics_prototype/js/15_help.js",
+            "research-help.css": WEB_DIR / "metrics_prototype/css/help.css",
+        }
+        shutil.copyfile(shared.get(f, WEB_DIR / f), out / f)
     spec = json.loads(SPEC_PATH.read_text())
     (out / "builder_spec.js").write_text("window.BUILDER_SPEC = " + json.dumps(spec) + ";\n")
     pre = preset_results(npz_dir, clips_config, echo=echo)

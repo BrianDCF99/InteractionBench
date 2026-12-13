@@ -54,6 +54,7 @@ function renderTop() {
 }
 const TABS = CONFIG.tabs;
 function renderTabs() {
+  renderWorkspaceNav();
   const nav = document.getElementById("tabs"), now = route();
   nav.replaceChildren(...TABS.map(([id, label], i) => h("button", { role: "tab", id: "tab-" + id, "aria-selected": String(id === now), "aria-controls": "root",
     tabindex: id === now ? "0" : "-1", onclick: () => { location.hash = "#" + id; },
@@ -65,4 +66,26 @@ function renderTabs() {
     } }, label)));
   const root = document.getElementById("root");
   root.setAttribute("role", "tabpanel"); root.setAttribute("aria-labelledby", "tab-" + now);
+}
+
+// Help keeps complete explanations available without interrupting the working surface.
+const helpNote = (label, ...content) => ["Rules", "Viewer", "Results", "Interaction types", "Data sources"].includes(label)
+  ? h("span", { class: "page-help" }, window.ResearchHelp.note(label, ...content))
+  : h("div", { class: "help-note" }, label, window.ResearchHelp.note(label, ...content));
+function renderWorkspaceNav() {
+  const nav = document.getElementById("workspace-nav");
+  if (!nav) return;
+  const now = route(), paths = [["library", "Library", "Choose an interaction"], ["rules", "Rules", "Set scoring"], ["viewer", "Viewer", "Compare runs"], ["results", "Results", "Review and export"]];
+  const flow = document.getElementById("workspace-flow"), index = paths.findIndex(([id]) => id === now);
+  if (flow) flow.replaceChildren(...[paths[index - 1], paths[index + 1]].filter(Boolean).map(([id, label, sub]) => h("a", { href: "#" + id, "data-next": id }, label + ": " + sub)));
+  nav.replaceChildren(
+    RESULTS_PAGE ? h("a", { class: "back-link", href: "/", text: "All runs" }) : h("span", { class: "workspace-name", text: "Interaction evaluation" }),
+    h("span", { class: "workspace-name", text: RESULTS_PAGE ? "Evaluation workspace" : "Saved metrics" }),
+    window.ResearchHelp.note("workspace", "Choose an interaction in Library, edit scoring in Rules, compare saved runs in Viewer and download from Results. The tabs keep unsaved edits while this page stays open. Apply recomputes the saved clip; navigating alone does not score it."));
+}
+
+function referenceNote(label) {
+  if (!label) return null;
+  const provisional = /stand.in|provisional|not recorded/i.test(label);
+  return h("div", { class: "help-note" }, provisional ? st_chip("guess", "Human reference: provisional") : "Human reference", window.ResearchHelp.note("human reference provenance", label));
 }

@@ -30,7 +30,7 @@ function framesPane(tl, i, color) {
   const c = frameInfo(tl);
   if (!c) return null;   // no run: the v1 box says "no data for this run"
   const img = h("img", { class: "vimg", alt: "Viewer " + (i + 1) + ": " + (tl.kind === "human" ? "human mocap" : candName(tl.method)) + " replay", style: "width:100%;height:auto;display:block;background:#fff" });
-  const cap = h("p", { class: "small muted" });
+  const cap = h("p", { class: "small muted" }), paneNote = paneCaption(cap);
   // the hand-gap line: wrist positions projected into this clip's fixed camera when the frames were rendered (tools/render_demo_frames.py, overlay.json)
   const ov = (DEMO.overlay[tl.clip] || {})[c.run], s = gapSeries(tl);
   let svg = null, line = null, ends = null, label = null, stats = null, lim = null;
@@ -40,9 +40,9 @@ function framesPane(tl, i, color) {
     label = sv("text", { "font-size": 15, "font-weight": 700, "text-anchor": "middle", fill: "#fff", stroke: "#1d1d1b", "stroke-width": 3.5, "paint-order": "stroke", "font-family": "sans-serif" });
     svg = sv("svg", { viewBox: "0 0 " + ov.size[0] + " " + ov.size[1], "aria-label": "Hand gap drawn on the replay", style: "position:absolute;inset:0;width:100%;height:100%;pointer-events:none" }, line, ...ends, label);
   }
-  (ui.imgs = ui.imgs || []).push({ tl, img, cap, c, ov, s, stats, lim, svg, line, ends, label });
+  (ui.imgs = ui.imgs || []).push({ tl, img, cap, brief: paneNote.brief, c, ov, s, stats, lim, svg, line, ends, label });
   for (let k = 0; k < c.n_frames; k++) { const u = frameUrl(tl, k); if (!frameCache.has(u)) { const im = new Image(); im.src = u; frameCache.set(u, im); } }
-  return h("div", {}, h("div", { style: "position:relative;border:3px solid " + color + ";border-radius:6px;overflow:hidden;line-height:0" }, img, svg), cap);
+  return h("div", {}, h("div", { style: "position:relative;border:3px solid " + color + ";border-radius:6px;overflow:hidden;line-height:0" }, img, svg), paneNote.node);
 }
 // ended: the shared time is past the time of the pane's last recorded frame (paneAt, 00_core.js ownFrame: also when its nearest frame rounds to that last
 // frame). The pane holds its last picture, but no line, value, flag or worst mark is drawn on
@@ -87,15 +87,15 @@ function demoPane(tl, i, color) {
   const V = DEMO.viewer3d, s = gapSeries(tl), lim = s ? gapLimit(s.cv, typeById(tl.type)) : null, stats = s && lim ? gapStats(s, lim.cm) : null;
   const phys = tl.mode !== "kinematic" ? physBlock(tl) : null, fallFrame = phys ? phys.fall.first_fall_frame : null, runLabel = tileRun(tl);
   const caption = humanOf(tl, V.caption), label = humanOf(tl, V.label);
-  const src = "viewer3d/index.html" + (name === "replay" ? "" : "?replay=" + encodeURIComponent(name) + (caption ? "&caption=" + encodeURIComponent((runLabel ? runLabel + " · " : "") + caption) : ""));
+  const src = "viewer3d/index.html" + (name === "replay" ? "" : "?replay=" + encodeURIComponent(name) + (caption ? "&caption=" + encodeURIComponent(methodLabel(tl.method) + ", " + (phys ? String(phys.source.controller).toUpperCase() : "kinematic")) : ""));
   const frame = h("iframe", { title: "Viewer " + (i + 1) + ": " + (runLabel || candName(tl.method) + " " + c.kind) + " (InteractionBench viewer)", src, style: "width:100%;aspect-ratio:16/9;border:0;display:block;background:#1a2036" });
-  const cap = h("p", { class: "small muted", text: "Loading the 3D viewer…" }), gap = h("p", { class: "mono", "aria-live": "off" });
+  const cap = h("p", { class: "small muted", text: "Loading the 3D viewer…" }), paneNote = paneCaption(cap), gap = h("p", { class: "mono", "aria-live": "off" });
   const box = h("div", { style: "border:3px solid " + color + ";border-radius:6px;overflow:hidden;line-height:0" }, frame);
-  const wrap = h("div", {}, box, cap, gap, label ? h("p", { class: "small", style: "color:#b3261e;margin:2px 0", text: label }) : null);
+  const wrap = h("div", {}, box, paneNote.node, gap, referenceNote(label));
   // the distance line of the viewer: drawn at the point the report measured at, between the same wrists the chart uses
   const run = phys ? null : runOf(tl), short = phys ? phys.interaction.hand_gap_cm.measurement_point : run && (((run.t.hand_gap_points || {})[run.t.columns[run.col]] || run.t.hand_gap_point || {}).short);
   const meas = { short: short || "point not recorded", point: measurePointOf(short), scenario: tl.type, vals: s ? s.vals : [], fallFrame };
-  const x = { tl, c, s, lim, stats, frame, cap, gap, fallFrame, phys, meas, ready: false, reported: null, sent: null, measureSent: null, canLine: null };
+  const x = { tl, c, s, lim, stats, frame, cap, brief: paneNote.brief, gap, fallFrame, phys, meas, ready: false, reported: null, sent: null, measureSent: null, canLine: null };
   x.timer = setTimeout(() => {
     if (x.ready) return;
     const fb = frameInfo(tl) ? framesPane(tl, i, color) : h("p", { class: "small", role: "status", text: "The 3D viewer did not start. It needs the page served by `evalkit serve` (not file://) and WebGL." });
@@ -127,8 +127,17 @@ function v3Measure(x) {
 }
 const pairWords = (type) => (type === "hug" ? "the closest of the four wrist pairs" : "right wrist to right wrist");
 // f: the shared timeline's frame; the caption names the pane's own frame at that time ("run ended" once the time is past the run's last recorded frame's time)
+function paneCaption(cap) {
+  const brief = h("span", { class: "small muted", text: "Loading replay…" });
+  return { brief, node: h("div", { class: "pane-caption" }, brief, window.ResearchHelp.note("replay details", cap)) };
+}
+function briefCaption(x, at) {
+  if (!x.brief) return;
+  x.brief.textContent = (at.ended ? "Run ended at frame " + (x.c.n_frames - 1) : "Frame " + at.k + paneTime(x, at.k)) + " · " + x.c.n_frames + " frames";
+}
 function v3Caption(x, f) {
   const n = x.c.n_frames, at = paneAt(x, f), p = x.phys;
+  briefCaption(x, at);
   x.cap.textContent = (tileRun(x.tl) ? tileRun(x.tl) + " · " : "") + x.c.kind + " · " + n + " frames at " + (isRate(x.c.fps) ? x.c.fps.toFixed(2) : "?") + " fps · " + (at.ended ? "run ended at frame " + (n - 1) : "frame " + at.k + paneTime(x, at.k))
     + (x.ready ? " · the viewer shows frame " + x.reported : "") + (x.meas.point === null ? " · no distance line: the report measured at the " + x.meas.short : x.canLine === false ? " · this viewer build has no distance line" : x.canLine && vw().showGap ? " · distance line: " + pairWords(x.tl.type) + " at the " + x.meas.short : "")
     + (x.fallFrame !== null && x.fallFrame !== undefined ? " · first fall " + fmt(p.fall.first_fall_time_s) + " s = frame " + x.fallFrame : "");
@@ -169,37 +178,37 @@ function physicsCard(tl) {
   const row = (cells, head) => h("tr", {}, cells.map((c) => h(head ? "th" : "td", { style: "text-align:right;padding:2px 8px", text: c })));
   const errRows = (blk, label) => ["robot1", "robot2"].map((k, i) => row([label + " · robot " + (i + 1), fmt(blk[k].mpjpe_m), fmt(blk[k].local_position_error_m), fmt(blk[k].global_position_error_m), fmt(blk[k].global_yaw_error_rad), fmt(blk[k].joint_angle_rms_rad)]));
   return h("div", { class: "wcard" }, h("h2", { text: (tileRun(tl) || "Physics run") + ((DEMO.text && DEMO.text.physicsCardSuffix) || ": simulator run") }),
-    h("p", { class: "small", style: "color:#b3261e", text: humanOf(tl, DEMO.viewer3d && DEMO.viewer3d.label) }),
-    line("Run " + s.run_id + " · " + s.status + " · retargeter " + s.retargeter + " · controller " + s.controller + " " + JSON.stringify(s.controller_settings) + " · " + s.ticks + " ticks of " + (s.timestep_ns / 1e6) + " ms · root not pinned · reference " + s.reference_sha256.slice(0, 12) + " · outcome " + s.database_sha256.slice(0, 12)),
+    referenceNote(humanOf(tl, DEMO.viewer3d && DEMO.viewer3d.label)),
+    helpNote("Run provenance", line("Run " + s.run_id + " · " + s.status + " · retargeter " + s.retargeter + " · controller " + s.controller + " " + JSON.stringify(s.controller_settings) + " · " + s.ticks + " ticks of " + (s.timestep_ns / 1e6) + " ms · root not pinned · reference " + s.reference_sha256.slice(0, 12) + " · outcome " + s.database_sha256.slice(0, 12))),
     cov.note ? h("p", { class: "small", style: "color:#b3261e;font-weight:600", text: cov.note }) : null,
-    sec("Fall"), thrLine(b, [...(b.fall.rule_selected && !(b.fall.rule_selected.rule === "A" && b.fall.rule_selected.is_default) ? ["fall.rule"] : []), "fall.rule_a.pelvis_z_m", "fall.rule_a.min_duration_s", "fall.rule_a.torso_force_n", "fall.rule_c.height_error_m", "fall.rule_c.rotation_error_rad",
-      ...Object.keys(b.thresholds || {}).filter((k) => k.startsWith("fall.custom."))]), fallRuleLine(b), line("Robot 1 " + fell("robot1") + "; robot 2 " + fell("robot2") + ". First fall: " + (ft === null ? "none" : fmt(ft) + " s = frame " + ff + " of " + s.kept_frames) + ". Rule: " + f.robot1.rule),
-    line("Pelvis height of robot 1 at 0, 0.1 … 1.0 s (m): " + Object.values(f.robot1.pelvis_m_first_second).map(numNA).join(" ") + " · robot 2: " + Object.values(f.robot2.pelvis_m_first_second).map(numNA).join(" ")),
+    sec("Fall"), helpNote("Fall thresholds", thrLine(b, [...(b.fall.rule_selected && !(b.fall.rule_selected.rule === "A" && b.fall.rule_selected.is_default) ? ["fall.rule"] : []), "fall.rule_a.pelvis_z_m", "fall.rule_a.min_duration_s", "fall.rule_a.torso_force_n", "fall.rule_c.height_error_m", "fall.rule_c.rotation_error_rad",
+      ...Object.keys(b.thresholds || {}).filter((k) => k.startsWith("fall.custom."))])), helpNote("Fall rule in force", fallRuleLine(b)), line("Robot 1 " + fell("robot1") + "; robot 2 " + fell("robot2") + ". First fall: " + (ft === null ? "none" : fmt(ft) + " s = frame " + ff + " of " + s.kept_frames) + ". Rule: " + f.robot1.rule),
+    helpNote("Pelvis height samples", line("Pelvis height of robot 1 at 0, 0.1 … 1.0 s (m): " + Object.values(f.robot1.pelvis_m_first_second).map(numNA).join(" ") + " · robot 2: " + Object.values(f.robot2.pelvis_m_first_second).map(numNA).join(" "))),
     sec("Interaction metric beside the fall time"),
     line("Hand gap, window mean (cm), robot measured at the " + gapPoint(g) + ": kinematic reference " +numNA(g.kinematic_reference_window_mean) + " · physics output " + numNA(g.physics_window_mean) + " · before the fall " + numNA(g.physics_window_mean_before_fall) + " · after the fall " + numNA(g.physics_window_mean_after_fall)),
     g.mark ? h("p", { class: "small", style: "color:#b3261e;font-weight:600", text: g.mark }) : null,
     g.not_observed_mark ? h("p", { class: "small", style: "color:#b3261e;font-weight:600", text: g.not_observed_mark }) : null,
     sec("Tracking error against the reference (m, rad)"), tr.all_frames_after_a_fall ? line(tr.all_frames_after_a_fall) : null,
-    h("table", { class: "small" }, row(["", "MPJPE", "local position", "global position", "global yaw", "joint angle RMS"], true), ...errRows(tr.all_frames, "all frames"), ...(tr.before_first_fall && !tr.before_first_fall.status ? errRows(tr.before_first_fall, "before the first fall") : [])),
+    h("div", { class: "table-scroll", tabindex: "0", "aria-label": "Physics measurements, scroll for more columns" }, h("table", { class: "small" }, row(["", "MPJPE", "local position", "global position", "global yaw", "joint angle RMS"], true), ...errRows(tr.all_frames, "all frames"), ...(tr.before_first_fall && !tr.before_first_fall.status ? errRows(tr.before_first_fall, "before the first fall") : []))),
     sec("Contacts (counted from the contact rows) and net force (N)"), ...["robot1", "robot2"].map((k, i) => line("Robot " + (i + 1) + ": floor contact on " + cf[k].ticks_with_floor_contact + " of " + cf[k].ticks + " ticks; floor net force peak " + numNA(cf[k].floor_net_force_peak_n) + " at " + numNA(cf[k].floor_net_force_peak_time_s) + " s; mean vertical " + numNA(cf[k].floor_vertical_mean_before_fall_n) + " before the fall, " + numNA(cf[k].floor_vertical_mean_after_fall_n) + " after (measured after a fall); robot-robot net force peak " + numNA(cf[k].robot_robot_net_force_peak_n))),
     line("Robot-robot contact: " + cf.robot_robot.ticks_with_contact + " ticks (" + cf.robot_robot.contact_rows + " contact rows, counted even when the forces cancel) · contact force symmetry: " + cf.robot_robot.contact_force_symmetry.status.replace(/_/g, " ") + " (" + cf.robot_robot.contact_force_symmetry.reason + ")"),
-    cf.count_resolution ? line("Contact observation " + cf.observation + ": " + cf.count_resolution) : null,
+    cf.count_resolution ? helpNote("Contact observation", "Contact observation " + cf.observation + ": " + cf.count_resolution) : null,
     line("Joint effort: " + effortText(cf.joint_effort)),
-    sec("Not available"), ...Object.entries(b.not_available).map(([k, v]) => line(k.replace(/_/g, " ") + ": not available: " + v.reason)),
-    line("Success on the physics output: not available: " + b.interaction.success.physics.reason));
+    sec("Not available"), ...Object.entries(b.not_available).map(([k, v]) => helpNote(k.replace(/_/g, " ") + ": not available", v.reason)),
+    helpNote("Success on the physics output: not available", b.interaction.success.physics.reason));
 }
 // The Results tab: the physics runs of the shown viewers side by side, the fall time first (beside every number), then the interaction metric, tracking error and contact force.
 // A value measured at or after the first fall carries the words "after the fall".
 function physicsResults() {
   const tiles = physTiles(vw());
-  const head = [h("h2", { text: (DEMO.text && DEMO.text.physicsTitle) || "Physics results (simulator runs)" }), h("p", { class: "small", style: "color:#b3261e", text: (DEMO.viewer3d && DEMO.viewer3d.label) || "" })];
+  const head = [h("h2", { text: (DEMO.text && DEMO.text.physicsTitle) || "Physics results (simulator runs)" }), referenceNote((DEMO.viewer3d && DEMO.viewer3d.label) || "")];
   if (!tiles.length) return [...head, h("p", { class: "small muted", text: "No viewer shows a physics run. Choose Physics PD or YAHMP on a viewer (Edit) to see its results here." })];
   const B = tiles.map(physBlock), th = (t) => h("th", { style: "text-align:left;padding:2px 10px", text: t }), td = (t, bold) => h("td", { style: "padding:2px 10px" + (bold ? ";font-weight:600" : ""), text: t });
   const after = (b, v) => (b.fall.first_fall_time_s !== null && b.interaction.window_frames_after_first_fall > 0 && v !== null ? " (after the fall)" : "");
   const row = (label, cell, bold) => h("tr", {}, th(label), ...B.map((b) => td(cell(b), bold)));
   const allFell = (b) => (b.tracking.frames_after_first_fall > 0 ? " (includes frames after the fall)" : "");
   const frames = (b) => { const s = b.source, c = s.coverage || {}; return (c.frames_observed === undefined ? s.kept_frames : c.frames_observed) + " of " + s.kept_frames + (c.note ? " — " + c.note : ""); };
-  return [...head, h("div", { class: "wcard" }, h("table", { class: "small" },
+  return [...head, h("div", { class: "wcard" }, h("div", { class: "table-scroll", tabindex: "0", "aria-label": "Physics measurements, scroll for more columns" }, h("table", { class: "small" },
     h("tr", {}, h("th"), ...tiles.map((tl) => th(tileRun(tl) || tl.method + " " + tl.mode))),
     row("Run, status", (b) => b.source.run_id + ", " + b.source.status),
     h("tr", {}, th("Human motion"), ...tiles.map((tl) => td(humanOf(tl, DEMO.viewer3d && DEMO.viewer3d.label) || "not stated"))),
@@ -216,7 +225,7 @@ function physicsResults() {
     row("Joint angle RMS, all frames (rad), robot 1 / robot 2", (b) => numNA(b.tracking.all_frames.robot1.joint_angle_rms_rad) + " / " + numNA(b.tracking.all_frames.robot2.joint_angle_rms_rad) + allFell(b)),
     row("Floor net force peak (N), robot 1 / robot 2", (b) => numNA(b.contact_force.robot1.floor_net_force_peak_n) + " / " + numNA(b.contact_force.robot2.floor_net_force_peak_n)),
     row("Robot-robot contact (counted from the contact rows)", (b) => b.contact_force.robot_robot.ticks_with_contact + " ticks; symmetry: " + b.contact_force.robot_robot.contact_force_symmetry.status.replace(/_/g, " ") + " (" + b.contact_force.robot_robot.contact_force_symmetry.reason + ")"),
-    row("Joint effort", (b) => effortText(b.contact_force.joint_effort))),
+    row("Joint effort", (b) => effortText(b.contact_force.joint_effort)))),
     h("p", { class: "small muted", text: "Contact force profile, terrain adaptation, object displacement and the success check on the physics output: not available (see the cards on the Viewer page for the reasons)." })), 
   ];
 }
@@ -230,6 +239,7 @@ function demoFrames(f) {   // called by vsync with the shared timeline's frame: 
   for (const x of ui.imgs || []) {
     const at = paneAt(x, f);
     x.img.src = frameUrl(x.tl, at.k);
+    briefCaption(x, at);
     x.cap.textContent = x.c.kind + " · " + x.c.n_frames + " frames at " + x.c.fps + " fps · " + (at.ended ? "run ended at frame " + (x.c.n_frames - 1) : "frame " + at.k + paneTime(x, at.k));
     demoGap(x, at.k, at.ended);
   }

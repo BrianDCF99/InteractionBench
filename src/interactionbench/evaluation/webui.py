@@ -476,6 +476,7 @@ def evaluation_entries(
         column = columns[item.key]
         entry: dict[str, Any] = {
             "id": item.key,
+            "outcome_key": item.entry.run_key,
             "clip": item.clip,
             "column": column,
             "mode": item.mode,
@@ -1062,7 +1063,9 @@ def page_asset(name: str) -> bytes | None:
     }
     if name in shared:
         return shared[name].read_bytes()
-    allowed = {"css/page.css"} | {f"js/{p.name}" for p in (PROTOTYPE_DIR / "js").glob("*.js")}
+    allowed = {"css/page.css", "css/help.css"} | {
+        f"js/{p.name}" for p in (PROTOTYPE_DIR / "js").glob("*.js")
+    }
     if name not in allowed:
         return None
     return (PROTOTYPE_DIR / name).read_bytes()

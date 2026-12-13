@@ -33,6 +33,8 @@
   .pass { color:var(--ok); font-weight:600; } .fail { color:var(--bad); font-weight:600; }
   .slot { border:2px dashed var(--warn); }
 </style>
+<link rel="stylesheet" href="research-help.css">
+<script defer src="research-help.js"></script>
 </head>
 <body>
 <header>
@@ -47,7 +49,7 @@
     <label for="pair">Contact pair</label><select id="pair"></select>
   </section>
   <section class="card"><h2>2. When is the interaction happening?</h2>
-    <div class="muted">Measured on the HUMAN pair distance. The window starts after the human is this close for N consecutive frames.</div>
+    <div class="muted" data-help="Interaction window">Measured on the HUMAN pair distance. The window starts after the human is this close for N consecutive frames.</div>
     <div class="row"><div><label for="tcm">Trigger distance (cm)</label><input id="tcm" type="number" step="0.5"></div>
     <div><label for="tn">Minimum frames</label><input id="tn" type="number" step="1"></div></div>
   </section>
@@ -65,15 +67,15 @@
 </div>
 <div>
   <section class="card"><h2>In plain words</h2><div id="sentence" class="sentence"></div><div id="errs" class="errs"></div></section>
-  <section class="card"><h2>YAML preview <span class="muted">(same text <code>evalkit new-scenario</code> writes)</span></h2>
+  <section class="card"><h2>YAML preview</h2><div data-help="Scenario YAML">The same text <code>evalkit new-scenario</code> writes.</div>
     <pre id="yaml"></pre>
     <p><button id="copy" class="primary">Copy YAML</button> <button id="copyj">Copy choices.json</button> <span id="copied" class="muted"></span></p>
-    <div class="muted">To write the file and try it on the human clips:</div>
+    <div class="muted" data-help="Run from the terminal">To write the file and try it on the human clips:</div>
     <pre id="cmd"></pre>
   </section>
   <section class="card"><h2>Built-in <span id="ptype"></span> preset on the human clip</h2><div id="preset"></div></section>
   <section class="card"><h2>Check your edited values</h2>
-    <div class="muted">Needs <code>python -m evalkit serve</code> (127.0.0.1 only) and the converted clips. A plain static page cannot run the check.</div>
+    <div class="muted" data-help="Checking edited values">Needs <code>python -m evalkit serve</code> (127.0.0.1 only) and the converted clips. A plain static page cannot run the check.</div>
     <p><label for="vclip" style="display:inline">Clip</label> <input id="vclip" type="text" value="377" style="width:90px"> <button id="validate">Check on human clip</button></p>
     <div id="vout" class="muted">Not connected.</div>
   </section>

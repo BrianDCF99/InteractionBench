@@ -61,3 +61,27 @@ async function discoverResults() {
   }
 }
 if (RESULTS_PAGE) discoveryTimer = setTimeout(discoverResults, 5000);
+
+// A run card opens that outcome's own replay, rather than an arbitrary default method.
+if (RESULTS_PAGE) {
+  const selected = new URLSearchParams(location.search).get("outcome");
+  if (selected) {
+    const entry = (DATA.evaluations || []).find((e) => e.outcome_key === selected);
+    if (entry) {
+      const table = shown().find((t) => t.clip_id === entry.clip && t.columns.includes(entry.column));
+      const type = table && DATA.library.types.find((t) => t.id === table.header.scenario);
+      if (type) {
+        st.type = type.id; st.clip = entry.clip;
+        const r = vw(); r.count = 3;
+        r.tiles.slice(0, r.count).forEach((t) => { t.type = type.id; t.clip = entry.clip; });
+        Object.assign(r.tiles[1], { kind: "robot", method: entry.column, mode: "kinematic", editing: false });
+        Object.assign(r.tiles[2], { kind: "robot", method: entry.column, mode: entry.mode, editing: false });
+        render();
+      }
+    } else {
+      const message = document.createElement("p"); message.className = "failmsg";
+      message.setAttribute("role", "status"); message.textContent = "The selected run is not available in this evaluation set. Choose another saved run.";
+      document.getElementById("workspace-nav").after(message);
+    }
+  }
+}

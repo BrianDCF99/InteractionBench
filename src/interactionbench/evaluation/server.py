@@ -62,7 +62,7 @@ from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, TypeVar, cast
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from ..api import InteractionBenchError
 from ..files import read_bytes
@@ -567,6 +567,10 @@ class ResultsApp:
             if asset is None:
                 raise HTTPError(404, "not found")
             return Response(200, asset, TYPES.get(Path(rest).suffix, "application/octet-stream"))
+        if rest in ("research-help.js", "research-help.css"):
+            asset = page_asset("js/15_help.js" if rest.endswith(".js") else "css/help.css")
+            assert asset is not None
+            return Response(200, asset, TYPES[Path(rest).suffix])
         if rest == "discovery.js":
             return _resource_response("discovery.js")
         page = self.page(name)
@@ -705,7 +709,11 @@ class ResultsApp:
         from evalkit.resources import WEB_DIR
 
         html = (WEB_DIR / "builder.html").read_text(encoding="utf-8")
-        return Response(200, _builder_html(html, page, "api/").encode(), TYPES[".html"])
+        return Response(
+            200,
+            _evaluation_navigation(_builder_html(html, page, "api/"), page.name).encode(),
+            TYPES[".html"],
+        )
 
     def _clip_npz(self, page: Any, clip: str) -> list[tuple[str, Path, Path]]:
         """[(column, common npz, evaluation folder)] of a clip of the page."""
@@ -1088,12 +1096,14 @@ class ResultsApp:
         folder), including its nested files (charts, videos). The site's scenario builder is
         served with its requests pointed at this set's endpoints (`/sets/NAME/api/...`), as the
         set's own builder is; the files on disk stay exactly what `evalkit export-site` wrote."""
-        from .static_site import build_site, site_files
+        from .static_site import build_site, site_files, source_identity
 
         name = rest or "index.html"
         if not artifacts.safe_relative(name) or len(name.split("/")) > 6:
             raise HTTPError(404, "not part of the site")
-        folder = self.state / "sites" / f"{page.name}-{page.fingerprint[:16]}"
+        folder = (
+            self.state / "sites" / f"{page.name}-{page.fingerprint[:16]}-{source_identity()[:16]}"
+        )
         with self._site_lock:
             listing = self._sites.get(folder)
             if listing is None:
@@ -1118,6 +1128,8 @@ class ResultsApp:
         if name == "builder.html":
             # The site's builder sits one folder below the set's endpoints.
             data = _builder_html(data.decode("utf-8"), page, "../api/").encode()
+        if name in ("index.html", "overview.html", "builder.html"):
+            data = _evaluation_navigation(data.decode("utf-8"), page.name).encode()
         kind = TYPES.get(path.suffix.lower(), "application/octet-stream")
         return Response(200, data, kind)
 
@@ -1138,6 +1150,13 @@ class ResultsApp:
             return self._post(parts, body)
         if parts == [""] or parts == ["index.html"]:
             return _resource_response("results.html")
+        if len(parts) == 1 and parts[0] in ("help.js", "help.css"):
+            from .webui import page_asset
+
+            name = "js/15_help.js" if parts[0] == "help.js" else "css/help.css"
+            data = page_asset(name)
+            assert data is not None
+            return Response(200, data, TYPES[Path(parts[0]).suffix])
         if len(parts) == 1 and parts[0] in WEB_FILES:
             return _resource_response(parts[0])
         if parts[0] == "api":
@@ -1244,6 +1263,32 @@ def _discard(path: Path) -> None:
     aside = path.with_name(f".{path.name}-discarded-{uuid.uuid4().hex[:8]}")
     os.replace(path, aside)
     shutil.rmtree(aside, ignore_errors=True)
+
+
+def _evaluation_navigation(html: str, name: str) -> str:
+    """Deterministic context links for directly opened secondary pages of a saved set."""
+    base = "/sets/" + quote(name, safe="") + "/"
+    links = (
+        ("/", "All runs"),
+        (base + "#viewer", "Viewer"),
+        (base + "#rules", "Rules"),
+        (base + "#results", "Results"),
+        (base + "site/overview.html", "Overview"),
+        (base + "builder.html", "Scenario builder"),
+    )
+    nav = (
+        '<nav class="evaluation-nav" aria-label="Evaluation navigation">'
+        + "".join(
+            '<a href="' + escape(url, quote=True) + '">' + label + "</a>" for url, label in links
+        )
+        + "</nav>"
+    )
+    style = (
+        "<style>.evaluation-nav{display:flex;flex-wrap:wrap;gap:8px 18px;flex-basis:100%;"
+        "padding:8px 0;font:13px system-ui}.evaluation-nav a:focus-visible{"
+        "outline:3px solid currentColor;outline-offset:3px}</style>"
+    )
+    return html.replace("</head>", style + "</head>", 1).replace("</header>", nav + "</header>", 1)
 
 
 def _builder_html(html: str, page: Any, endpoint: str) -> str:

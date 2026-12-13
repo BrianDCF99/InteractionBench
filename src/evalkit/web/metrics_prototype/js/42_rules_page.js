@@ -39,8 +39,7 @@ function slider(label, min, max, value, show, set, live) {
     oninput: (e) => { out.textContent = show(Number(e.target.value)); }, onchange: (e) => { set(Number(e.target.value)); out.textContent = show(Number(e.target.value)); live(); } });
   return h("div", { class: "sl" }, inp, out);
 }
-const card = (n, title, why, ...kids) => h("div", { class: "wcard" }, h("div", { class: "step" }, n === null ? null : h("span", { class: "num", text: n > 5 ? n - 1 : n }), h("h2", { text: title }), n === 2 || n === 3 ? stepChip() : null),
-  why ? h("p", { class: "small muted", text: why }) : null, ...kids);
+const card = (n, title, why, ...kids) => h("div", { class: "wcard" }, h("div", { class: "step" }, n === null ? null : h("span", { class: "num", text: n > 5 ? n - 1 : n }), h("h2", { text: title }), why ? window.ResearchHelp.note(title, why) : null, n === 2 || n === 3 ? stepChip() : null), ...kids);
 const notApplicable = (n, title) => card(n, title, "Reach expects no contact, so there is no interaction window and no success task to set here.");
 
 // ---- step 1: which clips this applies to ------------------------------------------------------------------------------------------
@@ -108,7 +107,7 @@ function fallRuleCard(ty) {
   const num = (aria, key, unit) => h("div", { class: "fld" }, h("label", { text: aria }), h("input", { type: "number", min: 0, step: "any", value: f[key], "aria-label": aria, oninput: (e) => { f[key] = e.target.value; f.edited = true; refresh(); } }), h("span", { class: "small muted", text: unit }));
   refresh();
   return h("div", { class: "wcard" }, h("h3", { text: "Fall rule (physics runs)" }),
-    h("p", { class: "small muted", text: "Which rule decides when a robot has fallen. The fall time and the AFTER A FALL marks follow it; the default rule A is always shown beside yours. Choosing never changes a number on this page by itself." }),
+    helpNote("Fall rules", h("p", { class: "small muted", text: "Which rule decides when a robot has fallen. The fall time and the AFTER A FALL marks follow it; the default rule A is always shown beside yours. Choosing never changes a number on this page by itself." })),
     h("div", { class: "btns", role: "group", "aria-label": "Fall rule" }, ["A", "C", "custom"].map((k) => h("button", { "aria-pressed": String(f.rule === k), onclick: () => { f.rule = k; f.edited = true; render(); } }, label[k]))),
     f.rule === "custom" ? h("div", {}, num("Pelvis height (m)", "pelvis", "m: the pelvis below this height counts as down"), num("Minimum time below it (s)", "min", "s: how long it must stay below"),
       num("Floor-contact force (N), optional", "force", "N: a pelvis or torso floor contact above this force also counts as a fall; leave empty to ignore floor contact")) : null,
@@ -163,10 +162,10 @@ function stepWhen(ty, r, t, live) {
     slider("How long", 1, 90, d.trigger.k_frames, (v) => (v / fps).toFixed(2) + " s (" + v + " frames)", (v) => { d.trigger.k_frames = v; markUser(d, ["trigger.k_frames"]); }, live), thrChip(d, t, "trigger.k_frames", live),
     h("p", { class: "sq", text: "How forgiving should the end be?" }),
     slider("Leniency at the end", 0, 2, len, (v) => CONFIG.leniencyNames[v] + " (" + CONFIG.leniencyCm[v] + " cm of slack)", (v) => { d.trigger.margin_m = CONFIG.leniencyCm[v] / 100; markUser(d, ["trigger.margin_m"]); }, live), thrChip(d, t, "trigger.margin_m", live),
-    h("p", { class: "small muted", text: "Strict ends the moment the hands part. Lenient lets them drift a little first. GUESS: only 5 cm matches the shipped scenarios; 0 and 10 cm are placeholders." }),
+    helpNote("Window ending · guess", h("p", { class: "small muted", text: "Strict ends the moment the hands part. Lenient lets them drift a little first. GUESS: only 5 cm matches the shipped scenarios; 0 and 10 cm are placeholders." })),
     h("p", { class: "sq", text: "Ignore the edges of the window" }),
     slider("Trim", 0, 40, Math.round(d.phases.hold_trim_frac * 100), (v) => v + "%", (v) => { d.phases.hold_trim_frac = v / 100; markUser(d, ["phases.hold_trim_frac"]); }, live), thrChip(d, t, "phases.hold_trim_frac", live),
-    h("p", { class: "small muted", text: "Skips the first and last part of the window so the scored part is the steady middle." }), win);
+    helpNote("Window edges", h("p", { class: "small muted", text: "Skips the first and last part of the window so the scored part is the steady middle." })), win);
 }
 
 // ---- step 3: how long it holds ----------------------------------------------------------------------------------------------------

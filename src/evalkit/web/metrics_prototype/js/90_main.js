@@ -1,6 +1,7 @@
 "use strict";
 function render() {
   cancelAnimationFrame(raf);
+  window.ResearchHelp.close();
   const t = cur(), root = document.getElementById("root");
   renderTabs();
   if (route() === "rules") { document.getElementById("top").replaceChildren(); root.replaceChildren(renderRules()); return; }   // needs no report either

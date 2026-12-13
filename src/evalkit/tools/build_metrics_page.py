@@ -77,6 +77,8 @@ def build_page(report_paths, out, template=TEMPLATE, curves=()) -> Path:
         "index.html": Path(template).read_text(encoding="utf-8"),
         "css/page.css": (src / "css" / "page.css").read_text(encoding="utf-8"),
     }
+    if (src / "css" / "help.css").is_file():
+        files["css/help.css"] = (src / "css" / "help.css").read_text(encoding="utf-8")
     files.update(
         {f"js/{p.name}": p.read_text(encoding="utf-8") for p in sorted((src / "js").glob("*.js"))}
     )
@@ -88,7 +90,7 @@ def build_page(report_paths, out, template=TEMPLATE, curves=()) -> Path:
             raise ValueError(f"{name} is copied from {path}; remove it from {src / 'js'}")
         files[name] = path.read_text(encoding="utf-8")
     for ref in re.findall(r'(?:src|href)="([^"]+)"', files["index.html"]):
-        if ref not in files and ref not in ("config.js", "data.js"):
+        if not ref.startswith("#") and ref not in files and ref not in ("config.js", "data.js"):
             raise ValueError(f"index.html refers to {ref}, which is not in the template folder")
     data = {
         **page_data(report_paths),

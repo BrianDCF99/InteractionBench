@@ -28,6 +28,7 @@ import logging
 import re
 import shutil
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,31 @@ from ..files import publish_directory
 from .redact import redact
 
 LISTING = "site-files.json"
+
+
+@lru_cache(maxsize=1)
+def source_identity() -> str:
+    """Cache exported pages per installed presentation, without hashing on every frame request.
+
+    A server restart after an upgrade reads the new templates and builder code once. Old
+    generated sites stay intact, but cannot mask the upgraded pages for unchanged run data.
+    """
+    from evalkit import builder_site, overview_site, site
+    from evalkit.resources import WEB_DIR
+
+    digest = hashlib.sha256()
+    for path in sorted(WEB_DIR.rglob("*")):
+        if path.is_file() and path.suffix in (".html", ".js", ".css", ".json"):
+            digest.update(path.relative_to(WEB_DIR).as_posix().encode() + b"\0")
+            digest.update(path.read_bytes())
+    for name, path in (
+        ("integration", Path(__file__)),
+        ("builder", Path(builder_site.__file__)),
+        ("overview", Path(overview_site.__file__)),
+        ("site", Path(site.__file__)),
+    ):
+        digest.update(name.encode() + b"\0" + path.read_bytes())
+    return digest.hexdigest()
 
 
 def _public_data(text: str, suffix: str, roots: tuple[Path, ...]) -> str:

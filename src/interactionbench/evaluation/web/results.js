@@ -35,13 +35,18 @@ const RB = (() => {
     return "physics: " + c.frames_observed + " of " + c.frames_total + " frames observed" + (c.note ? " — " + c.note : "");
   }
 
+  const help = (label, text) => window.ResearchHelp.note(label, text);
+  const replayURL = (run, ev) => "/sets/" + enc(ev.name) + "/?outcome=" + enc(run.run) + "#viewer";
   function evaluationRow(run, ev) {
     const files = ev.status === "completed" ? ev.outputs.filter((n) => !n.startsWith("frames/") && !n.startsWith("viewer/") && !n.startsWith("common/")) : [];
-    return h("li", {},
-      chip(ev.status), " ", h("b", { text: ev.name }), h("span", { class: "muted small", text: " · clip " + (ev.clip || "?") + " · " + (ev.method || "?") + (ev.scenario ? " · " + ev.scenario : "") + " · " + (ev.finished_at || "") }),
-      ev.reason ? h("div", { class: "small", text: ev.reason }) : null,
-      ev.status === "completed" ? h("div", { class: "small muted", text: coverage(ev) }) : null,
-      files.length ? h("ul", { class: "files small" }, files.map((n) => h("li", {}, h("a", { href: "/api/runs/" + run.run + "/evaluations/" + ev.evaluation_key + "/files/" + n.split("/").map(enc).join("/"), text: n })))) : null);
+    return h("li", { class: "evaluation" },
+      h("div", { class: "row-head" }, chip(ev.status), h("b", { text: ev.name }),
+        h("span", { class: "muted small", text: "Clip " + (ev.clip || "?") + " · " + (ev.method || "?") }),
+        ev.status === "completed" ? h("a", { href: replayURL(run, ev), text: "View replay" }) : null),
+      ev.reason ? h("p", { class: "note small", text: ev.reason }) : null,
+      ev.status === "completed" ? h("div", { class: "small muted" }, coverage(ev), " ", help("evaluation details", (ev.scenario || "") + " · " + (ev.finished_at || ""))) : null,
+      files.length ? h("details", { class: "run-files" }, h("summary", { text: "Files and reports (" + files.length + ")" }),
+        h("ul", { class: "files small" }, files.map((n) => h("li", {}, h("a", { href: "/api/runs/" + run.run + "/evaluations/" + ev.evaluation_key + "/files/" + n.split("/").map(enc).join("/"), text: n }))))) : null);
   }
 
   function evaluateButtons(run, configs) {
@@ -56,15 +61,16 @@ const RB = (() => {
 
   function runRow(run, configs) {
     const s = run.summary, r = run.replay;
-    return h("tr", {},
-      h("td", {}, h("b", { text: s.run_id || run.folder }), h("div", { class: "small muted", text: run.root + ": " + run.folder })),
-      h("td", {}, chip(s.classification), s.execution_status && s.execution_status !== s.classification ? [" ", chip(s.execution_status)] : null,
-        s.reason ? h("div", { class: "small", text: s.reason }) : null,
-        s.termination ? h("div", { class: "small muted", text: "termination: success " + s.termination.success + (s.termination.reason ? " (" + s.termination.reason + ")" : "") }) : null),
-      h("td", { class: "small" }, "controller " + (s.controller || "?") + " · actors " + (s.actors || []).join(", ") + " · last tick " + (s.last_verified_tick === null || s.last_verified_tick === undefined ? "none" : s.last_verified_tick) + (s.simulated_s ? " · " + s.simulated_s.toFixed(2) + " s" : "")),
-      h("td", {}, r.status === "available" ? h("a", { href: "/api/runs/" + run.run + "/replay.json", text: "replay.json" }) : h("span", { class: "small muted", text: "no replay: " + r.reason })),
-      h("td", {}, run.evaluations.length ? h("ul", {}, run.evaluations.map((e) => evaluationRow(run, e))) : h("span", { class: "small muted", text: "not evaluated" }),
-        h("div", {}, evaluateButtons(run, configs))));
+    return h("article", { class: "run-card" },
+      h("div", { class: "row-head" }, h("h3", { text: s.run_id || run.folder }), chip(s.classification),
+        s.execution_status && s.execution_status !== s.classification ? chip(s.execution_status) : null,
+        help("run details", run.root + ": " + run.folder + " · actors " + (s.actors || []).join(", ") + " · last tick " + (s.last_verified_tick == null ? "none" : s.last_verified_tick))),
+      h("p", { class: "muted small" }, (s.controller || "Unknown controller") + (s.simulated_s ? " · " + s.simulated_s.toFixed(2) + " s" : ""),
+        r.status === "available" ? [" · ", h("a", { href: "/api/runs/" + run.run + "/replay.json", text: "Replay data" })] : " · no replay: " + r.reason),
+      s.reason ? h("p", { class: "note", text: s.reason }) : null,
+      s.termination ? h("p", { class: "small", text: "Termination: success " + s.termination.success + (s.termination.reason ? " (" + s.termination.reason + ")" : "") }) : null,
+      run.evaluations.length ? h("ul", { class: "evaluations" }, run.evaluations.map((e) => evaluationRow(run, e))) : h("p", { class: "muted small", text: "Not evaluated" }),
+      h("div", { class: "actions" }, evaluateButtons(run, configs)));
   }
 
   function renderRuns() {
@@ -75,18 +81,22 @@ const RB = (() => {
       data.truncated && data.truncated.length ? h("p", { class: "small note", text: "Folders deeper than " + data.max_depth + " levels were not searched: " + data.truncated.map((t) => t.root + ": " + t.folder).join(", ") + ". Start the server with a larger --max-depth to list them." }) : null,
       data.rejected && data.rejected.length ? h("p", { class: "small note", text: "Not read (an outcome file is a link or not a regular file): " + data.rejected.map((r) => r.root + ": " + r.folder + " (" + r.reason + ")").join(", ") + "." }) : null].filter(Boolean));
     if (!data.runs.length) { box.replaceChildren(h("p", { class: "muted", text: "No saved outcomes in " + data.roots.map((r) => r.label).join(", ") + "." })); return; }
-    box.replaceChildren(h("table", {},
-      h("tr", {}, ["Run", "Execution", "Trial", "Replay", "Evaluations"].map((t) => h("th", { text: t }))),
-      data.runs.map((run) => runRow(run, data.configs))));
+    box.replaceChildren(h("div", { class: "run-grid" }, data.runs.map((run) => runRow(run, data.configs))));
   }
 
   function renderSets() {
     const box = document.getElementById("sets");
-    if (!state.sets.length) { box.replaceChildren(h("p", { class: "muted", text: "No completed evaluations yet. Run `interactionbench evaluate OUTCOME --config FILE`, or evaluate a run below." })); return; }
-    box.replaceChildren(h("table", {}, h("tr", {}, ["Evaluation", "Outcomes", "Clips", "Pages"].map((t) => h("th", { text: t }))),
-      state.sets.map((s) => h("tr", {}, h("td", {}, h("b", { text: s.name })), h("td", { text: String(s.outcomes) }), h("td", { class: "small", text: s.clips.join(", ") }),
-        h("td", {}, h("a", { href: "/sets/" + enc(s.name) + "/", text: "Metrics page" }), " · ", h("a", { href: "/sets/" + enc(s.name) + "/site/", text: "Results site" }), " · ",
-          h("a", { href: "/sets/" + enc(s.name) + "/site/overview.html", text: "Overview" }), " · ", h("a", { href: "/sets/" + enc(s.name) + "/builder.html", text: "Scenario builder" }))))));
+    if (!state.sets.length) { box.replaceChildren(h("p", { class: "muted", text: "No completed evaluations yet. Evaluate a saved run below." }), help("evaluate from the terminal", "Run interactionbench evaluate OUTCOME --config FILE, or start the server with --evaluation-config FILE to evaluate here.")); return; }
+    box.replaceChildren(h("div", { class: "set-grid" }, state.sets.map((s) => h("article", { class: "set-card" },
+      h("h3", { text: s.name }), h("p", { class: "muted", text: s.outcomes + " runs · clips " + s.clips.join(", ") }),
+      h("a", { class: "primary", href: "/sets/" + enc(s.name) + "/#viewer", text: "Compare runs" }),
+      h("div", { class: "secondary-links" }, h("a", { href: "/sets/" + enc(s.name) + "/#rules", text: "Rules" }),
+        h("a", { href: "/sets/" + enc(s.name) + "/#results", text: "Results" })),
+      h("details", {}, h("summary", { text: "More tools" }), h("div", { class: "secondary-links" },
+        h("a", { href: "/sets/" + enc(s.name) + "/", text: "Metrics page" }),
+        h("a", { href: "/sets/" + enc(s.name) + "/site/", text: "Results site" }),
+        h("a", { href: "/sets/" + enc(s.name) + "/site/overview.html", text: "Overview" }),
+        h("a", { href: "/sets/" + enc(s.name) + "/builder.html", text: "Scenario builder" })))))));
   }
 
   function renderJobs() {
@@ -116,20 +126,29 @@ const RB = (() => {
     }
   }
 
+  function actionStatus(message, failed = false) {
+    const box = document.getElementById("action-status");
+    box.hidden = false; box.textContent = message;
+    box.setAttribute("role", failed ? "alert" : "status");
+    box.setAttribute("class", failed ? "action-message error" : "action-message");
+  }
+
   async function submit(run, config, force) {
-    state.busy = true; renderRuns();
+    state.busy = true; renderRuns(); actionStatus("Starting evaluation: " + config);
     try {
       const resp = await fetch("/api/evaluate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ run, config, force }) });
       const body = await resp.json();
       if (!resp.ok) throw new Error(body.error);
-      status("Evaluation " + body.status + ": " + config);
-    } catch (e) { status("Evaluation not started: " + e.message); }
-    state.busy = false;
+      actionStatus("Evaluation " + body.status + ": " + config);
+    } catch (e) { actionStatus("Evaluation not started: " + e.message, true); }
+    state.busy = false; renderRuns();
     await refresh();
   }
 
   return { h, refresh, submit, state, coverage };
 })();
 
+document.getElementById("sets-help").append(window.ResearchHelp.note("evaluation sets", "Each set groups completed evaluations made with the same named configuration. Compare runs opens their replays; Rules changes scoring; Results contains charts and downloads. Execution completed does not mean the interaction succeeded."));
+document.getElementById("runs-help").append(window.ResearchHelp.note("saved runs", "Runs are discovered automatically from the server’s configured folders. Execution and evaluation have separate statuses. Open Files and reports for downloads. Refresh checks for terminal-launched runs too."));
 document.getElementById("refresh").addEventListener("click", () => RB.refresh());
 RB.refresh();

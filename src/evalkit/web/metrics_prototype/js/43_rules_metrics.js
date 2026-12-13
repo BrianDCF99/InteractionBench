@@ -18,7 +18,7 @@ function stepMetrics(ty, r, t, live) {
         : items.length ? [h("p", { class: "glabel", text: title }), h("div", {}, items.map(pill))] : [];
     }),
     own.length ? [h("p", { class: "glabel", text: "Your metrics" }), h("div", {}, own), h("p", { class: "small muted", text: "Your own metrics are listed in the metrics file you export; evalkit does not compute them." })] : null,
-    h("p", { class: "small muted", text: "Hand gap and task success only exist inside the window; the rest are measured over the whole clip." }));
+    helpNote("Measurement windows", h("p", { class: "small muted", text: "Hand gap and task success only exist inside the window; the rest are measured over the whole clip." })));
 }
 
 // ---- step 5: bring your own metrics ---------------------------------------------------------------------------------------------------
@@ -46,5 +46,5 @@ function stepOwn(ty, r, t, live) {
     r.own.length ? h("div", {}, h("p", { class: "glabel", text: "We matched your names. Please check them." }),
       h("table", { class: "own" }, h("thead", {}, h("tr", {}, h("th", { text: "Your name" }), h("th", { text: "Our metric" }), h("th", {}))), h("tbody", {}, rows)),
       h("div", { class: "btns" }, h("button", { onclick: () => { r.own.forEach((m) => { m.confirmed = true; if (m.maps_to !== "own" && !r.ticked.includes(m.maps_to)) r.ticked.push(m.maps_to); }); r.ownMsg = "Matches confirmed. Matched metrics are ticked in step 4; the rest are listed there as yours."; render(); } }, "Confirm matches")),
-      r.ownMsg ? h("p", { class: "small", role: "status", text: r.ownMsg }) : null) : h("p", { class: "small muted", text: "No file yet. The format holds names, units and which direction is better: no numbers." }));
+      r.ownMsg ? h("p", { class: "small", role: "status", text: r.ownMsg }) : null) : helpNote("Metric file format", h("p", { class: "small muted", text: "No file yet. The format holds names, units and which direction is better: no numbers." })));
 }

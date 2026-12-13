@@ -151,7 +151,7 @@ interactionbench run SETUP --run-id ID --evaluate --evaluation-config g1-handsha
 interactionbench results --runs runs/yahmp/runs --open
 ```
 
-`results` serves a local page with every saved run, its evaluations, replays and the evaluator's metrics page (Library, Rules, Viewer, Results). See [evaluating outcomes](docs/evaluation.md#evaluate-an-outcome), [browsing results](docs/evaluation.md#browse-results) and the [evaluator's capabilities](docs/evaluator/capabilities.md).
+`results` serves a local page with every saved run, its evaluations, replays and the evaluator's metrics page (Library, Rules, Viewer, Results). See the [short website guide](docs/evaluator/UI_GUIDE.md), the [new upstream comparison](docs/evaluator/UPSTREAM_UPDATE.md), [evaluating outcomes](docs/evaluation.md#evaluate-an-outcome), [browsing results](docs/evaluation.md#browse-results) and the [evaluator's capabilities](docs/evaluator/capabilities.md).
 
 ## Extend the pipeline
 

@@ -45,11 +45,11 @@ function stepLines(ty, r, t, live) {
     h("button", { "aria-label": "Remove line " + x.id, onclick: () => { doc.rules.splice(i, 1); r.errs = []; r.note = ""; render(); } }, "Remove")));
   const suggested = preset ? preset.rules.filter((x) => choices.some((c) => c.key === x.metric)) : [];
   return card(6, "Your pass/fail lines", "A pass/fail line turns a measured number into \"met\" or \"not met\". You decide where each line sits. The tool never decides for you.",
-    h("div", { class: "wcard" }, h("b", { text: "How a line works" }), h("ol", {},
+    h("div", { class: "wcard" }, h("b", { text: "How a line works" }), helpNote("Writing a passing target", h("ol", {},
       h("li", {}, h("b", { text: "Pick a metric" }), " you chose in step 4, for example Hand gap."),
       h("li", {}, h("b", { text: "Say which direction is good." }), " \"At most\" keeps a metric small (for example hand gap, robot overlap, foot skating) and \"At least\" keeps it large (for example contact preserved). Which direction is good is your decision, not the tool's."),
-      h("li", {}, h("b", { text: "Give a value" }), " in the metric's own units, such as 30 cm.")),
-      h("p", { class: "small muted", text: "Every robot run on a clip of this type is then marked met or not met for that line. A metric with no line is still measured and shown, just without a verdict." })),
+      h("li", {}, h("b", { text: "Give a value" }), " in the metric's own units, such as 30 cm."))),
+      helpNote("Passing targets", h("p", { class: "small muted", text: "Every robot run on a clip of this type is then marked met or not met for that line. A metric with no line is still measured and shown, just without a verdict." }))),
     h("p", { class: "glabel", text: "Your lines for " + ty.name }), lines.length ? lines : h("p", { class: "small muted", text: "None yet." }),
     h("p", { class: "glabel", text: "Add a line" }),
     tab ? h("div", { class: "line" },
@@ -66,14 +66,14 @@ function stepLines(ty, r, t, live) {
     limErr,
     h("div", {}, h("span", { class: "small muted", text: "Reads as" }), reads),
     h("p", { class: "glabel", text: "Shipped example values for " + ty.name }),
-    h("p", { class: "small muted", text: "Examples, not recommendations: values that ship with the tool so you can see how a line reads. Each shows its basis; \"Use\" copies it into your lines and you can change it." }),
+    helpNote("Example values", h("p", { class: "small muted", text: "Examples, not recommendations: values that ship with the tool so you can see how a line reads. Each shows its basis; \"Use\" copies it into your lines and you can change it." })),
     suggested.length ? suggested.map((x) => h("div", { class: "fld" }, h("span", { text: ruleSentence(tab, x) }), sourceTag(x.value.source),
       h("button", { onclick: () => { addLine(ty, r, { metric: x.metric, must_be: x.must_be, value: String(x.value.value), source: x.value.source }); render(); } }, "Use")))
       : h("p", { class: "small muted", text: "None for this type." }),
     h("p", { class: "glabel", text: "Where a number comes from" }),
     [["guess", "A starting value we picked. Not checked against anything."], ["reported", "A value taken from a paper or dataset, with the source named."],
      ["observed", "Measured on the human mocap clips you have, for example the largest hand gap a person showed."], ["calibrated", "Tuned using clips you marked as good or bad."]]
-      .map(([k, txt]) => h("div", { class: "fld" }, st_chip(k, k), h("span", { class: "small", text: txt }))), fallRuleCard(ty));
+      .map(([k, txt]) => h("div", { class: "fld" }, st_chip(k, k), window.ResearchHelp.note(k, txt))), fallRuleCard(ty));
 }
 
 // ---- right column: preview (easy to drop: delete this function and its one call), scenario file, export / import ---------------------------
@@ -82,10 +82,10 @@ function previewCard(ty, r) {
   if (!t) return h("div", { class: "wcard" }, h("h3", { text: "Preview" }), h("p", { class: "small muted", text: "No report for this type is loaded in the page, so there is nothing to check your lines against." }));
   const style = colsStyle(t.columns.length), rows = ["awd", "contact_preservation"].map((k) => allRows(t).find((x) => x.r.key === k)).filter(Boolean);
   return h("div", { class: "wcard" }, h("h3", { text: "Preview on clip " + t.clip_id }),
-    doc.rules.length ? rulesResultTable(tt, RulesCore.evaluate(doc, tt)) : h("p", { class: "small muted", text: "No lines yet." }), builtinBlock(t),
+    doc.rules.length ? rulesResultTable(tt, RulesCore.evaluate(doc, tt)) : h("p", { class: "small muted", text: "No lines yet." }), h("details", { class: "default-comparison" }, h("summary", { text: "Tool default comparison (untuned)" }), builtinBlock(t)),
     h("p", { class: "glabel", text: "Compared with the human mocap" }),
     h("div", { class: "grid small muted", style }, h("span"), ...t.columns.map((c, i) => candSpan(t, i, candName(c), "cn"))),
-    rows.map(({ r: row }) => h("div", { class: "grid row", style }, h("span", { text: displayName(row) + (dirText(row) ? " (" + dirText(row) + ")" : "") }),
+    rows.map(({ r: row }) => h("div", { class: "grid row", style }, h("span", {}, displayName(row), dirText(row) ? window.ResearchHelp.note(displayName(row), dirText(row)) : null),
       ...row.cells.map((c, i) => (isNum(c) ? candSpan(t, i, fmt(c.value), "mono") : h("span", { class: "muted", text: "n/a" }))))),
     h("p", { class: "small muted", text: "Checked in this page. report.json is not changed." }));
 }
@@ -109,8 +109,8 @@ function fileCard(ty, r, live) {
     const rd = new FileReader(); rd.onload = () => { importFile(ty, r, String(rd.result)); render(); }; rd.onerror = () => { r.errs = ["file: could not be read"]; render(); }; rd.readAsText(f);
   } });
   const preset = presetOf(ty);
-  return h("div", { class: "wcard" }, h("h3", { text: "Scenario file this page writes" }), pre, errs,
-    h("p", { class: "small muted", text: "Plus the metrics you chose and your pass/fail lines." }),
+  return h("div", { class: "wcard" }, h("h3", { text: "Scenario file this page writes" }), h("details", { class: "scenario-preview" }, h("summary", { text: "Preview YAML" }), pre), errs,
+    helpNote("Scenario files", "The scenario file includes the metrics you chose and your pass/fail lines. Export downloads these settings; Preview YAML shows the exact file. Import accepts an existing scenario or rules file."),
     h("div", { class: "btns" }, exp, h("button", { disabled: !preset, title: preset ? null : "no preset for this type", onclick: () => { setLines(ty, r, preset, "Loaded the " + baseOf(ty) + " preset: " + CONFIG.presetNote + "."); render(); } }, "Load a preset")),
     h("div", { class: "fld" }, h("label", { text: "Import" }), imp),
     r.note ? h("p", { class: "small", role: "status", text: r.note }) : null);
@@ -152,7 +152,7 @@ function applyCard(ty, r, live) {
     changed.textContent = a && docKey(a.scenarioDoc || {}) !== docKey(outDoc(r)) ? "Your settings changed since this Apply: Apply again to use them." : "";
   });
   return h("div", { class: "wcard" }, h("h3", { text: "Apply to the evaluations" }),
-    h("p", { class: "small muted", text: "Computes every evaluation of clip " + t.clip_id + " again with this scenario: each method's report and each physics run, read again from its outcome. The Viewer, Results and Export then show the new numbers; your pass/fail lines are checked against them in the page." }),
+    helpNote("Apply", h("p", { class: "small muted", text: "Computes every evaluation of clip " + t.clip_id + " again with this scenario: each method's report and each physics run, read again from its outcome. The Viewer, Results and Export then show the new numbers; your pass/fail lines are checked against them in the page." })),
     btn, why, status, changed,
     a ? h("p", { class: "small", text: "Applied to clip " + a.clip + " (" + a.folder + "): " + a.sentence } ) : null,
     a ? h("button", { onclick: () => { st.applied = null; st.fall.edited = false; st.focus = null; render(); } }, "Reset to the evaluated results") : null);
@@ -180,7 +180,7 @@ function renderRules() {
   const go = (n) => () => { r.step = n; render(); };
   const body = step(ty, r, t, live), side = h("div", { class: "panel" }, previewCard(ty, r), fileCard(ty, r, live), applyCard(ty, r, live));
   return h("div", {}, h("h1", { text: "Rules" }), banner(),
-    h("p", { class: "small muted", text: "Say what the interaction is, which metrics to measure, and what counts as success. The tool measures; the pass/fail lines are yours. This page writes the scenario file for you." + (RESULTS_PAGE ? " Apply (right) computes the evaluations of a clip again with it." : "") }),
+    helpNote("Rules", h("p", { class: "small muted", text: "Say what the interaction is, which metrics to measure, and what counts as success. The tool measures; the pass/fail lines are yours. This page writes the scenario file for you." + (RESULTS_PAGE ? " Apply (right) computes the evaluations of a clip again with it." : "") })),
     h("div", { class: "dgrid" }, h("div", { class: "panel" },
       h("div", { class: "stepper" }, STEPS.map((label, i) => ({ label, n: i + 1 })).filter((x) => !HIDDEN_STEPS.includes(x.n)).map((x, k) => h("button", { class: "stp" + (r.step === x.n ? " on" : ""), "aria-current": r.step === x.n ? "step" : null, onclick: go(x.n) }, h("span", { class: "stn", text: k + 1 }), x.label))),
       body,

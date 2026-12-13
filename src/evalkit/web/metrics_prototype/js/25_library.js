@@ -73,18 +73,18 @@ function libraryDetail(ty) {
     h("dt", { text: "Your pass/fail lines" }), h("dd", {}, lines.length ? lines : "None yet."),
     h("dt", { text: "Clips of this type" }), h("dd", {}, ty.clips.length ? ty.clips.map((c) => h("div", { text: "Clip " + c.clip + " · " + c.source })) : "No clips yet")),
     h("div", { class: "btns" }, h("button", { disabled: !ty.doc, title: ty.doc ? null : "this type has no scenario yet", onclick: edit }, "Edit interactions")),
-    h("p", { class: "small muted", text: "Edit interactions opens the Rules page, where you can overwrite this type's defaults." }));
+    helpNote("Editing this type", h("p", { class: "small muted", text: "Edit interactions opens the Rules page, where you can overwrite this type's defaults." })));
 }
 
 const libNav = () => h("div", { class: "btns", role: "group", "aria-label": "Library" }, [["types", "Interaction types"], ["sources", "Data sources"]].map(([k, txt]) =>
   h("button", { "aria-pressed": String((st.libView || "types") === k), onclick: () => { st.libView = k; render(); } }, txt)));
 function renderLibrary() {
-  if (st.libView === "sources") return h("div", {}, libNav(), h("h1", { text: "Data sources" }), h("p", { class: "small muted", text: "Say where your clips come from. For well-known sources the skeleton and frame rate are filled in." }), renderSources());
+  if (st.libView === "sources") return h("div", {}, libNav(), h("h1", { text: "Data sources" }), helpNote("Data sources", h("p", { class: "small muted", text: "Say where your clips come from. For well-known sources the skeleton and frame rate are filled in." })), renderSources());
   const types = DATA.library.types, mine = types.filter((x) => x.based_on);
   st.type = st.type || types[0].id;
   const ty = typeById(st.type);
   return h("div", {}, libNav(), h("h1", { text: "Interaction types" }),
-    h("p", { class: "small muted", text: "Every clip belongs to one interaction type. Browse the defaults, add your own, and edit what each type measures." }),
+    helpNote("Interaction types", h("p", { class: "small muted", text: "Every clip belongs to one interaction type. Browse the defaults, add your own, and edit what each type measures." })),
     h("div", { class: "dgrid" }, h("div", { class: "panel" },
       h("div", { class: "wcard" }, h("h3", { text: "Default interaction types" }), types.filter((x) => !x.based_on).map(libraryRow)),
       DEMO_MENUS ? h("p", { class: "small muted", text: "Not in this demo: " + DEMO.not_in_demo.join(", ") + "." }) : h("div", { class: "wcard" }, h("h3", { text: "Your interaction types" }), mine.length ? mine.map(libraryRow) : h("p", { class: "small muted", text: "None yet." }),

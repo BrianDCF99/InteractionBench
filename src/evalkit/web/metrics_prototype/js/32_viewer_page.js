@@ -215,8 +215,8 @@ function tileView(r, i) {
   let body;
   if (!tl.kind) {
     body = h("div", { class: "vpick" }, h("p", { class: "sq", text: "What do you want to watch here?" }),
-      h("button", { onclick: () => { tl.kind = "human"; tl.editing = true; render(); } }, "Human mocap: the reference clip. Needs a source, interaction type and clip."),
-      h("button", { onclick: () => { tl.kind = "robot"; tl.editing = true; render(); } }, "Retargeted robot: one method's result. Also needs a method, mode and policy."));
+      h("button", { onclick: () => { tl.kind = "human"; tl.editing = true; render(); } }, "Human mocap: the reference clip"),
+      h("button", { onclick: () => { tl.kind = "robot"; tl.editing = true; render(); } }, "Retargeted robot: one method"));
   } else if (tl.editing) {
     const clips = ty ? ty.clips.map((c) => [c.clip, "Clip " + c.clip]) : [];
     body = h("div", {}, sel("Motion capture source", "src", DATA.library.sources.map((s) => [s, s])),
@@ -234,7 +234,7 @@ function tileView(r, i) {
     body = h("div", {}, h("p", { class: "small muted", text: tileSummary(tl) }),
       DEMO && demoPane(tl, i, color) || h("div", { class: "vpane", style: "background:" + color }, tl.kind === "human" ? ["Human mocap (the reference)", h("br"), "video placeholder"]
         : ["Viewer " + (i + 1), h("br"), candName(tl.method) + " · " + modeName(tl.mode).toLowerCase(), h("br"), run ? "video placeholder" : "no data for this run"]),
-      h("p", { class: "small muted", text: tl.kind === "human" ? "What the people actually did." + (DEMO ? "" : " Placeholder.") : "What the robots did, same moment." + (DEMO ? "" : " Placeholder.") }));
+      helpNote("Reference and robot", h("p", { class: "small muted", text: tl.kind === "human" ? "What the people actually did." + (DEMO ? "" : " Placeholder.") : "What the robots did, same moment." + (DEMO ? "" : " Placeholder.") })));
   }
   return h("div", { class: "wcard" }, head, body);
 }
@@ -258,7 +258,7 @@ function timeline(r, g, fl) {
   return h("div", {}, strip, scrub, text, h("div", { class: "btns" }, play, toWindow,
     previous, next,
     h("button", { disabled: ft.worst === null, onclick: go(() => ft.worst) }, "Jump to worst frame"), h("label", { class: "small", text: "Speed " }, speed)),
-    h("p", { class: "small muted", text: windowNote(g) }));
+    helpNote("Timeline legend", h("p", { class: "small muted", text: windowNote(g) })));
 }
 function vsync() {   // update the moving parts without redrawing, so the slider keeps its focus
   const r = vw(), v = ui.v; if (!v) return;
@@ -325,7 +325,7 @@ function replayCard(r, fl, g0) {
     h("div", { class: "fld" }, h("label", { text: "Jump using the flags of" }), h("select", { "aria-label": "Jump using the flags of", disabled: !robots.length, onchange: (e) => { r.from = Number(e.target.value); render(); } },
       robots.map(([, i]) => h("option", { value: i + 1, selected: i + 1 === r.from }, "Viewer " + (i + 1))))),
     h("button", { disabled: fl.worst === null, onclick: jumpTo(ft.worst) }, "Jump to worst frame"), h("button", { disabled: fl.best === null, onclick: jumpTo(ft.best) }, "Jump to best frame")),
-    h("p", { class: "small muted", text: fl.note + (fl.worst !== null ? " Worst frame: " + fl.worst + frameTime(g, fl.worst, fl.fps) + ". Best frame: " + fl.best + frameTime(g, fl.best, fl.fps) + "." : "") }),
+    helpNote("Flagged frames", h("p", { class: "small muted", text: fl.note + (fl.worst !== null ? " Worst frame: " + fl.worst + frameTime(g, fl.worst, fl.fps) + ". Best frame: " + fl.best + frameTime(g, fl.best, fl.fps) + "." : "") })),
     h("div", {}, box("Only play flagged frames", "only"), " ", box("Loop", "loop"), " ", DEMO ? box("Show hand gap on the clip", "showGap") : box("Draw a line between the two wrists", "line", "needs the video panes, which are placeholders")),
     r.replay === "hand_gap" ? h("div", { class: "line" }, h("div", {}, h("span", { class: "small muted", text: "Hand gap now (first robot viewer)" }), ui.gapNow)) : null,
     !per ? h("div", { class: "wcard" }, h("h3", { text: "Per-frame chart" }), h("p", { class: "small muted", text: "No per-frame values for this metric in the demo." }))   // never the hand-gap curve under another metric's name
@@ -363,7 +363,7 @@ function summaryPanel(r) {
   if (!r.panel) return h("button", { class: "sidetab", "aria-label": "Open the metrics summary", onclick: () => { r.panel = true; render(); } }, h("b", { text: "Metrics summary" }), h("span", { class: "small muted", text: badge }));
   const style = "grid-template-columns:minmax(0,1.4fr)" + " minmax(0,1fr)".repeat(Math.max(1, s.robots.length));
   return h("div", { class: "wcard" }, h("div", { class: "step" }, h("h2", { text: "3 · Metrics summary" }), h("button", { "aria-label": "Collapse the metrics summary", onclick: () => { r.panel = false; render(); } }, "Collapse")),
-    h("p", { class: "small muted", text: "Each viewer's values next to the lines you set on the Rules page. Human mocap viewers are the reference and are not scored." }),
+    helpNote("Metrics summary", h("p", { class: "small muted", text: "Each viewer's values next to the lines you set on the Rules page. Human mocap viewers are the reference and are not scored." })),
     s.robots.length ? null : h("p", { class: "small", text: "No retargeted robot viewer yet. Choose \"Retargeted robot\" in a viewer to see its metrics here." }),
     s.robots.length ? h("div", { class: "grid small", style }, h("span"), s.robots.map((x) => h("span", {}, h("b", { text: "Viewer " + (x.i + 1) }), h("br"), candName(x.tl.method) + " · " + modeName(x.tl.mode).toLowerCase(), h("br"), s.tally(x)))) : null,
     s.groups.flatMap((g) => [h("p", { class: "glabel", text: g.title }), ...g.rows.map((row) => h("button", { class: "grid row clickable", style, title: "replay this metric", onclick: () => { const id = /^hand_gap/.test(row.metric || row.key) ? "hand_gap" : CONFIG.viewer.replayOf[row.key] || "m:" + (row.metric || row.key); if (replayOptions(r).some((x) => x.id === id)) { r.replay = id; render(); } } },
@@ -380,10 +380,10 @@ function renderViewer() {
   const setup = h("div", { class: "wcard" }, h("div", { class: "line" },
     h("div", { class: "fld" }, h("span", { text: "How many viewers" }), h("div", { class: "btns", role: "group", "aria-label": "How many viewers" }, VIEWER_COUNTS.map((n) => h("button", { "aria-pressed": String(r.count === n), onclick: () => { r.count = n; if (r.from > n) r.from = 2; render(); } }, String(n))))),
     h("label", { class: "small" }, h("input", { type: "checkbox", checked: true, disabled: true, title: "one timeline drives every viewer for now" }), " Keep all viewers on the same frame")),
-    h("p", { class: "small muted", text: DEMO && DEMO.physics ? ((DEMO.text && DEMO.text.viewerIntro) || "Saved runs in the InteractionBench viewer") + " (" + DEMO.viewer3d.label + "): the kinematic reference and the simulator runs. Choose Retargeting and Physics for a viewer with Edit; a choice without data is disabled and says why." : "Start each viewer by choosing its type. Methods: GMR and OmniRetarget for now. Modes: only kinematic replay has results. Policy names are examples: no policy list exists in the repo." }));
+    helpNote("Viewer setup", h("p", { class: "small muted", text: DEMO && DEMO.physics ? ((DEMO.text && DEMO.text.viewerIntro) || "Saved runs in the InteractionBench viewer") + " (" + DEMO.viewer3d.label + "): the kinematic reference and the simulator runs. Choose Retargeting and Physics for a viewer with Edit; a choice without data is disabled and says why." : "Start each viewer by choosing its type. Methods: GMR and OmniRetarget for now. Modes: only kinematic replay has results. Policy names are examples: no policy list exists in the repo." })));
   const watch = h("div", { class: "wcard" }, h("h2", { text: "1 · Watch" }), h("div", { class: "vgrid" }, shownTiles(r).map((_, i) => tileView(r, i))), timeline(r, g, fl));
   const t = (shownTiles(r).map(runOf).find(Boolean) || {}).t;
-  const out = h("div", {}, h("h1", { text: "Viewer" }), failBanner(r, g), h("p", { class: "small muted", text: "Watch one or more runs side by side, then compare their metrics. Each viewer has its own source, type, clip, retargeting method, mode and policy." }),
+  const out = h("div", {}, h("h1", { text: "Viewer" }), failBanner(r, g), helpNote("Viewer", h("p", { class: "small muted", text: "Watch one or more runs side by side, then compare their metrics. Each viewer has its own source, type, clip, retargeting method, mode and policy." })),
     setup, h("div", { class: "vlayout" }, watch, summaryPanel(r)), replayCard(r, fl, g), ...(DEMO && DEMO.physics ? physicsCards(r) : []),
     t ? h("details", { class: "card" }, h("summary", { text: "Report details (from report.json)" }), headerBlock(t), checksLine(t), warningsBlock(t)) : null,
     h("div", { class: "nav" }, h("button", { onclick: () => { location.hash = "#rules"; } }, "Back"), h("button", { class: "primary", onclick: () => { location.hash = "#results"; } }, "Next: see results")));
