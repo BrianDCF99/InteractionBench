@@ -30,6 +30,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -206,10 +207,30 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _host_ok(self) -> bool:
         return (self.headers.get("Host") or "").rsplit(":", 1)[0] in ("127.0.0.1", "localhost")
+
+    def _error(self, error):
+        diagnostic = uuid.uuid4().hex[:12]
+        # Details stay in the operator's stderr, never in the served site or API.
+        self.log_error("request failed (%s): %s: %s", diagnostic, type(error).__name__, error)
+        if isinstance(error, ApplyError):
+            message = "the report failed"
+        elif isinstance(error, ValueError):
+            message = str(error)
+            if (
+                not message
+                or len(message) > 500
+                or any(char in message for char in ("/", "\\", "\n", "\r"))
+                or "Traceback" in message
+            ):
+                message = "Invalid request; see the server diagnostic"
+        else:
+            message = "Request could not be completed; see the server diagnostic"
+        return {"error": message, "diagnostic": diagnostic}
 
     def do_GET(self):
         if not self._host_ok():
@@ -218,14 +239,56 @@ class Handler(SimpleHTTPRequestHandler):
             return self._types(lambda: {"types": library_data(user_dir=self.user_dir)["types"]})
         super().do_GET()
 
-    do_HEAD = do_GET
+    def do_HEAD(self):
+        if not self._host_ok():
+            return self._json(403, {"error": "Host must be 127.0.0.1 or localhost"})
+        if self.path == "/api/types":
+            return self._types(lambda: {"types": library_data(user_dir=self.user_dir)["types"]})
+        super().do_HEAD()
+
+    def translate_path(self, path):
+        root = Path(self.directory).resolve()
+        target = Path(super().translate_path(path)).resolve()
+        if not target.is_relative_to(root):
+            raise ValueError("outside the served site")
+        return str(target)
+
+    def send_head(self):
+        try:
+            target = Path(self.translate_path(self.path))
+            if target.is_dir():
+                root = Path(self.directory).resolve()
+                # SimpleHTTPRequestHandler appends an index filename after
+                # translate_path; validate that extra step as well.
+                for name in ("index.html", "index.htm"):
+                    index = target / name
+                    if index.exists():
+                        if not index.resolve().is_relative_to(root):
+                            raise ValueError("outside the served site")
+                        break
+            return super().send_head()
+        except (OSError, RuntimeError, ValueError):
+            self.send_error(404, "File not found")
+            return None
 
     def do_POST(self):
         if not self._host_ok():
             return self._json(403, {"error": "Host must be 127.0.0.1 or localhost"})
         if self.path not in ("/api/validate", "/api/apply", "/api/types"):
             return self._json(404, {"error": "unknown endpoint"})
-        n = int(self.headers.get("Content-Length") or 0)
+        origins = self.headers.get_all("Origin", [])
+        if origins and (len(origins) != 1 or origins[0] != f"http://{self.headers['Host']}"):
+            return self._json(403, {"error": "Origin must match this server"})
+        content_type = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if content_type != "application/json":
+            return self._json(415, {"error": "Content-Type must be application/json"})
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1 or self.headers.get("Transfer-Encoding") is not None:
+            return self._json(400, {"error": "Content-Length must be one integer"})
+        try:
+            n = int(lengths[0])
+        except ValueError:
+            return self._json(400, {"error": "Content-Length must be one integer"})
         if n <= 0 or n > MAX_BODY:
             return self._json(413, {"error": f"body must be 1..{MAX_BODY} bytes"})
         try:
@@ -254,9 +317,9 @@ class Handler(SimpleHTTPRequestHandler):
                     else validate_request(payload, self.npz_dir, self.clips_config)
                 )
             except (ValueError, ApplyError) as e:
-                box["err"] = str(e)
+                box["err"] = e
             except Exception as e:  # noqa: BLE001 (report, never crash the server)
-                box["err"] = f"internal error: {type(e).__name__}: {e}"
+                box["err"] = e
             finally:
                 if apply:
                     _apply_lock.release()
@@ -267,7 +330,9 @@ class Handler(SimpleHTTPRequestHandler):
         t.join(limit)
         if t.is_alive():
             return self._json(504, {"error": f"took longer than {limit:g} s"})
-        return self._json(200, box["ok"]) if "ok" in box else self._json(400, {"error": box["err"]})
+        return (
+            self._json(200, box["ok"]) if "ok" in box else self._json(400, self._error(box["err"]))
+        )
 
     def _add_type(self, payload):
         if not isinstance(payload, dict):
@@ -279,8 +344,8 @@ class Handler(SimpleHTTPRequestHandler):
     def _types(self, work):
         try:
             return self._json(200, work())
-        except (ValueError, OSError) as e:
-            return self._json(400, {"error": str(e)})
+        except Exception as e:  # noqa: BLE001 (masked response; details stay in local diagnostics)
+            return self._json(400, self._error(e))
 
     def log_message(self, fmt, *args):
         pass
