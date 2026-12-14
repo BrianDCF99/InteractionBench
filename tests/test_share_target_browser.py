@@ -128,9 +128,46 @@ def test_downloaded_passing_targets_equal_the_command_line_on_each_evaluations_o
         assert len(set().union(*physics)) == len(physics)
         assert by_mode["kinematic"] <= set().union(*physics)
         assert {evaluation for evaluation, _ in compared} == set().union(*physics)
+        # the Metrics summary CSV of the kinematic viewer: the hand gap's line is the first rule
+        # with its share, its status is that rule's verdict, and the frames meeting it are the
+        # share's frame count
+        page.viewers([("ib_fixture", "kinematic")])
+        (record,) = [r for r in page.full()[0] if r["keypoint_profile"] == "anatomical"]
+        half = record["passing_targets"]["targets"][0]
+        row = _summary_row(page)
+        line = f"at most {_fmt(page, middle)} cm, for at least 50% of the window"
+        assert row["your line"] == line
+        assert row["Viewer 1 status"] == {"meets target": "Meets target"}.get(
+            half["state"], "Does not meet target"
+        )
+        _, curves = _evaluation_files(tree["roots"], record["exported_from"]["evaluation_id"])
+        own = json.loads(curves.read_text())["candidates"][record["variant"]]
+        frames = [own["values"][i] for a, b in own["windows"] for i in range(a, b)]
+        hits = sum(v <= middle for v in frames)
+        assert (
+            f"{hits} of {len(frames)} window frames meet it"
+            in row["Viewer 1 yours (closest, window frames, margin)"]
+        )
         assert not [line for line in page.browser.console() if line.startswith("exception")]
     finally:
         page.close()
+
+
+def _fmt(page, x):
+    return page.js(f"fmt({json.dumps(x)})")
+
+
+def _summary_row(page):
+    """The hand-gap row of an actual Metrics summary (CSV) download (table layout)."""
+    import csv
+    import io
+
+    name, data, _ = page.export({"Metrics summary (CSV)": True})
+    assert name.endswith("_metrics_summary.csv")
+    lines = [line for line in data.decode().splitlines() if not line.startswith("#")]
+    rows = [r for r in csv.DictReader(io.StringIO("\n".join(lines))) if r["your line"] != "no line"]
+    (row,) = rows
+    return row
 
 
 @pytest.mark.godot
@@ -251,6 +288,19 @@ def test_a_page_without_stored_curves_exports_share_targets_as_not_evaluated(tre
             column = info["columns"].index(record["variant"])
             assert (whole["state"], whole["value"]) == ("fails", whole_values[column])
             assert whole["worst_frame"] is None and whole["worst_value"] is None
+        # the Viewer summary and the Metrics summary CSV name the line and say it is not
+        # evaluated (never "no line"), with no closeness figures of their own
+        page.go("#viewer")
+        viewer = page.js("document.body.innerText")
+        assert "not evaluated" in viewer and "(1 not evaluated)" in viewer
+        row = _summary_row(page)
+        shown = _fmt(page, limit)
+        assert row["your line"] == (
+            f"at most {shown} cm, for at least 50% of the window; fails past {shown} cm"
+        )
+        statuses = [v for k, v in row.items() if k.endswith(" status")]
+        assert statuses and set(statuses) == {"not evaluated"}
+        assert {v for k, v in row.items() if " yours " in k} == {""}
         assert not [line for line in page.browser.console() if line.startswith("exception")]
     finally:
         page.close()

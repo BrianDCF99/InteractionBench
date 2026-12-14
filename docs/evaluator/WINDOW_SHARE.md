@@ -50,5 +50,6 @@ evalkit summary report.json --rules rules.yaml --curves gap_curves.json \
 - The percentage is compared as the decimal written in the file: 2 of 3 frames do not meet `66.66666666666667`, and 1 of 1,000 frames meets `0.1`.
 - A hard limit fails when the worst window frame is past it, overriding the passing percentage. Without a valid curve, a whole-clip target's hard limit is checked on its whole-clip value.
 - Exports include the requested share and `value_unit`: `percent` for a share, or the metric's unit when a hard-limit failure reports a distance. The terminal summary labels them the same way, for example `met (75% of window)` and `fails (100 cm at frame 3; hard limit 80 cm)`.
+- The Viewer summary and the **Metrics summary (CSV)** show the whole line, for example `at most 20 cm, for at least 70% of the window; fails past 30 cm`. A line that cannot be evaluated is marked **not evaluated**, with its reason, rather than "no line".
 
 The complete integration remains unfinished. [The implementation checklist](IMPLEMENTATION_CHECKLIST.md) tracks verification and the other open work.

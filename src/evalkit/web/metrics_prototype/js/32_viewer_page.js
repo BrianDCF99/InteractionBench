@@ -339,16 +339,20 @@ function summary(r, ticks) {
   const first = robots.find((x) => x.run), ty = first && typeById(first.tl.type), ticked = ticks || (ty ? tickedFor(ty) : []);
   const res = new Map();   // evaluated once per report: the lines of this type against that report's runs
   const evalFor = (run) => { if (!res.has(run.t)) { const doc = linesDoc(ty), tt = ty.id === run.t.header.scenario ? run.t : { ...run.t, header: { ...run.t.header, scenario: ty.id } }; res.set(run.t, RulesCore.evaluate(doc, tt)); } return res.get(run.t); };
-  const tally = (x) => { if (!x.run) return "no data"; const k = evalFor(x.run).counts[x.run.col]; return k.evaluated ? k.met + " of " + k.evaluated + " met" + (k.fails ? ", " + k.fails + " fails" : "") : "no lines"; };
+  const tally = (x) => { if (!x.run) return "no data"; const k = evalFor(x.run).counts[x.run.col]; return k.evaluated || k.not_evaluated ? k.met + " of " + k.evaluated + " met" + (k.fails ? ", " + k.fails + " fails" : "") + (k.not_evaluated ? " (" + k.not_evaluated + " not evaluated)" : "") : "no lines"; };
   const groups = CONFIG.bank.groups.filter(([g]) => g !== "physical").map(([gid, title]) => ({ title, rows: ty ? CONFIG.bank.metrics.filter((m) => m.group === gid && ticked.includes(m.scope)).flatMap((m) => rowsFor(m, first.run.t)) : [] })).filter((g) => g.rows.length);
   const cell = (x, row) => {
     if (!x.run) return { v: "no data", n: null, chip: ["todo", "no data"] };
     const mine = allRows(x.run.t).find((y) => y.r.key === row.key), c = mine && mine.r.cells[x.run.col];
     if (!c || !isNum(c)) return { v: c && c.status === "ran" ? "ran" : "no data", n: null, chip: ["todo", "no data"] };
-    const line = evalFor(x.run).rows.find((y) => y.rule.metric === row.key), st0 = line && line.cells[x.run.col].status;
-    return { v: fmt(c.value) + (unitText(row) ? " " + unitText(row) : ""), n: c.value, chip: st0 === "met" ? ["met", "Meets target", "Meets target"] : st0 === "not met" ? ["notmet", "Does not meet target", "Does not meet target"] : st0 === "fails" ? ["fails", "Fails", "Fails: past the hard limit"] : ["todo", "no line"] };
+    const line = evalFor(x.run).rows.find((y) => y.rule.metric === row.key), lc = line && line.cells[x.run.col], st0 = lc && lc.status;
+    // a line that cannot be evaluated (a share without its complete stored curve) says so with its reason, never "no line"
+    return { v: fmt(c.value) + (unitText(row) ? " " + unitText(row) : ""), n: c.value, chip: st0 === "met" ? ["met", "Meets target", "Meets target"] : st0 === "not met" ? ["notmet", "Does not meet target", "Does not meet target"] : st0 === "fails" ? ["fails", "Fails", "Fails: past the hard limit"]
+      : st0 === "not evaluated" ? ["todo", "not evaluated", "Not evaluated: " + lc.reason] : ["todo", "no line"] };
   };
-  const lineText = (row) => { const rule = ty && linesDoc(ty).rules.find((x) => x.metric === row.key); return rule ? RulesCore.WORDS[rule.must_be] + " " + fmt(rule.value.value) + " " + rule.value.unit : "no line"; };
+  // the whole line as it is judged: its target, the share of the window it must hold for and its hard limit
+  const lineText = (row) => { const rule = ty && linesDoc(ty).rules.find((x) => x.metric === row.key); return rule ? RulesCore.WORDS[rule.must_be] + " " + fmt(rule.value.value) + " " + rule.value.unit
+    + (rule.share_of_window ? ", for at least " + fmt(rule.share_of_window.value) + "% of the window" : "") + (rule.hard_limit ? "; fails past " + fmt(rule.hard_limit.value) + " " + rule.hard_limit.unit : "") : "no line"; };
   return { robots, groups, tally, cell, ty, evalFor, lineText };
 }
 // a bank metric's rows in this report: the hand gap is one row per scenario (the type's headline rows that hold numbers), the rest are one row each
