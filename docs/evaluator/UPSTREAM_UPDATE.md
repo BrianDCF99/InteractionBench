@@ -1,6 +1,6 @@
 # New evaluator release compared with this integration
 
-Reviewed `papaya830/evaluation-metrics` **v1.plugin / v0.1.0-rc1**, commit `9ec697b`, against imported `v1.handoff`, `cb234b9`: **14 commits**.
+Reviewed `papaya830/evaluation-metrics` **v1.plugin / v0.1.0-rc1**, commit `9ec697b`, against imported `v1.handoff`, `cb234b9`: **14 commits**. Rechecked on 2026-12-13: every upstream branch is contained in `9ec697b`; there are no newer commits.
 
 | New work in papaya830/evaluation-metrics | BrianDCF99/InteractionBench |
 | --- | --- |
@@ -8,7 +8,7 @@ Reviewed `papaya830/evaluation-metrics` **v1.plugin / v0.1.0-rc1**, commit `9ec6
 | Separately installed evaluator plugin with seven API methods | Not integrated. Our saved-run workflow calls the imported evaluator. |
 | Version stamps for reports, physics, curves and page data | These upstream contracts are not imported. Existing validation is different. |
 | Suggested limits, explicit adoption and provenance | Missing. The Apply key list still needs suggested_limits support throughout scoring and exports. |
-| First limit crossing, failure feedback, matching physics verdicts and exports | Existing limits and flags overlap, but the new behavior and Python/browser parity are not fully imported. |
+| First limit crossing, failure feedback, matching physics verdicts and exports | `evalkit summary --curves` and `--targets-report` now match the page for share-of-window targets, worst frames and hard limits. First-crossing fields, physics-run limit verdicts, fail banners/marks and the matching exports are not imported (UPSTREAM-04). |
 | Neutral fall display until the reader chooses a rule | Different presentation; needs reconciliation with our existing A/C/custom rule workflow. |
 | New plugin, schema, feedback and installation tests | Not imported into this integration's regression suite. |
 

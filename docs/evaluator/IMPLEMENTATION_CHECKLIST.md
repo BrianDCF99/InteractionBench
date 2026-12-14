@@ -1,9 +1,9 @@
 # Integration implementation checklist
 
 **NOT READY TO MERGE.** Checked means implemented and verified, not merely described.
-Progress: **2 of 30 groups verified**. The prior UI pass is verified separately.
+Progress: **3 of 30 groups verified**. The prior UI pass is verified separately.
 
-Current task: **RULE-01.d**. Resume from the first unfinished step in its evidence entry.
+Current task: **UPSTREAM-02**, the next item whose contract is already defined (by upstream `873e6fa`/`71e1f42`). RULE-02, RULE-03 and RULE-04 wait for the decisions recorded under them.
 
 ## Work to complete
 
@@ -25,18 +25,22 @@ Current task: **RULE-01.d**. Resume from the first unfinished step in its eviden
   - [x] SCORE-01.b: Preserve unknown verdicts and full denominators for incomplete windows.
   - [x] SCORE-01.c: Verify reports, page readouts, downloaded exports, actual runs and installed artifacts.
   - Verified: 86fcb7917f260bb53eed79477f154539a12f61be:1956checkout +1778own-installed-sdist tests,0warnings/0skips; all21hostedCIjobs49160208808; four fresh GMR/Omni xPD/YAHMP trials and96 independent success comparisons across8profile blocks; actualChrome readouts/downloadedCSV; full/partial/empty/fallen/no-task modes checked. Configured criteria only; SCIENCE-01 remainsOPEN.
-- [ ] **RULE-01**: Save and score the share-of-window rule.
+- [x] **RULE-01**: Save and score the share-of-window rule.
   - Finish when: Add a validated backend rule, connect Apply, reports, flags and every export, and test the window denominator and boundary cases.
   - [x] RULE-01.a: Validate and compute the share rule with independent boundary tests.
   - [x] RULE-01.b: Connect Rules save/import, Apply, reports, curves/flags and settings exports.
   - [x] RULE-01.c: Verify actual browser controls and downloaded files; account for physics-success dependency SCORE-01.
-  - [ ] RULE-01.d: Reconcile share passing-target evaluation from stored curves in Python and the browser; missing curves must stay explicitly unavailable.
+  - [x] RULE-01.d: Reconcile share passing-target evaluation from stored curves in Python and the browser; missing curves must stay explicitly unavailable.
+  - Verified: 265759f40dfe152903cc8a56ed61934499cef71a: 1946 checkout + 1788 own-installed-sdist tests passed, 0 failed, 0 warnings, synthetic inputs only (33/13 skips, each a private or external asset gate; 0 tests removed); 607 generated and boundary cases equal an independent calculation in Python and the page core, field for field; actual Chrome Full results and Metrics summary downloads equal `evalkit summary --targets-report` on each evaluation's own files (kinematic and three physics viewers) and stay not evaluated without curves; fresh wheel-only, evaluation-core and extracted-source installs; all 21 hosted CI jobs 49216686557. Real-data and manual Linux/Windows acceptance were not repeated for this item.
 - [ ] **RULE-02**: Execute supported user-defined metrics safely.
   - Finish when: Define a safe computation/input contract, implement execution and provenance, and independently verify results. Matching an existing metric is a separate working feature.
+  - Needs decision: which computations a user definition may express (for example, a fixed set of operations over existing per-frame series) and their inputs.
 - [ ] **RULE-03**: Complete the unfinished scenario-definition controls.
   - Finish when: Connect each accepted definition to the scenario format, backend computation, validation and export, with meaningful end-to-end tests.
+  - Needs decision: which Define-page definitions are accepted (reference-relative tolerance, overlap depth, more body pairs, richer hold rules, reference/mismatched-pair checks), each with its formula.
 - [ ] **RULE-04**: Make physics metric selection work.
   - Finish when: Implement and verify selection across computation, display and export, or obtain an explicit product decision changing the supported interface.
+  - Needs decision: whether deselecting a physics metric skips computing it (changing evaluation identity and reuse) or only removes it from display and exports.
 - [ ] **LIBRARY-01**: Import and persist new clips and sources.
   - Finish when: Implement validated source/clip persistence and a usable import/run/evaluation workflow, then verify that the resulting clip can actually be selected and replayed.
 - [ ] **VIEWER-01**: Support independent playback and real policy/media choices.

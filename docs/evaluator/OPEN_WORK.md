@@ -10,6 +10,7 @@ These items remain open whether they originated in InteractionBench, the evaluat
 
 - **MAINT-01:** browser test connections use supported context management, including setup-failure cleanup. Real Chrome/Godot and full-suite checks passed without suppressing warnings.
 - **SCORE-01:** configured interaction criteria now run on observed physics positions with fixed reference normalization. Fallen poses work; incomplete windows keep unknown full verdicts. Checkpoint `86fcb79` passed 1,956 checkout and 1,778 installed-source tests, all 21 hosted CI jobs, four fresh real G1 trials and 96 independent success comparisons. Scientific definition/calibration work remains open.
+- **RULE-01:** the share-of-window success rule and share-of-window passing targets are saved, scored and exported. Python (`evalkit summary --curves`, `--targets-report`) and the page give identical passing targets from the same stored curve; a missing or incomplete curve stays not evaluated. Verified with synthetic inputs, actual Chrome downloads, installed artifacts and hosted CI; real-data and manual Linux/Windows acceptance were not repeated for this item.
 
 The table below preserves the original audit scope. Use the active checklist for the current state of each item.
 
