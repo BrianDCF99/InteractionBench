@@ -72,10 +72,12 @@
   }
 
   const NA_WORD = { na: "n/a: ", not_run: "not run: ", ran: "" };
-  /* Share of the window: the exported per-frame curve of this candidate; null when the table has none. */
+  /* The stored per-frame curve of one candidate for `metric`, when it gives a complete, valid window: finite values, and [start, end) frame pairs that are integers,
+     in order, not overlapping and inside the values. null otherwise (missing, malformed or incomplete coverage): nothing is padded or clipped. evalkit/rules.py
+     `_window_values` accepts exactly the same curves; the verdicts and the closeness readout both read this. */
   function windowSeries(t, cand, metric) {
-    const cv = t.curves, c = cv && cv.candidates && cv.candidates[cand];
-    if ((metric && (!cv || cv.metric !== metric)) || !c || !Array.isArray(c.values) || !Array.isArray(c.windows) || !c.values.every(Number.isFinite)) return null;
+    const cv = t && t.curves, c = cv && isObj(cv.candidates) ? cv.candidates[cand] : null;
+    if (!cv || cv.metric !== metric || !isObj(c) || !Array.isArray(c.values) || !Array.isArray(c.windows) || !c.values.every(Number.isFinite)) return null;
     let previous = 0;
     for (const w of c.windows) {
       if (!Array.isArray(w) || w.length !== 2 || !w.every(Number.isInteger) || w[0] < previous || w[1] < w[0] || w[1] > c.values.length) return null;
@@ -83,23 +85,35 @@
     }
     return c;
   }
-  function shareOf(c, must, lim) {
-    if (!c) return null;
-    let n = 0, hit = 0;
-    for (const w of c.windows) for (let i = w[0]; i < Math.min(w[1], c.values.length); i++) { n++; if (must === "at_most" ? c.values[i] <= lim : c.values[i] >= lim) hit++; }
-    return n ? 100 * hit / n : null;
+  /* The window frames of a valid series, in order. */
+  function windowFrames(ser) {
+    const out = [];
+    for (const w of ser.windows) for (let i = w[0]; i < w[1]; i++) out.push(i);
+    return out;
   }
-  function windowShare(t, cand, must, lim, metric) {
-    return shareOf(windowSeries(t, cand, metric), must, lim);
+  /* x as the shortest decimal that reads back as x (what a rules file or the page wrote): [BigInt digits, power of ten]. */
+  function decimal(x) {
+    const m = /^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(String(x));
+    if (!m) throw new Error("not a non-negative finite number: " + x);
+    return [BigInt(m[1] + (m[2] || "")), (m[3] ? Number(m[3]) : 0) - (m[2] ? m[2].length : 0)];
   }
-  /* The per-frame series of a rule's metric for one candidate: the exported curve, when it is the metric the rule names (the hand gap). */
-  function frameSeries(t, rule, cand) {
-    const cv = t.curves, c = cv && cv.metric === rule.metric && cv.candidates && cv.candidates[cand];
-    return c && Array.isArray(c.values) && Array.isArray(c.windows) ? c : null;
+  /* hits / frames is at least `share` percent, reading `share` as the decimal written in the rules file, so no floating-point rounding decides a frame count:
+     2 of 3 frames do not meet 66.66666666666667%, and 1 of 1000 frames meets 0.1%. evalkit/rules.py `share_met` is the same comparison. */
+  function shareMet(hits, frames, share) {
+    const [digits, power] = decimal(share), left = BigInt(100 * hits), right = digits * BigInt(frames);
+    return power < 0 ? left * 10n ** BigInt(-power) >= right : left >= right * 10n ** BigInt(power);
   }
-  /* Three verdicts per target: "met", "not met", and "fails" (past the optional hard limit). A per-frame metric fails when ANY window frame is past the limit; a whole-clip
-     metric fails when its number is. counts gets a `fails` key only when some target has a hard limit, so the older shape is unchanged.
-     -> {clip_id, columns, rows:[{rule, cells:[{status, value, reason, worst_frame?, worst_value?, limit?}]}], counts:[{met, evaluated, not_evaluated, fails?}]} */
+  /* The worst window frame (largest for at_most, smallest for at_least; the first of equal ones), or null when the windows hold no frame. */
+  function worstFrame(ser, must) {
+    let wf = null;
+    for (const k of windowFrames(ser)) if (wf === null || (must === "at_most" ? ser.values[k] > ser.values[wf] : ser.values[k] < ser.values[wf])) wf = k;
+    return wf;
+  }
+  /* Three verdicts per target: "met", "not met", and "fails" (past the optional hard limit). A target includes its own value. A share target counts the window frames of
+     the column's complete, valid stored curve and is not evaluated without one. The worst window frame comes from that same curve; a hard limit fails on a value strictly
+     past it: the worst frame when the curve is valid, otherwise the whole-clip number. counts gets a `fails` key only when some target has a hard limit, so the older
+     shape is unchanged. evalkit/rules.py `evaluate` is the same, field for field.
+     -> {clip_id, columns, rows:[{rule, cells:[{status, value, reason, share?, worst_frame?, worst_value?, limit?}]}], counts:[{met, evaluated, not_evaluated, fails?}]} */
   function evaluate(doc, t) {
     const rows = metricRows(t), withLimit = doc.rules.some((r) => r.hard_limit), counts = t.columns.map(() => (withLimit ? { met: 0, evaluated: 0, not_evaluated: 0, fails: 0 } : { met: 0, evaluated: 0, not_evaluated: 0 }));
     const out = doc.rules.map((rule) => {
@@ -110,32 +124,20 @@
         else {
           const cell = row.cells[i];
           if (cell.status !== "ok" || typeof cell.value !== "number") c = { status: "not evaluated", value: null, reason: (NA_WORD[cell.status] || "") + (cell.reason || "no value computed") };
-          else if (rule.share_of_window) {
-            const ser = windowSeries(t, col, rule.metric), sh = shareOf(ser, rule.must_be, rule.value.value);
-            c = sh === null ? { status: "not evaluated", value: null, reason: "no per-frame curve loaded for " + col }
-              : { status: sh >= rule.share_of_window.value ? "met" : "not met", value: sh, reason: "", share: true };
-            if (sh !== null) {
-              let wf = null;
-              for (const w of ser.windows) for (let k = w[0]; k < w[1]; k++) if (wf === null || (rule.must_be === "at_most" ? ser.values[k] > ser.values[wf] : ser.values[k] < ser.values[wf])) wf = k;
-              if (wf !== null) {
-                c.worst_frame = wf; c.worst_value = ser.values[wf];
-                if (rule.hard_limit && (rule.must_be === "at_most" ? c.worst_value > rule.hard_limit.value : c.worst_value < rule.hard_limit.value)) {
-                  c.status = "fails"; c.value = c.worst_value; c.limit = rule.hard_limit.value; delete c.share;
-                }
-              }
-            }
-          } else {
-            const lim = rule.value.value, v = cell.value;
-            c = { status: (rule.must_be === "at_most" ? v <= lim : v >= lim) ? "met" : "not met", value: v, reason: "" };
-            const ser = frameSeries(t, rule, col);
-            if (ser) {   // the worst frame of the window (largest for at_most, smallest for at_least)
-              let wf = null;
-              for (const w of ser.windows) for (let i = w[0]; i < Math.min(w[1], ser.values.length); i++) if (wf === null || (rule.must_be === "at_most" ? ser.values[i] > ser.values[wf] : ser.values[i] < ser.values[wf])) wf = i;
+          else {
+            const lim = rule.value.value, meets = (x) => (rule.must_be === "at_most" ? x <= lim : x >= lim), ser = windowSeries(t, col, rule.metric);
+            if (rule.share_of_window) {
+              const frames = ser ? windowFrames(ser) : [], hits = frames.filter((k) => meets(ser.values[k])).length;
+              c = !frames.length ? { status: "not evaluated", value: null, reason: "share of window needs a complete valid per-frame curve for " + col + "; report.json alone does not hold it" }
+                : { status: shareMet(hits, frames.length, rule.share_of_window.value) ? "met" : "not met", value: 100 * hits / frames.length, reason: "", share: true };
+            } else c = { status: meets(cell.value) ? "met" : "not met", value: cell.value, reason: "" };
+            if (c.status !== "not evaluated") {
+              const wf = ser ? worstFrame(ser, rule.must_be) : null;
               if (wf !== null) { c.worst_frame = wf; c.worst_value = ser.values[wf]; }
-            }
-            if (rule.hard_limit) {
-              const hl = rule.hard_limit.value, probe = c.worst_value !== undefined ? c.worst_value : v;
-              if (rule.must_be === "at_most" ? probe > hl : probe < hl) { c.status = "fails"; c.value = probe; c.limit = hl; }
+              if (rule.hard_limit) {
+                const hl = rule.hard_limit.value, probe = c.worst_value !== undefined ? c.worst_value : c.value;
+                if (rule.must_be === "at_most" ? probe > hl : probe < hl) { c.status = "fails"; c.value = probe; c.limit = hl; delete c.share; }   // the failing value is in the metric's units
+              }
             }
           }
         }
@@ -224,6 +226,6 @@
     return errs.length ? { ok: false, errors: errs } : { ok: true, doc, errors: [] };
   }
 
-  const api = { validate, evaluate, verdicts, evaluateAll, countText, dump, parse, metricRows, MUST_BE, SOURCES, SHARE_METRICS, SHARE_UNIT, WORDS };
+  const api = { validate, evaluate, verdicts, evaluateAll, countText, dump, parse, metricRows, windowSeries, windowFrames, shareMet, MUST_BE, SOURCES, SHARE_METRICS, SHARE_UNIT, WORDS };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.RulesCore = api;
 })(typeof self !== "undefined" ? self : this);

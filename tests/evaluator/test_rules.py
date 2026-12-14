@@ -364,8 +364,132 @@ def test_summary_cli_attaches_read_only_window_curves(report, tmp_path, capsys):
     assert result["tables"][0]["curves"]["candidates"]["omni"]["ratio"] == 0.9
     assert main(args + ["--no-color"]) == 0
     text = capsys.readouterr().out
-    assert "gmr: met (75)" in text and "omni: not met (25)" in text
+    # a share is a percentage of window frames, never shown as if it were a distance
+    assert "gmr: met (75% of window)" in text and "omni: not met (25% of window)" in text
     assert [p.read_bytes() for p in paths] == before
+
+
+def _curves_file(path, candidates, clip="377"):
+    path.write_text(
+        json.dumps({"clip_id": clip, "metric": GAP, "fps": 30, "candidates": candidates})
+    )
+    return path
+
+
+TARGET_RULES = doc(
+    rule("share", GAP, "at_most", 20, share_of_window=V(70, "percent")),
+    rule("ceiling", GAP, "at_most", 20, hard_limit=V(80)),
+    rule("over", OVER, "at_most", 5),
+)
+TARGET_CURVES = {
+    "gmr": {"values": [10, 20, 15, 100], "windows": [[0, 4]]},
+    "omni": {"values": [30, 20, 35, 5], "windows": [[0, 4]]},
+}
+
+
+def test_summary_targets_report_writes_the_page_export_shape_without_touching_inputs(
+    report, tmp_path, capsys
+):
+    """The command-line counterpart of the page's Full results export: each record gains only
+    passing_targets, computed from the same stored curve. Whole-clip values: gmr gap 29.4 cm and
+    overlap 10.2 cm; omni gap 15.4 cm and overlap 0.0 cm."""
+    rules = tmp_path / "reader.json"
+    rules.write_text(json.dumps(TARGET_RULES))
+    curves = _curves_file(tmp_path / "gap_curves.json", TARGET_CURVES)
+    out = tmp_path / "report_with_targets.json"
+    inputs = (report, rules, curves)
+    before = [p.read_bytes() for p in inputs]
+    args = ["summary", str(report), "--rules", str(rules), "--curves", str(curves)]
+    assert main(args + ["--targets-report", str(out), "--no-color"]) == 0
+    text = capsys.readouterr().out
+    assert [p.read_bytes() for p in inputs] == before
+    assert "gmr: met (75% of window)" in text and "omni: not met (50% of window)" in text
+    assert "gmr: fails (100 cm at frame 3; hard limit 80 cm)" in text
+    assert "omni: met (15.4 cm)" in text and "gmr: not met (10.2 cm)" in text
+    written, originals = json.loads(out.read_text()), json.loads(report.read_text())
+    assert len(written) == len(originals) == 2
+    by_column = {}
+    for original, record in zip(originals, written, strict=True):
+        assert {k: v for k, v in record.items() if k != "passing_targets"} == original
+        by_column[original["variant"]] = record["passing_targets"]
+    gmr, omni = by_column["gmr"]["targets"], by_column["omni"]["targets"]
+    assert [t["state"] for t in gmr] == ["meets target", "fails", "does not meet target"]
+    assert [t["state"] for t in omni] == ["does not meet target", "meets target", "meets target"]
+    assert (gmr[0]["value"], gmr[0]["value_unit"], gmr[0]["share_of_window"]["value"]) == (
+        75,
+        "percent",
+        70,
+    )
+    assert (gmr[1]["value"], gmr[1]["worst_frame"], gmr[1]["hard_limit"]) == (100, 3, 80)
+    assert (omni[1]["value"], omni[1]["worst_value"], omni[1]["worst_frame"]) == (15.4, 35, 2)
+    assert "value_unit" not in gmr[1] and "share_of_window" not in gmr[2]
+    assert by_column["gmr"]["counts"] == {
+        "meets_target": 1,
+        "does_not_meet_target": 1,
+        "fails": 1,
+        "not_evaluated": 0,
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_summary_targets_report_equals_the_page_cores_verdicts(report, tmp_path, capsys):
+    rules = tmp_path / "reader.yaml"
+    rules.write_text(R.dump(TARGET_RULES))
+    curves = _curves_file(tmp_path / "gap_curves.json", TARGET_CURVES)
+    out = tmp_path / "with_targets.json"
+    args = ["summary", str(report), "--rules", str(rules), "--curves", str(curves)]
+    assert main(args + ["--targets-report", str(out), "--json"]) == 0
+    table = json.loads(capsys.readouterr().out)["tables"][0]
+    script = (
+        "const C=require(process.argv[1]);const p=JSON.parse(require('fs').readFileSync(0));"
+        "console.log(JSON.stringify(C.verdicts(p.doc,p.table)));"
+    )
+    done = subprocess.run(
+        ["node", "-e", script, str(CORE)],
+        input=json.dumps({"doc": TARGET_RULES, "table": table}),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    browser = json.loads(done.stdout)
+    for record in json.loads(out.read_text()):
+        assert record["passing_targets"] == browser[table["columns"].index(record["variant"])]
+
+
+def test_summary_targets_report_never_overwrites_and_needs_rules(report, tmp_path):
+    rules = tmp_path / "reader.yaml"
+    rules.write_text(R.dump(TARGET_RULES))
+    kept = tmp_path / "kept.json"
+    kept.write_text("keep")
+    with pytest.raises(SystemExit) as error:
+        main(["summary", str(report), "--rules", str(rules), "--targets-report", str(kept)])
+    assert str(error.value).startswith("summary:") and "already exists" in str(error.value)
+    assert kept.read_text() == "keep"
+    new = tmp_path / "new.json"
+    with pytest.raises(SystemExit) as error:
+        main(["summary", str(report), "--targets-report", str(new)])
+    assert "--rules" in str(error.value) and not new.exists()
+
+
+def test_summary_curves_accept_the_upstream_and_repeated_forms(report, tmp_path, capsys):
+    rules = tmp_path / "reader.yaml"
+    rules.write_text(R.dump(TARGET_RULES))
+    first = _curves_file(tmp_path / "377.json", TARGET_CURVES)
+    other = _curves_file(tmp_path / "1137.json", TARGET_CURVES, clip="1137")
+    base = ["summary", str(report), "--rules", str(rules)]
+    results = []
+    for curves in (
+        ["--curves", str(first), str(other)],
+        ["--curves", str(first), "--curves", str(other)],
+    ):
+        assert main(base + curves + ["--json"]) == 0
+        results.append(json.loads(capsys.readouterr().out)["results"])
+    assert results[0] == results[1]
+    assert [c["status"] for c in results[0][0]["rows"][0]["cells"]] == ["met", "not met"]
+    with pytest.raises(SystemExit) as error:
+        main(base + ["--curves", str(first), str(first), "--json"])
+    assert "duplicate curves for clip 377" in str(error.value)
 
 
 def test_attach_curves_preserves_metadata_and_rejects_ambiguous_clip_documents(tables):

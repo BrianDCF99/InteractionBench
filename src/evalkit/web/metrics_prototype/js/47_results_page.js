@@ -283,11 +283,11 @@ function closenessText(c, unit) {   // {closest, under, n, margin} -> "closest 3
 // the reader's line: the closest window frame, how many window frames meet it and the margin of the closest frame to the target, from the exported per-frame curve when the line's metric has one;
 // otherwise the one value of the clip and its margin. margin > 0: inside the target by that much.
 function readerCloseness(t, rule, col, cell) {
-  const lim = rule.value.value, atMost = rule.must_be === "at_most", cv = t.curves, ser = cv && cv.metric === rule.metric && cv.candidates && cv.candidates[col];
-  if (ser && Array.isArray(ser.values) && Array.isArray(ser.windows)) {
-    const vals = [];
-    for (const w of ser.windows) for (let i = w[0]; i < Math.min(w[1], ser.values.length); i++) vals.push(ser.values[i]);
-    if (vals.length) { const closest = atMost ? Math.min(...vals) : Math.max(...vals); return { closest, under: vals.filter((v) => (atMost ? v <= lim : v >= lim)).length, n: vals.length, margin: atMost ? lim - closest : closest - lim }; }
+  // the same complete, valid window the verdict reads (RulesCore.windowSeries); a missing or incomplete curve falls back to the whole-clip number, never to a clipped window
+  const lim = rule.value.value, atMost = rule.must_be === "at_most", ser = RulesCore.windowSeries(t, col, rule.metric);
+  if (ser) {
+    const vals = RulesCore.windowFrames(ser).map((i) => ser.values[i]);
+    if (vals.length) { const closest = vals.reduce((a, v) => (atMost ? Math.min(a, v) : Math.max(a, v))); return { closest, under: vals.filter((v) => (atMost ? v <= lim : v >= lim)).length, n: vals.length, margin: atMost ? lim - closest : closest - lim }; }
   }
   return typeof cell.value === "number" ? { closest: cell.value, under: null, n: null, margin: atMost ? lim - cell.value : cell.value - lim } : null;
 }

@@ -35,12 +35,20 @@ rules:
     share_of_window: {value: 70, unit: percent, source: guess}
 ```
 
-Import this file in Rules, or use it with exported curves:
+Import this file in Rules, or use it with the evaluation's own files:
 
 ```sh
 evalkit summary report.json --rules rules.yaml --curves gap_curves.json
+evalkit summary report.json --rules rules.yaml --curves gap_curves.json \
+    --targets-report report_with_targets.json
 ```
 
-Repeat `--curves` for different clips. Duplicate documents for the same clip are rejected. A missing, malformed or incomplete window stays **not evaluated**; no samples are filled in. A hard-limit breach overrides the passing percentage. Downloaded full reports include the requested share and `value_unit`, distinguishing a percentage from a failing value in the metric's units.
+`--targets-report` writes a new file holding the report records, each with the added key `passing_targets`. These are the same values as the page's **Full results (report.json)** download for that evaluation. The command never overwrites a file and never changes its inputs.
+
+- Give one curve document per clip: `--curves a.json b.json` or repeat `--curves`. Duplicate documents for the same clip are rejected.
+- The share counts frames of the run's complete stored window. A missing, malformed or incomplete curve stays **not evaluated**, with no value or worst frame; no samples are filled in or clipped.
+- The percentage is compared as the decimal written in the file: 2 of 3 frames do not meet `66.66666666666667`, and 1 of 1,000 frames meets `0.1`.
+- A hard limit fails when the worst window frame is past it, overriding the passing percentage. Without a valid curve, a whole-clip target's hard limit is checked on its whole-clip value.
+- Exports include the requested share and `value_unit`: `percent` for a share, or the metric's unit when a hard-limit failure reports a distance. The terminal summary labels them the same way, for example `met (75% of window)` and `fails (100 cm at frame 3; hard limit 80 cm)`.
 
 The complete integration remains unfinished. [The implementation checklist](IMPLEMENTATION_CHECKLIST.md) tracks verification and the other open work.

@@ -9,7 +9,8 @@ the report is not a rule metric: it stays a built-in v1 row, listed apart.
 Rules file v1 (YAML or JSON): rules_version, interaction_type, rules[] of {id, metric, must_be,
 value{value, unit, source}}
 and an optional share_of_window{value, unit, source} (hand gap only; needs the per-frame curve,
-which report.json does not hold).
+which report.json does not hold: pass the evaluation's gap_curves.json, see attach_curves;
+without a complete valid curve the share stays not evaluated).
 evalkit/web/rules_core.js mirrors this module for the page; tests/test_rules.py runs both on the
 same cases.
 """
@@ -20,6 +21,7 @@ import math
 import re
 import textwrap
 from decimal import Decimal
+from fractions import Fraction
 
 import yaml
 
@@ -234,9 +236,31 @@ def _window_values(table, candidate, metric):
     return output
 
 
+def share_met(hits: int, frames: int, share) -> bool:
+    """hits / frames is at least `share` percent, reading `share` as the decimal written in the
+    rules file (as the scenario share rule does), so no floating-point rounding decides a frame
+    count: 2 of 3 frames do not meet 66.66666666666667%, and 1 of 1000 frames meets 0.1%.
+    rules_core.js `shareMet` is the same comparison."""
+    return Fraction(100 * hits, frames) >= Fraction(str(share))
+
+
+def _unavailable_share(column) -> str:
+    return (
+        f"share of window needs a complete valid per-frame curve for {column}; "
+        "report.json alone does not hold it"
+    )
+
+
 def evaluate(doc, table) -> dict:
-    """{'columns', 'rows': [{'rule', 'cells': [{'status': met|not met|not evaluated, 'value',
-    'reason'}]}], 'counts': [{'met', 'evaluated', 'not_evaluated'}]}"""
+    """{'columns', 'rows': [{'rule', 'cells': [{'status': met|not met|fails|not evaluated,
+    'value', 'reason', 'share'?, 'worst_frame'?, 'worst_value'?, 'limit'?}]}],
+    'counts': [{'met', 'evaluated', 'not_evaluated', 'fails'?}]}
+
+    A target is met when its value equals it. A share target counts window frames of the
+    column's complete, valid stored curve (`_window_values`); a missing or incomplete curve leaves
+    it not evaluated. The worst window frame comes from that same curve, and a hard limit fails
+    on a value strictly past it: the worst frame when the curve is valid, otherwise the
+    whole-clip number. rules_core.js `evaluate` is the same, field for field."""
     rows = metric_rows(table)
     with_limit = any(
         "hard_limit" in r for r in doc["rules"]
@@ -260,7 +284,12 @@ def evaluate(doc, table) -> dict:
                 }
             else:
                 cell = row["cells"][i]
-                if cell["status"] != "ok" or cell["value"] is None:
+                value = cell["value"]
+                if (
+                    cell["status"] != "ok"
+                    or isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                ):
                     why = cell.get("reason") or "no value computed"
                     c = {
                         "status": "not evaluated",
@@ -278,12 +307,10 @@ def evaluate(doc, table) -> dict:
                             value <= limit if rule["must_be"] == "at_most" else value >= limit
                             for _, value in series
                         )
-                        share = 100 * hits / len(series)
+                        met = share_met(hits, len(series), rule["share_of_window"]["value"])
                         c = {
-                            "status": "met"
-                            if share >= rule["share_of_window"]["value"]
-                            else "not met",
-                            "value": share,
+                            "status": "met" if met else "not met",
+                            "value": 100 * hits / len(series),
                             "reason": "",
                             "share": True,
                         }
@@ -291,15 +318,12 @@ def evaluate(doc, table) -> dict:
                         c = {
                             "status": "not evaluated",
                             "value": None,
-                            "reason": (
-                                "share of window needs a complete valid per-frame curve; "
-                                "report.json alone does not hold it"
-                            ),
+                            "reason": _unavailable_share(table["columns"][i]),
                         }
                 else:
-                    lim, v = rule["value"]["value"], cell["value"]
-                    ok = v <= lim if rule["must_be"] == "at_most" else v >= lim
-                    c = {"status": "met" if ok else "not met", "value": v, "reason": ""}
+                    lim = rule["value"]["value"]
+                    ok = value <= lim if rule["must_be"] == "at_most" else value >= lim
+                    c = {"status": "met" if ok else "not met", "value": value, "reason": ""}
             if c["status"] != "not evaluated":
                 series = _window_values(table, table["columns"][i], rule["metric"])
                 if series:
@@ -414,6 +438,46 @@ def verdicts(doc, table) -> list:
     return output
 
 
+def with_passing_targets(doc, records, tables) -> list:
+    """The report.json records, each gaining only the new key `passing_targets` (`verdicts` of its
+    column), as the page's Full results export writes them. A record gains it when its clip has a
+    table of the rules' interaction type holding its column and the rules are not empty; every
+    other record and every existing key is returned unchanged. Inputs are not modified."""
+    output = []
+    for record in records:
+        table = next(
+            (
+                t
+                for t in tables
+                if str(t["clip_id"]) == str(record.get("clip_id"))
+                and (t.get("header") or {}).get("scenario") == doc["interaction_type"]
+                and record.get("variant") in t["columns"]
+            ),
+            None,
+        )
+        if table is None or not doc["rules"]:
+            output.append(record)
+            continue
+        column = table["columns"].index(record["variant"])
+        output.append({**record, "passing_targets": verdicts(doc, table)[column]})
+    return output
+
+
+def _cell_text(rule, cell) -> str:
+    """met (75% of window) / not met (15.4 cm) / fails (100 cm at frame 3; hard limit 80 cm)."""
+    unit = rule["value"]["unit"]
+
+    def amount(x):
+        return f"{x:.3g} {unit}".rstrip()
+
+    if cell["status"] == "fails":
+        where = f" at frame {cell['worst_frame']}" if "worst_frame" in cell else ""
+        return f"fails ({amount(cell['value'])}{where}; hard limit {amount(cell['limit'])})"
+    if cell.get("share"):
+        return f"{cell['status']} ({cell['value']:.3g}% of window)"
+    return f"{cell['status']} ({amount(cell['value'])})"
+
+
 def rule_text(rule) -> str:
     v = rule["value"]
     s = (
@@ -468,7 +532,7 @@ def render(doc, results, skipped=(), width=88) -> str:
                         subsequent_indent="        ",
                     )
                 else:
-                    L.append(f"      {col}: {c['status']} ({c['value']:.3g})")
+                    L.append(f"      {col}: {_cell_text(r['rule'], c)}")
         L.append(
             "  "
             + "; ".join(

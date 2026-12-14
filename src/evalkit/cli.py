@@ -544,6 +544,8 @@ def _cmd_summary(a) -> int:
     from .summary import make_style, read_records, summary_json, summary_text
 
     rules = None
+    if a.targets_report and not a.rules:
+        raise SystemExit("summary: --targets-report needs --rules")
     try:
         records = read_records(a.reports)
         curves = []
@@ -555,6 +557,23 @@ def _cmd_summary(a) -> int:
 
             with open(a.rules, encoding="utf-8") as fh:
                 rules = R.validate(R.load_text(fh.read()), build(records))
+        if a.targets_report:
+            # the records with the new key passing_targets, as the page's Full results export
+            # writes them; serialized first, then written to a new file only
+            from .summary import build
+
+            tables = build(records)
+            R.attach_curves(tables, curves)
+            text = json.dumps(
+                R.with_passing_targets(rules, records, tables), indent=1, allow_nan=False
+            )
+            try:
+                with open(a.targets_report, "x", encoding="utf-8") as fh:
+                    fh.write(text + "\n")
+            except FileExistsError as e:
+                raise SystemExit(
+                    f"summary: {a.targets_report} already exists; give a new file name"
+                ) from e
         output = (
             summary_json(records, rules=rules, curves=curves)
             if a.json
@@ -1031,10 +1050,20 @@ def main(argv=None) -> int:
     su.set_defaults(fn=_cmd_summary)
     su.add_argument(
         "--curves",
-        action="append",
+        action="extend",
+        nargs="+",
         default=[],
         metavar="FILE",
-        help="gap_curves.json for per-frame passing targets; repeat for different clips",
+        help="gap_curves.json of the clips, one per clip (--curves A B or repeated): per-frame "
+        "passing targets, worst frames and hard limits; a missing or incomplete curve stays "
+        "not evaluated",
+    )
+    su.add_argument(
+        "--targets-report",
+        metavar="NEW_FILE",
+        help="with --rules: also write the report.json records with the new key "
+        "passing_targets, as the page's Full results export does (a new file; the reports are "
+        "never changed)",
     )
     ns = sub.add_parser(
         "new-scenario", help="validate scenario-builder choices (JSON) and write the scenario YAML"
