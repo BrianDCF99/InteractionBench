@@ -1,9 +1,9 @@
 # Integration implementation checklist
 
 **NOT READY TO MERGE.** Checked means implemented and verified, not merely described.
-Progress: **3 of 30 groups verified**. The prior UI pass is verified separately.
+Progress: **4 of 30 groups verified**. The prior UI pass is verified separately.
 
-Current task: **UPSTREAM-02**, the next item whose contract is already defined (by upstream `873e6fa`/`71e1f42`). RULE-02, RULE-03 and RULE-04 wait for the decisions recorded under them.
+Current task: **UPSTREAM-03**, the next item whose contract is already defined (by upstream `799c0dc`), then UPSTREAM-04. RULE-02, RULE-03 and RULE-04 wait for the decisions recorded under them.
 
 ## Work to complete
 
@@ -75,8 +75,9 @@ Current task: **UPSTREAM-02**, the next item whose contract is already defined (
   - Verified: Context-managed CDP socket and setup-failure cleanup; tests/test_browser_navigation.py plus43 actual Chrome/Godot checks passed with deprecation warnings as errors; Ruff/format checked. Red/green logs kept outside GitHub. Full frozen source suite now1768passed with zero warnings.
 - [ ] **UPSTREAM-01**: Connect the separately installed evaluator plugin.
   - Finish when: Discover the evaluator entry point and implement all seven methods through the saved-run workflow. Preserve every imported capability, CLI and tool; resolve the shared evalkit namespace without overwriting files.
-- [ ] **UPSTREAM-02**: Adopt compatible versioned report formats.
+- [x] **UPSTREAM-02**: Adopt compatible versioned report formats.
   - Finish when: Validate report, physics, curve and page-data versions; keep supported saved results readable and reject unsupported formats safely. Test all producers and consumers.
+  - Verified: e6e008d3eaffed39c621c3a27424ed8577fb33ed: 2019 checkout + 1861 own-installed-sdist tests passed, 0 failed, 0 warnings, synthetic inputs only (33/13 skips, each a private or external asset gate; 0 tests removed, 73 added). Every writer stamps the upstream ids and versions ([document versions](VERSIONS.md)); `evalkit` readers, tools, the results server, Apply and the page check them. Unstamped legacy results give identical tables, pages and exports. Newer, foreign and malformed stamps are refused with both versions named, without a traceback and before writing. Python and `schema_core.js` agree on every generated case. Actual Chrome: refusal on every route, legacy page equal to current, Apply refused by the server and by the page. Fresh wheel-only, evaluation-core and extracted-source installs; all 21 hosted CI jobs 49261861140 (the macOS installed-evaluator job was rerun after its first attempt never received a runner). The plugin's `schemas()` listing waits for UPSTREAM-01. Real-data and manual Linux/Windows acceptance were not repeated for this item.
 - [ ] **UPSTREAM-03**: Support suggested limits and explicit reader adoption.
   - Finish when: Validate suggestions and explicit adoption; preserve values, units, source and basis through configuration, identity/cache, scoring, Apply, page data and every settings export.
 - [ ] **UPSTREAM-04**: Complete failure feedback and neutral fall display.

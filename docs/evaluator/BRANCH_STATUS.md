@@ -39,4 +39,4 @@ A fresh clone can run the included synthetic examples/tests after installing the
 
 The run catalogue and evaluation workspace now use labelled circled help, shorter explanations, contextual navigation, per-run replay links and collapsed file/scoring previews. The interface keeps missing-data states, failures, scientific caveats and unfinished controls visible. Long run labels, phone layouts, dark-mode form contrast and rejected-evaluation recovery have dedicated regressions. [Short website guide](UI_GUIDE.md).
 
-The newer upstream `v1.plugin` release is reviewed separately in [the comparison](UPSTREAM_UPDATE.md). Its external plugin API, schema contracts, suggested-limit adoption and fuller feedback have not been migrated into this branch. This UI update does not complete those tasks or the earlier open-work list.
+The newer upstream `v1.plugin` release is reviewed separately in [the comparison](UPSTREAM_UPDATE.md). Its [document versions](VERSIONS.md) are adopted. Its external plugin API, suggested-limit adoption and fuller feedback have not been migrated into this branch. Neither change completes those tasks or the earlier open-work list.
