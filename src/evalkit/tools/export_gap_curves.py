@@ -34,6 +34,7 @@ from evalkit.scenarios.scenario import (
     pair_distance_series,
     scenario_for_clip,
 )
+from evalkit.schemas import stamp
 
 # The writable site folder is resolved when used: resources.site_root() (EVALKIT_SITE_ROOT or
 # ./site).
@@ -183,6 +184,7 @@ def _export_hug(report, runs, clip_id, scn, out, npz_dir, robot_config, load, ec
         if x["metric"] == "hand_gap_wrist_min4_hug"
     )
     data = {
+        **stamp("gap_curves"),
         "clip_id": clip_id,
         "unit": "cm",
         "fps": float(runs[0]["result"]["meta"]["fps"]),
@@ -324,6 +326,7 @@ def export(
     succ = runs[0]["result"]["scenario"]["success"]
     pair = scn.contact_pairs[0]
     data = {
+        **stamp("gap_curves"),
         "clip_id": clip_id,
         "unit": "cm",
         "fps": float(runs[0]["result"]["meta"]["fps"]),

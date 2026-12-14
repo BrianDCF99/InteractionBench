@@ -20,6 +20,7 @@ import yaml
 
 from .registry import load_registry
 from .resources import CONFIG_DIR
+from .schemas import check_records
 from .selection import applies, headline, metric_status
 
 WIDTH = 88
@@ -116,7 +117,7 @@ def read_records(paths) -> list:
             not isinstance(r, dict) or "result" not in r for r in data
         ):
             raise ValueError(f"{p}: not a report.json (expected a list of run records)")
-        out += data
+        out += check_records(data, str(p))
     return out
 
 

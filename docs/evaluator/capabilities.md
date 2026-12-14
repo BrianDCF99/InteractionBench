@@ -85,6 +85,7 @@ completes that feature. See the [open functionality list](OPEN_WORK.md).
 | Reports (txt, json, csv, hug human CSVs) and figures | `evalkit.report`, `evalkit.report_workflow`, `evalkit.plots` | integrated |
 | Rules (pass/fail lines), library of interaction types, data sources, viewer options | `evalkit.rules`, `evalkit.library`, `evalkit.data_sources`, `evalkit.viewer_options` | integrated |
 | Page data, static site, overview, builder site | `evalkit.page_data`, `evalkit.site`, `evalkit.overview_site`, `evalkit.builder_site` | integrated |
+| [Document versions](VERSIONS.md) of report records, physics blocks, curves and page data: stamped by every writer, checked by every reader in Python and in the page; unstamped legacy data is read as before; another schema or a newer version is refused with both versions named | `evalkit.schemas`, `evalkit/web/schema_core.js` | integrated (`tests/evaluator/test_schema_version_parity.py`, `test_schema_version_readers.py`, `tests/test_results_server.py`, `tests/test_schema_version_browser.py` in Chrome) |
 | Hug diagnostics, observations, keypoints, geometry, synthetic clips | `evalkit.hugdiag`, `evalkit.observations`, `evalkit.keypoints`, `evalkit.geometry`, `evalkit.synthetic` | integrated |
 
 ## Metrics the evaluator does not implement (inherited)

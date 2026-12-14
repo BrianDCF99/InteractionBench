@@ -280,10 +280,18 @@ PHYSICS_PANELS = [  # (key, label, unit, better)
 ]
 
 
+def _report(reports_dir, clip) -> list:
+    """The clip's report.json records, their versions checked."""
+    from evalkit.schemas import check_records
+
+    path = Path(reports_dir) / clip / "report.json"
+    return check_records(json.loads(path.read_text()), str(path))
+
+
 def scenario_header(reports_dir, clip, method):
     """Header lines from the clip's report.json (primary 'anatomical' profile, first plotted
     method)."""
-    recs = json.loads((Path(reports_dir) / clip / "report.json").read_text())
+    recs = _report(reports_dir, clip)
     rec = next(
         (r for r in recs if r["variant"] == method and r.get("keypoint_profile") == "anatomical"),
         None,
@@ -707,7 +715,7 @@ def read_npz_provenance(folder):
 def draw_grouped(rows, clip, out_dir, reports_dir, pd_root, methods, pd_dirs, kinematic_only=False):
     sub = [r for r in rows if r["clip"] == clip and not is_pd(r["stage"])]
     header = scenario_header(reports_dir, clip, methods[0])
-    recs = json.loads((Path(reports_dir) / clip / "report.json").read_text())
+    recs = _report(reports_dir, clip)
     rec = next(
         (
             r
@@ -1232,4 +1240,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    from evalkit.tools.__main__ import run
+
+    raise SystemExit(run(main, "plot_metrics"))

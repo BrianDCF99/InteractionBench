@@ -24,7 +24,7 @@ pytest.importorskip("mujoco")
 
 import yaml  # noqa: E402
 from evaluation_fixtures import ROBOT_YAML, write_trial  # noqa: E402
-from test_results_server import Client  # noqa: E402
+from test_results_server import Client, served_page_scripts  # noqa: E402
 
 from interactionbench.evaluation import evaluate  # noqa: E402
 from interactionbench.evaluation.server import ResultsApp  # noqa: E402
@@ -300,24 +300,9 @@ console.log(JSON.stringify(out));
 
 
 def _bundle(client: Client, name: str, folder: Path) -> Path:
-    """The set page as the browser runs it: the generated scripts, then js/*.js in page order."""
-    from evalkit.resources import PROTOTYPE_DIR, WEB_DIR
-
-    scripts = [
-        client.get(f"/sets/{name}/{f}")[2].decode() for f in ("config.js", "data.js", "demo.js")
-    ]
-    order = [
-        line.split('src="', 1)[1].split('"', 1)[0]
-        for line in (PROTOTYPE_DIR / "index.html").read_text().splitlines()
-        if 'src="js/' in line
-    ]
-    shared = {
-        "js/05_builder.js": WEB_DIR / "builder_core.js",
-        "js/10_rules.js": WEB_DIR / "rules_core.js",
-    }
-    code = [shared.get(n, PROTOTYPE_DIR / n).read_text() for n in order]
+    """The set page as the browser runs it (`test_results_server.served_page_scripts`)."""
     path = folder / "page.js"
-    path.write_text("\n".join(scripts + code).replace('"use strict";', ""))
+    path.write_text("\n".join(served_page_scripts(client, name)).replace('"use strict";', ""))
     return path
 
 

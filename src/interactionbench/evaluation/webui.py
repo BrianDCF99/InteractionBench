@@ -281,8 +281,9 @@ def item_problem(item: Item) -> str | None:
     """Why the page cannot show this result, or None: its report.json, physics blocks, gap curves
     and rendered-frame index must have the shapes the page and the static site read. (Their bytes
     were checked against the record already; this catches a result that is consistent but
-    malformed.)"""
+    malformed.) A document of another schema or a newer version is named as such."""
     from evalkit.page_data import page_data_from_records
+    from evalkit.schemas import SchemaError
 
     try:
         records = _report(item)
@@ -311,6 +312,8 @@ def item_problem(item: Item) -> str | None:
             from evalkit.scenarios.scenario import scenario_from_dict
 
             scenario_from_dict(yaml.safe_load(settings["scenario_yaml"]))
+    except SchemaError as error:
+        return str(error)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as error:
         return f"its files are malformed ({type(error).__name__})"
     return None
@@ -446,10 +449,11 @@ def _column_names(items: list[Item], columns: dict[str, str]) -> dict[str, str]:
 
 
 def _report(item: Item) -> list[dict[str, Any]]:
+    """The evaluation's report records, their versions and their physics blocks' checked."""
+    from evalkit.schemas import check_records
+
     records = json.loads(read_bytes(item.folder / "report.json").decode("utf-8"))
-    if not isinstance(records, list):
-        raise ValueError("report.json is not a list of records")
-    return list(records)
+    return list(check_records(records, "report.json"))
 
 
 def _records(item: Item, column: str) -> list[dict[str, Any]]:
@@ -738,6 +742,7 @@ def build_page(
     from evalkit.library import library_data
     from evalkit.page_data import page_data_from_records
     from evalkit.resources import CONFIG_DIR, PRESETS_DIR, SCENARIOS_DIR
+    from evalkit.schemas import stamp as schema_stamp
     from evalkit.viewer_options import viewer_options
 
     if items is None:
@@ -757,7 +762,11 @@ def build_page(
     records: list[dict[str, Any]] = []
     for (_clip, column), item in sorted(representative.items()):
         records += _records(item, column)
-    data = page_data_from_records(records) if records else {"tables": [], "labels": {}}
+    data = (
+        page_data_from_records(records)
+        if records
+        else {**schema_stamp("page_data"), "tables": [], "labels": {}}
+    )
     scenarios = sorted({str(item.results.get("scenario")) for item in items})
     config = page_config(scenarios)
     demo_menu = yaml.safe_load((CONFIG_DIR / "demo.yaml").read_text(encoding="utf-8"))
@@ -1091,10 +1100,11 @@ def page_index() -> str:
 
 
 def page_asset(name: str) -> bytes | None:
-    """css/page.css and js/*.js of the page, including the two scripts kept in evalkit/web."""
+    """css/page.css and js/*.js of the page, including the three scripts kept in evalkit/web."""
     from evalkit.resources import PROTOTYPE_DIR, WEB_DIR
 
     shared = {
+        "js/00_schemas.js": WEB_DIR / "schema_core.js",
         "js/05_builder.js": WEB_DIR / "builder_core.js",
         "js/10_rules.js": WEB_DIR / "rules_core.js",
     }

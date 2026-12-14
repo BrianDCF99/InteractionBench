@@ -19,6 +19,7 @@ import math
 from pathlib import Path
 
 from .registry import DEFAULT_SELECTION, effective_key, load_registry, resolve
+from .schemas import check_records
 from .selection import applies, headline, metric_status
 from .thresholds import describe_for_metric
 
@@ -95,7 +96,7 @@ def not_run_lines(not_run: dict) -> list:
 
 def export_long(report_json, out, metrics=None, echo=print) -> Path:
     keys = resolve(metrics or DEFAULT_SELECTION)
-    records = json.loads(Path(report_json).read_text())
+    records = check_records(json.loads(Path(report_json).read_text()), str(report_json))
     rows, not_run = long_rows(records, keys)
     out = Path(out)
     with open(out, "w", newline="") as fh:

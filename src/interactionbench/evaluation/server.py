@@ -233,6 +233,24 @@ def _now() -> str:
     return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
 
 
+def check_applied(records: Any, physics: Any, curves: Any) -> None:
+    """The versions of what an Apply job wrote (`applying.py`): its report records with their
+    physics blocks, each physics block shown on the page and its combined curves. A document of
+    another schema or a newer version is refused (`evalkit.schemas.SchemaError`)."""
+    from evalkit.schemas import check, check_records
+
+    check_records(records, "report.json")
+    if not isinstance(physics, dict) or not all(isinstance(v, dict) for v in physics.values()):
+        raise ValueError("physics.json: expected physics blocks by column and mode")
+    for column, per_mode in physics.items():
+        for mode, block in per_mode.items():
+            check(block, "physics_ib", f"physics.json: {column} {mode}")
+    if not isinstance(curves, dict):
+        raise ValueError("curves.json: expected an object")
+    if curves.get("status") == "available":
+        check(curves.get("curves"), "gap_curves", "gap_curves.json")
+
+
 def _safe_message(error: BaseException) -> str:
     text = str(error) if isinstance(error, InteractionBenchError | ValueError) else ""
     text = redact_text(text.splitlines()[0] if text else "")[:400]
@@ -1019,6 +1037,7 @@ class ResultsApp:
             records = json.loads((out / "report.json").read_text(encoding="utf-8"))
             physics = json.loads((out / "physics.json").read_text(encoding="utf-8"))
             curves = json.loads((out / "curves.json").read_text(encoding="utf-8"))
+            check_applied(records, physics, curves)
             computed = json.loads((out / "units.json").read_text(encoding="utf-8"))
             data = page_data_from_records(records)
             evaluations = _applied_evaluations(computed, clip)
@@ -1235,14 +1254,19 @@ def _applied_evaluations(units: Any, clip: str) -> list[dict[str, Any]]:
     """Every unit Apply computed again (`applying` units.json), as the page's evaluation entries
     (`webui.evaluation_entries`): its evaluation key, column, mode and run, and its own records
     with its own table (its passing targets). The column's newest evaluation names the applied
-    report's records (`records_in`), which are its own; no unit is given another's records."""
+    report's records (`records_in`), which are its own; no unit is given another's records. Each
+    unit's records and curves are checked like the report's (`evalkit.schemas`)."""
+    from evalkit.schemas import check, check_records
+
     from .webui import own_table
 
     if not isinstance(units, list):
         raise ValueError("units.json is not a list of units")
     entries = []
     for unit in units:
-        records = list(unit["records"])
+        records = list(check_records(unit["records"], "units.json: report records"))
+        if unit.get("curves") is not None:
+            check(unit["curves"], "gap_curves", "units.json: gap_curves")
         for record in records:
             record.setdefault("clip_id", clip)
         entry: dict[str, Any] = {

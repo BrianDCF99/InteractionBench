@@ -25,6 +25,7 @@ from matplotlib.patches import Patch  # noqa: E402
 
 from .keypoints import AWD_ROLES  # noqa: E402
 from .report import json_records, source_label, variant_display  # noqa: E402
+from .schemas import check_records  # noqa: E402
 
 THEMES = {
     "light": {
@@ -611,7 +612,7 @@ class _Rec:
 def records_from_json(path) -> list:
     import json
 
-    return [_Rec(d) for d in json.loads(Path(path).read_text())]
+    return [_Rec(d) for d in check_records(json.loads(Path(path).read_text()), str(path))]
 
 
 def make_all_plots(

@@ -301,6 +301,8 @@ def kin_result():
 def test_block_fall_time_marks_and_values(setup):
     scn = load_scenario("handshake")
     b = IP.physics_block(setup.ref, setup.out, setup.xml, CFG, scn, kin_result())
+    assert list(b)[:2] == ["schema", "schema_version"]  # the block's own version, first
+    assert (b["schema"], b["schema_version"]) == ("interaction-eval.physics-ib.v1", 1)
     f = b["fall"]
     assert (
         f["robot1"]["fell"]

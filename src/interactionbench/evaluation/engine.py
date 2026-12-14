@@ -362,8 +362,10 @@ def _scenario_document(scenario: Any) -> dict[str, Any]:
 
 def physics_blocks(report: Path) -> dict[str, dict[str, Any]]:
     """{method: {controller: physics block}} of the primary-profile records of a report.json."""
+    from evalkit.schemas import check_records
+
     found: dict[str, dict[str, Any]] = {}
-    records = json.loads(report.read_text(encoding="utf-8"))
+    records = check_records(json.loads(report.read_text(encoding="utf-8")), "report.json")
     profiles = {r.get("keypoint_profile") for r in records}
     primary = (
         "anatomical"

@@ -107,4 +107,6 @@ def finish(out: Path, demo: dict) -> None:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from evalkit.tools.__main__ import run
+
+    raise SystemExit(run(main, "build_demo"))

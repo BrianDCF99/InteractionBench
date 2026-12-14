@@ -333,7 +333,8 @@ function applyDemoMenus(D, data, theme) {
 }
 (() => {
   const D = window.EM_DEMO, data = window.EM_DATA.data;
-  applyDemoMenus(D, data, window.EM_CONFIG.theme);
+  // data of another schema or a newer version is never changed or read (js/00_schemas.js); the page says why (90_main.js)
+  if (!SchemaCore.pageProblem(data, D)) applyDemoMenus(D, data, window.EM_CONFIG.theme);
   if (D.banner) {   // a banner that stays on every page
     const bar = document.createElement("div");
     bar.id = "demo-banner";

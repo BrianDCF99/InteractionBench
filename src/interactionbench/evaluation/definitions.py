@@ -74,6 +74,8 @@ def saved_settings(folder: Path, results: dict[str, Any]) -> dict[str, Any]:
     defaults."""
     import yaml
 
+    from evalkit.schemas import check_records
+
     def text(name: str) -> str | None:
         path = artifacts.contained_file(folder, name)
         return path.read_text(encoding="utf-8") if path is not None else None
@@ -93,5 +95,5 @@ def saved_settings(folder: Path, results: dict[str, Any]) -> dict[str, Any]:
         "metrics": results.get("metrics", []),
         "thresholds": results.get("thresholds"),
         "thresholds_yaml": thresholds_yaml(results.get("thresholds")),
-        "normalization": normalization(json.loads(text("report.json") or "[]")),
+        "normalization": normalization(check_records(json.loads(text("report.json") or "[]"))),
     }

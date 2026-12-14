@@ -13,9 +13,10 @@ with its own series and places it on the shared timeline by time. The document's
 which the evaluator's own pages read; a candidate without its own series or rate falls back to
 them. No stored array is changed, resampled or extended.
 
-`problem` checks a stored document before a page uses it: every field the results page, the merge
-and the static site read must have the type they read, and every number must be finite (the page
-embeds the document as strict JSON).
+`problem` checks a stored document before a page uses it: its version (`evalkit.schemas`; an
+unstamped document is a legacy one), every field the results page, the merge and the static site
+read must have the type they read, and every number must be finite (the page embeds the document
+as strict JSON). A combined document is written in the current version and stamped with it.
 """
 
 import json
@@ -28,11 +29,17 @@ def merge(parts: list[tuple[dict[str, Any], dict[str, str]]]) -> dict[str, Any] 
     candidate in it: its key on the page}). The first part gives the shared fields (clip, fps,
     pair, threshold, rule, the raw human series); a page key already taken by a newer part is
     kept. Each candidate keeps its own metadata and gains its document's `human_scaled` and
-    `fps`, and its self-check is kept under its page key. None when there is no part."""
+    `fps`, and its self-check is kept under its page key. A part of another schema or a newer
+    version is refused (`evalkit.schemas.SchemaError`); the combined document is stamped with the
+    current version. None when there is no part."""
+    from evalkit.schemas import check, stamp
+
     merged: dict[str, Any] | None = None
     for document, keys in parts:
+        check(document, "gap_curves", "gap_curves.json")
         if merged is None:
-            merged = {**document, "candidates": {}, "self_check": {}}
+            shared = {k: v for k, v in document.items() if k not in ("schema", "schema_version")}
+            merged = {**stamp("gap_curves"), **shared, "candidates": {}, "self_check": {}}
         own = document.get("human_scaled")
         rate = document.get("fps")
         checks = document.get("self_check")
@@ -178,6 +185,13 @@ def problem(curves: Any) -> str | None:
     """Why a stored gap-curves document cannot be shown, or None. Legitimate variants pass: a
     single export (no per-candidate series or rate), hug curves (four wrist pairs, a self-check
     without a window), physics candidates (no pair index, a fall time or none)."""
+    from evalkit.schemas import SchemaError, check
+
+    if isinstance(curves, dict):
+        try:
+            check(curves, "gap_curves", "gap_curves.json")
+        except SchemaError as error:
+            return str(error)
     # an export always holds a curve per run it was made from (the page draws the first one)
     if (
         not isinstance(curves, dict)

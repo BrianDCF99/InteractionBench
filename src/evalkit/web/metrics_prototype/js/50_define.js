@@ -99,6 +99,8 @@ async function applyNow(t, ref, refresh) {
 // (evalkit serve) gets `legacyCurves(table)` to decide whether the exported curves still fit; its physics runs (if the page has any) are not shown for the
 // applied rule rather than shown with numbers of the old one.
 function appliedState(body, t, meta, legacyCurves) {
+  const unread = SchemaCore.appliedProblem(body);   // an answer of another schema or a newer version is refused, never shown
+  if (unread) throw new Error(unread);
   const nt = body.data && body.data.tables.find((x) => x.clip_id === t.clip_id);
   if (!nt) throw new Error("the new report has no table for this clip");
   nt.header.scenario = t.header.scenario;   // the written scenario is named after the rule (applied_rule); the page keeps the interaction type for pills and headline rows

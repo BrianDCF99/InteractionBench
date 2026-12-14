@@ -25,6 +25,7 @@ from .registry import load_presets, load_registry, resolve, source_text
 from .resources import CONFIG_DIR
 from .robot_config import find_robot_config, load_robot_config
 from .scenarios.scenario import load_scenario, min_distance, pair_distance_series
+from .schemas import check_records
 
 VIDEO_EXT = (".mp4", ".webm", ".mov")
 CTYPES = ("hand-hand", "hand-torso", "hand-head", "other", "none")
@@ -206,8 +207,16 @@ def export_site(
     scenario rebuilt from the record (`scenario_from_result`), or, with `inputs_of`, the
     (robot config file, Scenario) that `inputs_of(record)` returns for each record, so records
     computed with different robot profiles or with their own scenario files (an InteractionBench
-    evaluation set) each keep their own."""
+    evaluation set) each keep their own. Every report's version is checked before anything is
+    written."""
     out = Path(out)
+    report_dirs = list(report_dirs)
+    reports = {
+        str(rd): check_records(
+            json.loads((Path(rd) / "report.json").read_text()), f"{rd}/report.json"
+        )
+        for rd in report_dirs
+    }
     out.mkdir(parents=True, exist_ok=True)
     reg = load_registry()
     keys = resolve(metrics)
@@ -222,11 +231,7 @@ def export_site(
     }
     no_video, not_run_all = [], {}
     for rd in report_dirs:
-        records = [
-            r
-            for r in json.loads((Path(rd) / "report.json").read_text())
-            if r["keypoint_profile"] == PRIMARY
-        ]
+        records = [r for r in reports[str(rd)] if r["keypoint_profile"] == PRIMARY]
         if not records:
             raise SystemExit(f"{rd}/report.json has no {PRIMARY} records")
         cid = str(records[0]["clip_id"])

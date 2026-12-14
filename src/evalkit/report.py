@@ -20,6 +20,7 @@ from .cli_util import to_jsonable
 from .metric_tags import _record, origin_for_key, result_origins, result_tags, tag_for_key, tags_str
 from .observations import observation_lines
 from .runner import estimate_clip_height_ratio, run_clip, variant_label
+from .schemas import report_stamp
 from .thresholds import describe_for_metric
 
 PRIMARY_PROFILE = "anatomical"
@@ -1468,6 +1469,7 @@ def json_records(runs) -> list:
             to_jsonable(
                 [
                     {
+                        **report_stamp(),
                         "clip_id": r.clip_id,
                         "variant": r.variant,
                         "keypoint_profile": r.profile,

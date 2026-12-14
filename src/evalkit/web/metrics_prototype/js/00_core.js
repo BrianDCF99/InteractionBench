@@ -2,7 +2,10 @@
 // Pure state and helpers: no DOM. Config and data come from config.js / data.js (built by tools/build_metrics_page.py).
 const CONFIG = Object.assign({}, window.EM_CONFIG.theme, window.EM_CONFIG.tabs, window.EM_CONFIG.metrics, { viewer: window.EM_CONFIG.viewer });
 const HEADLINE = CONFIG.headline;   // page-side headline rows (registry keys) per interaction type: config/metrics.json
-const DATA = window.EM_DATA.data;
+// The versions of the data before any script reads it (js/00_schemas.js, evalkit/schemas.py): data of another schema or a newer version is not read;
+// the page says why instead (90_main.js). A page without data has nothing to check.
+const DATA_PROBLEM = window.EM_DATA.data == null ? null : SchemaCore.pageProblem(window.EM_DATA.data, window.EM_DEMO || null);
+const DATA = DATA_PROBLEM ? null : window.EM_DATA.data;
 const DEMO = window.EM_DEMO || null;   // set only in the demo build (demo.js): the menus are narrowed to configs/demo.yaml
 // The results page of `interactionbench results` sets DEMO.mode = "results": its runs come from saved outcomes, and the Library and
 // Rules keep their full menus (your interaction types, your metrics file, the full pass/fail editor) instead of the demo's narrowed ones.

@@ -60,6 +60,7 @@ from .metrics.interaction import awd
 from .scenarios.scenario import min_distance, pair_distance_series
 from .scenarios.windows import window_share
 from .schema import ClipData
+from .schemas import stamp
 
 # the shipped defaults live in configs/thresholds.yaml (evalkit.thresholds); the rule in force
 # comes from a ThresholdSettings (a thresholds config file or CLI flags)
@@ -873,6 +874,7 @@ def physics_block(
     ref_prov = json.loads(ref_clip.provenance)
     ctl = out["controller"] or {}
     return {
+        **stamp("physics_ib"),
         "source": {
             "run_id": out["run_id"],
             "outcome_dir": out["dir"],

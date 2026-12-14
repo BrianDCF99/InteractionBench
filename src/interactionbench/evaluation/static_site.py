@@ -391,6 +391,9 @@ def _physics_curve(item: Any, controller: str) -> list[float | None] | None:
         curves = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    from evalkit.schemas import check
+
+    check(curves, "gap_curves", "gap_curves.json")  # another or a newer version is never read
     candidate = (curves.get("candidates") or {}).get(f"{item.method}_physics_{controller}")
     if not isinstance(candidate, dict) or not isinstance(candidate.get("values"), list):
         return None

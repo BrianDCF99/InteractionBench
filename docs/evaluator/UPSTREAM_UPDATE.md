@@ -6,7 +6,7 @@ Reviewed `papaya830/evaluation-metrics` **v1.plugin / v0.1.0-rc1**, commit `9ec6
 | --- | --- |
 | Packaged configs, tools and pages | Already implemented independently. |
 | Separately installed evaluator plugin with seven API methods | Not integrated. Our saved-run workflow calls the imported evaluator. |
-| Version stamps for reports, physics, curves and page data | These upstream contracts are not imported. Existing validation is different. |
+| Version stamps for reports, physics, curves and page data | Adopted with the same identifiers and versions ([document versions](VERSIONS.md)). Every writer stamps them; every reader in Python and in the page checks them. Legacy unstamped data is read as before, and newer or foreign data is refused with the versions named. The plugin's `schemas()` listing waits for the plugin (UPSTREAM-01). |
 | Suggested limits, explicit adoption and provenance | Missing. The Apply key list still needs suggested_limits support throughout scoring and exports. |
 | First limit crossing, failure feedback, matching physics verdicts and exports | `evalkit summary --curves` and `--targets-report` now match the page for share-of-window targets, worst frames and hard limits. First-crossing fields, physics-run limit verdicts, fail banners/marks and the matching exports are not imported (UPSTREAM-04). |
 | Neutral fall display until the reader chooses a rule | Different presentation; needs reconciliation with our existing A/C/custom rule workflow. |

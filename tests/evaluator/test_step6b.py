@@ -71,7 +71,12 @@ def test_every_result_key_has_a_tag_and_report_json_keeps_every_key_and_adds_tag
             for k in r.result[scope]:
                 assert tag_for_key(scope, k), f"untagged {scope}.{k}"
     rec = json_records(runs)[0]
+    # the schema stamp is the only addition, first in every record (evalkit.schemas)
+    assert list(rec)[:2] == ["schema", "schema_version"]
+    assert (rec["schema"], rec["schema_version"]) == ("interaction-eval.report.v1", 1)
     assert set(rec) == {
+        "schema",
+        "schema_version",
         "clip_id",
         "variant",
         "keypoint_profile",

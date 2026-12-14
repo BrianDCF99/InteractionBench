@@ -477,8 +477,9 @@ def test_set_page_has_every_run_and_view_of_the_shared_clip(client: Client, tree
     assert clip.startswith("synthetic-")  # the import's source name and motion hash, not a run ID
     status, kind, html = client.get(f"/sets/{SET}/")
     assert status == 200 and b'src="demo.js"' in html and b"InteractionBench results" in html
-    for name in ("config.js", "data.js", "demo.js", "js/00_core.js", "js/05_builder.js",
-                 "js/10_rules.js", "js/47_results_page.js", "css/page.css"):  # fmt: skip
+    for name in ("js/00_schemas.js", "config.js", "data.js", "demo.js", "js/00_core.js",
+                 "js/05_builder.js", "js/10_rules.js", "js/47_results_page.js",
+                 "css/page.css"):  # fmt: skip
         status, _, body = client.get(f"/sets/{SET}/{name}")
         assert status == 200 and body, name
         assert str(tree["first"].parent).encode() not in body
@@ -1032,25 +1033,9 @@ console.log(JSON.stringify({ text: root.textContent, imgs: root.all((e) => e.tag
 def test_results_page_viewer_tab_shows_human_kinematic_and_physics_choices(
     client: Client, tmp_path: Path
 ):
-    from evalkit.resources import PROTOTYPE_DIR, WEB_DIR
-
-    scripts = [
-        client.get(f"/sets/{SET}/{name}")[2].decode()
-        for name in ("config.js", "data.js", "demo.js")
-    ]
-    order = [
-        line.split('src="', 1)[1].split('"', 1)[0]
-        for line in (PROTOTYPE_DIR / "index.html").read_text().splitlines()
-        if 'src="js/' in line
-    ]
-    code = []
-    for name in order:
-        path = {
-            "js/05_builder.js": WEB_DIR / "builder_core.js",
-            "js/10_rules.js": WEB_DIR / "rules_core.js",
-        }.get(name, PROTOTYPE_DIR / name)
-        code.append(path.read_text())
-    (tmp_path / "page.js").write_text("\n".join(scripts + code).replace('"use strict";', ""))
+    (tmp_path / "page.js").write_text(
+        "\n".join(served_page_scripts(client, SET)).replace('"use strict";', "")
+    )
     (tmp_path / "stub.js").write_text(PAGE_STUB)
     result = subprocess.run(
         ["node", str(tmp_path / "stub.js"), str(tmp_path / "page.js")],
@@ -1070,26 +1055,19 @@ def test_results_page_viewer_tab_shows_human_kinematic_and_physics_choices(
     assert out["iframes"] == 0
 
 
-def _page_bundle(client: Client, tmp_path: Path) -> Path:
-    """The set page as the browser runs it: the generated scripts, then js/*.js in page order."""
-    from evalkit.resources import PROTOTYPE_DIR, WEB_DIR
+def served_page_scripts(client: Client, name: str) -> list[str]:
+    """The set page's scripts as the browser runs them: every script its served index.html loads,
+    in page order (the version check first), apart from discovery.js (the live set list)."""
+    html = client.get(f"/sets/{name}/")[2].decode()
+    order = re.findall(r'<script defer src="([^"]+)"', html)
+    assert order[:5] == ["js/00_schemas.js", "config.js", "data.js", "demo.js", "js/00_core.js"]
+    return [client.get(f"/sets/{name}/{n}")[2].decode() for n in order if n != "discovery.js"]
 
-    scripts = [
-        client.get(f"/sets/{SET}/{name}")[2].decode()
-        for name in ("config.js", "data.js", "demo.js")
-    ]
-    order = [
-        line.split('src="', 1)[1].split('"', 1)[0]
-        for line in (PROTOTYPE_DIR / "index.html").read_text().splitlines()
-        if 'src="js/' in line
-    ]
-    shared = {
-        "js/05_builder.js": WEB_DIR / "builder_core.js",
-        "js/10_rules.js": WEB_DIR / "rules_core.js",
-    }
-    code = [shared.get(name, PROTOTYPE_DIR / name).read_text() for name in order]
+
+def _page_bundle(client: Client, tmp_path: Path) -> Path:
+    """The set page as the browser runs it (`served_page_scripts`)."""
     path = tmp_path / "page.js"
-    path.write_text("\n".join(scripts + code).replace('"use strict";', ""))
+    path.write_text("\n".join(served_page_scripts(client, SET)).replace('"use strict";', ""))
     return path
 
 
@@ -1717,6 +1695,250 @@ def test_absent_and_unavailable_result_blocks_are_legitimate(tree: dict[str, Any
         assert demo["frames"] == {}  # neither result kept rendered frames
     finally:
         served.close()
+
+
+# ---- document versions (evalkit.schemas) -----------------------------------------------------
+
+V1 = {
+    "report": "interaction-eval.report.v1",
+    "physics_ib": "interaction-eval.physics-ib.v1",
+    "gap_curves": "interaction-eval.gap-curves.v1",
+    "page_data": "interaction-eval.page-data.v1",
+}
+
+
+def _first(document: Any, family: str) -> bool:
+    """The document starts with its current schema and version."""
+    return list(document)[:2] == ["schema", "schema_version"] and (
+        document["schema"],
+        document["schema_version"],
+    ) == (V1[family], 1)
+
+
+def _unstamped(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _unstamped(v) for k, v in value.items() if k not in ("schema", "schema_version")}
+    if isinstance(value, list):
+        return [_unstamped(v) for v in value]
+    return value
+
+
+def _replace_output(result: Path, name: str, edit: Any) -> None:
+    """Change one stored output with `edit` and list its new bytes in the record, so the record
+    and the files stay consistent and only the content differs."""
+    from interactionbench.evaluation.artifacts import file_digest
+
+    path = result / name
+    path.write_text(json.dumps(edit(json.loads(path.read_text()))))
+    entry: dict[str, Any] = {}
+    _edit_record(result, lambda r: entry.update(r["outputs"][name]))
+    entry["sha256"] = file_digest(path)
+    if "size" in entry:
+        entry["size"] = path.stat().st_size
+    _edit_record(result, lambda r: r["outputs"][name].update(entry))
+
+
+def test_saved_results_and_their_page_carry_their_versions_first(
+    client: Client, tree: dict[str, Any]
+):
+    """What an evaluation writes (each report record, each of its physics blocks, its curves) and
+    what the results page embeds (the page data, its records, the combined curves, each physics
+    block shown) all start with their current schema and version."""
+    folder = next((tree["first"] / "evaluations").glob(f"{SET}-*"))
+    records = json.loads((folder / "report.json").read_text())
+    blocks = [b for r in records for b in r["result"].get("physics_ib", {}).values()]
+    assert records and blocks and all(_first(r, "report") for r in records)
+    assert all(_first(b, "physics_ib") for b in blocks)
+    assert _first(json.loads((folder / "gap_curves.json").read_text()), "gap_curves")
+    data = _page_data(client)
+    assert _first(data, "page_data") and all(_first(r, "report") for r in data["reports"])
+    curves = [t["curves"] for t in data["tables"] if "curves" in t]
+    assert curves and all(_first(c, "gap_curves") for c in curves)
+    shown = [
+        b for byc in _demo(client)["physics"].values() for m in byc.values() for b in m.values()
+    ]
+    assert shown and all(_first(b, "physics_ib") for b in shown)
+
+
+def test_legacy_results_without_versions_give_the_same_page(tree: dict[str, Any], tmp_path: Path):
+    """The same evaluation saved before versions existed (no stamp in its report records,
+    physics blocks or curves; record and files consistent) is shown, and gives the page the
+    current one gives."""
+    pages = []
+    root = tmp_path / "saved"
+    shutil.copytree(tree["first"], root / "x" / "pd")
+    result = next((root / "x" / "pd" / "evaluations").glob(f"{SET}-*"))
+    for name in ("current", "legacy"):  # the same folder, then its stamps removed in place
+        if name == "legacy":
+            for output in ("report.json", "gap_curves.json"):
+                _replace_output(result, output, _unstamped)
+            assert "schema_version" not in (result / "report.json").read_text()
+        app = ResultsApp([root], state=tmp_path / f"state-{name}")
+        served = Client(app)
+        try:
+            assert [i.folder for i in app.page(SET).items] == [result]
+            assert _demo(served)["left_out"] == []
+            pages.append((_page_data(served), _demo(served)["physics"]))
+        finally:
+            served.close()
+    (data, physics), (old_data, old_physics) = pages
+    assert _first(old_data, "page_data")  # the page is written in the current version
+    assert _unstamped(old_data) == _unstamped(data) and _unstamped(old_physics) == _unstamped(
+        physics
+    )
+
+
+NEWER = {
+    "newer report record": (
+        "report.json",
+        lambda rs: [{**r, "schema": "interaction-eval.report.v2", "schema_version": 2} for r in rs],
+        "report.json: report data is schema version 2; this evaluator reads up to version 1",
+    ),
+    "newer physics block": (
+        "report.json",
+        lambda rs: [
+            {
+                **r,
+                "result": {
+                    **r["result"],
+                    "physics_ib": {
+                        k: {**b, "schema": "interaction-eval.physics-ib.v2", "schema_version": 2}
+                        for k, b in r["result"].get("physics_ib", {}).items()
+                    },
+                },
+            }
+            for r in rs
+        ],
+        "report.json: physics_ib pd: physics_ib data is schema version 2; this evaluator reads up "
+        "to version 1",
+    ),
+    "foreign report record": (
+        "report.json",
+        lambda rs: [{**r, "schema": "interaction-eval.page-data.v1"} for r in rs],
+        'report.json: report data has schema "interaction-eval.page-data.v1", not '
+        "interaction-eval.report.vN",
+    ),
+    "newer curves": (
+        "gap_curves.json",
+        lambda c: {**c, "schema": "interaction-eval.gap-curves.v7", "schema_version": 7},
+        "gap_curves.json: gap_curves data is schema version 7; this evaluator reads up to "
+        "version 1",
+    ),
+    "unstamped version": (
+        "gap_curves.json",
+        lambda c: {k: v for k, v in c.items() if k != "schema"},
+        "gap_curves.json: gap_curves data has schema_version but no schema",
+    ),
+}
+
+
+@pytest.mark.parametrize("change", sorted(NEWER))
+def test_a_newer_or_foreign_result_is_left_out_with_its_versions_named(
+    tree: dict[str, Any], tmp_path: Path, change: str
+):
+    """A result whose report record, physics block or curves are of a newer version or another
+    schema (record and files consistent) is left out of the set with that reason, naming no local
+    path; its valid neighbour is shown and the page, its data and its site are served."""
+    output, edit, reason = NEWER[change]
+    root = tmp_path / "versions"
+    shutil.copytree(tree["first"], root / "good" / "pd")
+    shutil.copytree(tree["second"], root / "newer" / "pd")
+    result = next((root / "newer" / "pd" / "evaluations").glob(f"{SET}-*"))
+    _replace_output(result, output, edit)
+    app = ResultsApp([root], state=tmp_path / "state")
+    served = Client(app)
+    try:
+        assert [i.entry.directory for i in app.page(SET).items] == [root / "good" / "pd"]
+        demo = _demo(served)
+        assert demo["left_out"] == [{"run": "versions: newer/pd", "reason": reason}]
+        assert str(tmp_path) not in json.dumps(demo)
+        for name in ("data.js", "demo.js", "js/00_schemas.js", "site/manifest.json"):
+            assert served.get(f"/sets/{SET}/{name}")[0] == 200, name
+    finally:
+        served.close()
+
+
+def test_apply_answers_carry_versions_and_a_newer_answer_is_refused(
+    client: Client, tree: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+):
+    """Apply's answer (page data, its tables' curves, the report records, each evaluation's
+    records and curves, each physics block) is stamped. When the job writes a newer report the
+    request fails with the versions named, its folder is removed and the page is unchanged."""
+    from evalkit.schemas import SchemaError
+    from interactionbench.evaluation import server
+
+    clip = client.json("/api/sets")[0]["clips"][0]
+    status, body = client.post(f"/sets/{SET}/api/apply", {"clip": clip, "scenario": _handshake()})
+    assert status == 200, body
+    assert _first(body["data"], "page_data") and all(_first(r, "report") for r in body["reports"])
+    assert all(_first(t["curves"], "gap_curves") for t in body["data"]["tables"] if "curves" in t)
+    blocks = [b for modes in body["physics"].values() for b in modes.values()]
+    assert blocks and all(_first(b, "physics_ib") for b in blocks)
+    own = [e for e in body["evaluations"] if "records" in e]
+    assert own and all(_first(r, "report") for e in own for r in e["records"])
+    assert all(_first(e["table"]["curves"], "gap_curves") for e in own if e["table"].get("curves"))
+    folder = client.app.state / body["folder"]
+    outputs = {
+        n: json.loads((folder / n).read_text())
+        for n in ("report.json", "physics.json", "curves.json", "units.json")
+    }
+    server.check_applied(outputs["report.json"], outputs["physics.json"], outputs["curves.json"])
+    assert server._applied_evaluations(outputs["units.json"], clip)
+    newer = {"schema": "interaction-eval.physics-ib.v2", "schema_version": 2}
+    column, modes = next(iter(outputs["physics.json"].items()))
+    mode = next(iter(modes))
+    with pytest.raises(
+        SchemaError, match=f"physics.json: {column} {mode}: physics_ib data is schema version 2"
+    ):
+        server.check_applied(
+            outputs["report.json"],
+            {column: {mode: {**modes[mode], **newer}}},
+            outputs["curves.json"],
+        )
+    with pytest.raises(SchemaError, match="gap_curves.json: gap_curves data is schema version 2"):
+        server.check_applied(
+            outputs["report.json"],
+            outputs["physics.json"],
+            {
+                "status": "available",
+                "curves": {"schema": "interaction-eval.gap-curves.v2", "schema_version": 2},
+            },
+        )
+    units = json.loads(json.dumps(outputs["units.json"]))
+    units[0]["records"][0].update(schema="interaction-eval.report.v2", schema_version=2)
+    with pytest.raises(
+        SchemaError, match="units.json: report records: report data is schema version 2"
+    ):
+        server._applied_evaluations(units, clip)
+    # the whole request: the job's report is newer than this evaluator reads
+    real = subprocess.run
+
+    def newer_report(command: Any, *args: Any, **kwargs: Any) -> Any:
+        done = real(command, *args, **kwargs)
+        if "interactionbench.evaluation.applying" in command:
+            report = Path(kwargs["cwd"]) / "report.json"
+            records = json.loads(report.read_text())
+            report.write_text(
+                json.dumps(
+                    [
+                        {**r, "schema": "interaction-eval.report.v2", "schema_version": 2}
+                        for r in records
+                    ]
+                )
+            )
+        return done
+
+    before = _page_data(client)
+    applied = client.app.state / "applied"
+    kept = sorted(p.name for p in applied.rglob("*") if p.is_dir())
+    monkeypatch.setattr(server.subprocess, "run", newer_report)
+    status, error = client.post(f"/sets/{SET}/api/apply", {"clip": clip, "scenario": _handshake()})
+    assert status == 400
+    assert error["error"] == (
+        "report.json: report data is schema version 2; this evaluator reads up to version 1"
+    )
+    assert sorted(p.name for p in applied.rglob("*") if p.is_dir()) == kept
+    assert _page_data(client) == before
 
 
 def test_a_consistent_but_malformed_output_is_left_out_not_fatal(

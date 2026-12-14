@@ -13,6 +13,7 @@ import yaml
 
 from . import summary as S
 from . import thresholds as TH
+from .schemas import stamp
 
 SUCCESS_VARIANTS = (
     "distance_std",
@@ -146,6 +147,7 @@ def page_data_from_records(records) -> dict:
     for t in tables:
         del t["profile"]
     return {
+        **stamp("page_data"),
         "tables": tables,
         "labels": web_labels(),
         "threshold_map": {k: list(v) for k, v in TH.METRIC_THRESHOLDS.items()},

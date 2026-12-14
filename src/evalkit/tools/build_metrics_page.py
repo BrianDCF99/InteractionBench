@@ -24,6 +24,7 @@ from evalkit.page_data import (  # noqa: F401  (report_fields, web_labels: share
     web_labels,
 )
 from evalkit.resources import PRESETS_DIR, PROTOTYPE_DIR, SCENARIOS_DIR, WEB_DIR, site_root
+from evalkit.schemas import check as check_schema
 from evalkit.viewer_options import viewer_options
 
 TEMPLATE = PROTOTYPE_DIR / "index.html"
@@ -42,6 +43,7 @@ RULES_CORE = (
 CORE = (
     WEB_DIR / "builder_core.js"
 )  # the scenario builder's own JS: YAML and sentence for the file:// download
+SCHEMA_CORE = WEB_DIR / "schema_core.js"  # the versions of the page data, checked before it is read
 SPEC = SCENARIOS_DIR / "builder_spec.json"
 # The default output parent is resources.site_root() (EVALKIT_SITE_ROOT or ./site), resolved when
 # used.
@@ -83,6 +85,7 @@ def build_page(report_paths, out, template=TEMPLATE, curves=()) -> Path:
         {f"js/{p.name}": p.read_text(encoding="utf-8") for p in sorted((src / "js").glob("*.js"))}
     )
     for name, path in (
+        ("js/00_schemas.js", SCHEMA_CORE),
         ("js/05_builder.js", CORE),
         ("js/10_rules.js", RULES_CORE),
     ):  # single source stays in evalkit/web/
@@ -101,6 +104,7 @@ def build_page(report_paths, out, template=TEMPLATE, curves=()) -> Path:
     }
     for cp in curves:
         cv = json.loads(Path(cp).read_text(encoding="utf-8"))
+        check_schema(cv, "gap_curves", str(cp))
         t = next((x for x in data["tables"] if x["clip_id"] == str(cv.get("clip_id"))), None)
         if t is None:
             raise ValueError(f"{cp}: no report for clip {cv.get('clip_id')}")

@@ -54,9 +54,10 @@ def page_js(index, mutate=None):
 SRC = Path(B.TEMPLATE).parent
 JS_SOURCES = [
     *sorted((SRC / "js").glob("*.js")),
+    B.SCHEMA_CORE,
     B.CORE,
     B.RULES_CORE,
-]  # B.CORE / B.RULES_CORE are copied into js/ by the builder
+]  # B.SCHEMA_CORE / B.CORE / B.RULES_CORE are copied into js/ by the builder
 SOURCES = [
     Path(B.TEMPLATE),
     SRC / "css" / "page.css",
@@ -88,6 +89,7 @@ def test_builder_leaves_the_input_byte_identical_and_writes_a_new_folder(report,
             "css/page.css",
             "css/help.css",
             *(f"js/{f.name}" for f in sorted((SRC / "js").glob("*.js"))),
+            "js/00_schemas.js",
             "js/05_builder.js",
             "js/10_rules.js",
         ]
@@ -503,6 +505,8 @@ def test_exporter_is_read_only_and_checks_the_series_against_the_report(tmp_path
     out = X.export(p, out=site / "gaps", load=_loader(clips), site=site, echo=msgs.append)
     assert p.read_bytes() == before and out.parent.parent == site
     data = json.loads(out.read_text())
+    assert list(data)[:2] == ["schema", "schema_version"]  # read from a legacy report
+    assert (data["schema"], data["schema_version"]) == ("interaction-eval.gap-curves.v1", 1)
     assert (
         data["unit"] == "cm"
         and data["threshold_cm"] == 30.0
@@ -701,13 +705,19 @@ def test_each_built_file_has_no_modules_storage_innerhtml_or_stray_requests_and_
 ):
     out = B.build_page([report], tmp_path / "page").parent
     built = sorted(f for f in out.rglob("*") if f.is_file())
-    assert len(built) == 25  # shared help script and stylesheet are exported too
+    assert len(built) == 26  # shared help script and stylesheet are exported too
     for f in built:
         _scan(str(f.relative_to(out)), f.read_text())
-    for f in (B.RULES_CORE, out / "js" / "10_rules.js"):
+    for f in (
+        B.RULES_CORE,
+        out / "js" / "10_rules.js",
+        B.SCHEMA_CORE,
+        out / "js" / "00_schemas.js",
+    ):
         assert not re.search(DOM, f.read_text()), (
-            f"{f.name}: the rules engine must not touch the DOM"
+            f"{f.name}: the rules engine and the version check must not touch the DOM"
         )
     assert (out / "js" / "10_rules.js").read_text() == B.RULES_CORE.read_text() and (
         out / "js" / "05_builder.js"
     ).read_text() == B.CORE.read_text()
+    assert (out / "js" / "00_schemas.js").read_text() == B.SCHEMA_CORE.read_text()

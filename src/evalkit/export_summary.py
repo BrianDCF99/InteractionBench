@@ -20,6 +20,7 @@ import yaml
 from .export_long import long_rows, not_run_lines
 from .registry import resolve
 from .scenarios.scenario import DEFAULT_CLIPS_CONFIG
+from .schemas import check_records
 
 SUMMARY_COLUMNS = ["clip", "method", "scenario", "metric", "value", "unit", "better", "degenerate"]
 
@@ -29,7 +30,8 @@ def summary_rows(reports_dir, clips, methods, clips_config, metrics="full", echo
     keys = resolve(metrics)
     out = []
     for clip in clips:
-        records = json.loads((Path(reports_dir) / clip / "report.json").read_text())
+        path = Path(reports_dir) / clip / "report.json"
+        records = check_records(json.loads(path.read_text()), str(path))
         records = [r for r in records if r["variant"] in methods]
         rows, not_run = long_rows(records, keys)
         for r in rows:

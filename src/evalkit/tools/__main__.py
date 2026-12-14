@@ -69,6 +69,18 @@ def usage() -> str:
     )
 
 
+def run(fn, name: str, args=None) -> int:
+    """Run a tool's `main`: a document of another schema or a newer version (evalkit.schemas)
+    is refused with its message on stderr and exit status 2, never a traceback."""
+    from evalkit.schemas import SchemaError
+
+    try:
+        return int(fn(args) or 0)
+    except SchemaError as error:
+        print(f"{name}: {error}", file=sys.stderr)
+        return 2
+
+
 def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in ("-h", "--help"):
@@ -88,10 +100,9 @@ def main(argv=None) -> int:
     saved = sys.argv
     sys.argv = [f"evalkit-tool {name}", *rest]
     try:
-        code = module.main(rest)
+        return run(module.main, f"evalkit-tool {name}", rest)
     finally:
         sys.argv = saved
-    return int(code or 0)
 
 
 if __name__ == "__main__":

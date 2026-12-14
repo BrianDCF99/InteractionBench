@@ -37,6 +37,7 @@ from pathlib import Path
 import yaml
 
 from evalkit.adapters.ib import read_receipt
+from evalkit.schemas import check_records
 
 from . import build_demo as BD
 from . import build_metrics_page as B
@@ -109,7 +110,7 @@ def human_provenance(man: dict, head: str = HEAD) -> dict:
 def physics_blocks(report: Path) -> dict:
     """{method: {controller: physics block}} from the anatomical records of one report."""
     out = {}
-    for r in json.loads(report.read_text(encoding="utf-8")):
+    for r in check_records(json.loads(report.read_text(encoding="utf-8")), str(report)):
         if r.get("keypoint_profile") == "anatomical" and "physics_ib" in r["result"]:
             out[r["variant"]] = r["result"]["physics_ib"]
     return out
@@ -301,4 +302,6 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from evalkit.tools.__main__ import run
+
+    raise SystemExit(run(main, "build_ib_page"))

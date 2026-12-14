@@ -541,6 +541,7 @@ def _cmd_check_scenarios(a) -> int:
 
 def _cmd_summary(a) -> int:
     from . import rules as R
+    from .schemas import check as check_schema
     from .summary import make_style, read_records, summary_json, summary_text
 
     rules = None
@@ -552,6 +553,7 @@ def _cmd_summary(a) -> int:
         for path in a.curves:
             with open(path, encoding="utf-8") as fh:
                 curves.append(json.load(fh))
+            check_schema(curves[-1], "gap_curves", path)
         if a.rules:
             from .summary import build
 
@@ -1168,7 +1170,12 @@ def main(argv=None) -> int:
     a.threshold_origins = threshold_origins(sys.argv[1:] if argv is None else argv)
     if hasattr(a, "near_ground"):
         a.settings = build_settings(a, sys.argv[1:] if argv is None else argv)
-    return a.fn(a)
+    from .schemas import SchemaError
+
+    try:
+        return a.fn(a)
+    except SchemaError as error:  # another schema or a newer version: its message, no traceback
+        raise SystemExit(f"evalkit {a.cmd}: {error}") from None
 
 
 if __name__ == "__main__":
