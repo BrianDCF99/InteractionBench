@@ -107,6 +107,7 @@ partner, asset provenance, and advanced export from upstream.
 | Demo | What it runs | Setup |
 | --- | --- | --- |
 | **Interaction Graph salsa** | Two dancers driven by separate ONNX policies in the original PyBullet scene | [Salsa guide](integrations/interaction_graph/README.md). Docker fetches and builds the original scene, motions and checkpoints. |
+| **Assisted PD reference tracking** | PD joint control with explicit root guidance and partial gravity compensation, saved as real solver outcomes | [Assistance guide](integrations/assisted_pd/README.md). Requires matched robot models and saved references; no source motion is bundled. |
 | **YAHMP Walk and Turn / Dance Turns** | Two separate single-G1 setups using the same nominal YAHMP policy in MuJoCo | [YAHMP guide](integrations/yahmp/README.md). Download two motions. The guide fetches and prepares the G1 and policy. |
 
 Each demo is a scene-specific integration. Its simulation, models, commands, and effects are listed in the [capability matrix](docs/scope.md#simulations-commands-and-effects); none of them is a general feature of InteractionBench.

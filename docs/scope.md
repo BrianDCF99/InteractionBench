@@ -11,16 +11,18 @@ InteractionBench runs one multi-actor trial per command: an `Environment` owns a
 | Simulation | Selection | Actors and models | Commands | Effort receipts | Contact observation | External effects | Seed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Built-in MuJoCo | default, or `simulation.name: mujoco` | Any number of MJCF robots in the [documented profile](setups.md): unit-gear torque motors on named hinges | `Effort`, `Impedance` | `per_tick` | `solver_step` (one solver step per tick, every contact kept) | `none` | Unused |
+| Assisted MuJoCo | `simulation.name: assisted-mujoco` | Floating-root actors in the documented MJCF profile; optional package | `Effort`, `Impedance` | `per_tick` | `solver_step` | `per_tick`: root guidance and gravity compensation as `prescribed_wrench` | Unused |
 | CoDance MuJoCo | `simulation.name: codance-mujoco` | Exactly `robot` (affine-bias position servos, floating base) and `partner` (kinematic replay) | `Impedance` for the robot, empty for the partner | `per_tick` for the robot | `solver_step` | `per_tick`: wrist springs as `prescribed_wrench` | Unused |
 | Interaction Graph salsa | `simulation.name: interaction-graph-salsa` | Exactly `player1` and `player2` with the authors' URDFs in the upstream checkout, zero translation, seed 0 | `JointOrientation` | `none` | `interval_endpoint` (read after 16 substeps) | `per_tick`: seven timed grasps as `fixed_constraint` | Must be 0 |
 
-Each simulation declares these values in `metadata.capabilities`, the Environment validates every step against them, and the manifest stores them. All three implement `get_state()` as a read of the state cached at the latest reset or step. A general PyBullet simulation, a reusable scene-effect layer, and setup-driven pelvis or root assistance for the built-in simulation do not exist. The CoDance springs and the salsa grasps are owned by their scenes and cannot be attached to other simulations.
+Each simulation declares these values in `metadata.capabilities`, the Environment validates every step against them, and the manifest stores them. All four implement `get_state()` as a read of the state cached at the latest reset or step. A general PyBullet simulation and a reusable scene-effect layer do not exist. The built-in simulation still applies no root assistance. The optional [Assisted PD integration](../integrations/assisted_pd/README.md) adds explicit root guidance and partial gravity compensation through a separate simulation, with complete interval wrench receipts. The CoDance springs and the salsa grasps are owned by their scenes and cannot be attached to other simulations.
 
 ## Static scenes
 
 | Simulation | Physical scene (floor material, static collision proxies) | Visual scene |
 | --- | --- | --- |
 | Built-in MuJoCo | Box, sphere, capsule, and cylinder proxies through the shared `StaticWorld` | Yes |
+| Assisted MuJoCo | The same static proxies as built-in MuJoCo | Yes |
 | CoDance MuJoCo | The same `StaticWorld`; the kinematic partner is never pushed by static objects | Yes |
 | Interaction Graph salsa | Box, sphere, capsule, and cylinder proxies as fixed Bullet bodies inside the Docker worker; the authors' ground takes the floor material. Without a physical scene the worker is started and run exactly as before | Yes |
 

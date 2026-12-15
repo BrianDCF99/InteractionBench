@@ -16,6 +16,7 @@ from .api import (
     Commands,
     Contact,
     Effort,
+    ExternalEffect,
     Impedance,
     InteractionBenchError,
     Joint,
@@ -421,6 +422,11 @@ class MujocoSimulation:
                 )
                 effort_rows[motor] = (actor, joint.name, float(requested), accepted)
 
+        effects = self._before_step()
+        if not isinstance(effects, tuple) or not all(
+            isinstance(effect, ExternalEffect) for effect in effects
+        ):
+            raise InteractionBenchError("A MuJoCo pre-step hook must return ExternalEffect rows")
         for motor, (_, _, _, accepted) in effort_rows.items():
             data.ctrl[motor] = accepted
         engine.mj_step(model, data)
@@ -437,4 +443,18 @@ class MujocoSimulation:
         engine.mj_forward(model, data)
         self._check_data()
         self._state = self._read_state(contacts)
-        return Step(self._state, efforts)
+        return Step(self._state, efforts, effects=effects)
+
+    def _before_step(self) -> tuple[ExternalEffect, ...]:
+        """Protected hook for subclasses that prescribe external wrenches. Applies nothing.
+
+        `advance` calls it exactly once per interval, after the complete command batch is
+        validated and before any control is written or `mj_step` runs. `self._tick` is
+        still the interval's starting tick and `self._data` holds the kinematics of the
+        cached state. An override may write `mjData.xfrc_applied` for the coming interval
+        and returns one `ExternalEffect` per wrench it applied; `advance` stores the tuple
+        unchanged in `Step.effects`. An override that applies anything must also declare
+        `external_effects: per_tick` in its metadata. If it raises, the interval does not
+        advance. `reset` and `get_state` never call it.
+        """
+        return ()

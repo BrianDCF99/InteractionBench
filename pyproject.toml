@@ -52,6 +52,7 @@ strict = true
 files = [
     "src/interactionbench",
     "integrations/codance/src",
+    "integrations/assisted_pd/src",
     "integrations/gmr/src",
     "integrations/omniretarget/src",
     "integrations/yahmp/src",
@@ -61,7 +62,7 @@ files = [
     "examples/scene_plugin/src",
 ]
 explicit_package_bases = true
-mypy_path = "src:integrations/codance/src:integrations/gmr/src:integrations/omniretarget/src:integrations/yahmp/src:integrations/interaction_graph/src:examples/scene_plugin/src"
+mypy_path = "src:integrations/assisted_pd/src:integrations/codance/src:integrations/gmr/src:integrations/omniretarget/src:integrations/yahmp/src:integrations/interaction_graph/src:examples/scene_plugin/src"
 
 [[tool.mypy.overrides]]
 module = [

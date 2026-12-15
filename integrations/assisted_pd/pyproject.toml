@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interactionbench-assisted-pd"
+version = "0.3.0"
+description = "MuJoCo simulation with explicit, reported root assistance for PD reference tracking"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["interactionbench[simulation]>=0.3,<0.4"]
+
+[project.entry-points."interactionbench.simulations"]
+assisted-mujoco = "interactionbench_assisted_pd.simulation:assisted_mujoco"
+
+[tool.setuptools.packages.find]
+where = ["src"]
